@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Good Loops</title>
+<meta name="claude:search" content="A running route planner for Brooklyn, Kingston and Tarrytown, New York. Pick a start and distance and it suggests three loops or out-and-backs on streets and rail trails, scored for parks, water, few stops and safety, then lets you drag the line, avoid stretches, save routes and download a GPX for a running watch. Full-screen street map with a red route line and a bottom panel, like a route builder or loop generator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111a17);--ink:light-dark(#13201b,#eef4f0);--dim:light-dark(#55635c,#a3b3aa);--line:light-dark(#d9dfdb,#2b3a34);--soft:light-dark(#eef2ef,#1c2925);--red:light-dark(#d22a20,#ff5a4c);--onred:light-dark(#fff,#1b0503);--warn:light-dark(#8a5200,#ffc36b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+h1,h2,.num{font-family:"Barlow Semi Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{height:100dvh;display:flex;flex-direction:column}
+#map{flex:1;position:relative;overflow:hidden;min-height:150px;background:light-dark(#a9d3ea,#0d2736)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.top{position:absolute;left:12px;right:12px;top:12px;max-width:420px}
+.top input{width:100%;height:46px;border:0;border-radius:10px;padding:0 14px;background:var(--bg);box-shadow:0 1px 6px #0004}
+#hits{list-style:none;margin:6px 0 0;padding:0;background:var(--bg);border-radius:10px;box-shadow:0 2px 10px #0004;overflow:hidden}
+#hits button{display:block;width:100%;min-height:44px;text-align:start;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 14px}
+.rail{position:absolute;right:12px;top:70px;display:grid;gap:8px}
+.rail button{min-width:64px;height:40px;border:0;border-radius:10px;background:var(--bg);box-shadow:0 1px 6px #0004;font-weight:600;font-size:14px;padding:0 10px}
+.rail a{height:44px;width:64px;justify-self:end;display:grid;place-items:center;text-align:center;line-height:1.15;border-radius:10px;background:var(--bg);color:inherit;box-shadow:0 1px 6px #0004;font-weight:600;font-size:14px;text-decoration:none}
+.rail button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#tip{position:absolute;left:12px;right:88px;bottom:12px;background:var(--ink);color:var(--bg);border-radius:10px;padding:10px 14px;max-width:420px;display:flex;gap:10px;align-items:center}
+#tip span{flex:1}#tip button{border:0;border-radius:8px;min-height:36px;padding:0 12px;background:var(--bg);color:var(--ink);font-weight:600}
+#credit{position:absolute;right:6px;bottom:2px;font-size:13px;color:light-dark(#33453c,#b9c9c0)}#credit a{color:inherit}
+</style>
+<div id="app"><div id="map"><canvas id="cv" aria-label="Route map"></canvas>
+<div class="top"><input id="q" type="search" placeholder="Start: park, café or street & street" autocomplete="off" aria-label="Search for a start or a place"><ul id="hits" hidden></ul></div>
+<div class="rail" id="rail"><button data-mode="place" aria-pressed="false">Go via</button><button data-mode="area" aria-pressed="false">Stay in</button><button data-mode="block" aria-pressed="false">Block</button><a id="heat" href="https://www.strava.com/maps/global-heatmap?sport=Run">Strava heat</a><button id="keyb" aria-pressed="false">Key</button></div>
+<div id="key" hidden></div>
+<div id="xc" hidden></div>
+<div id="tip" role="status"><span>Loading streets and trails…</span><button hidden></button></div>
+<div id="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></div></div>
+<style>
+#sheet{max-height:64dvh;overflow-y:auto;background:var(--bg);padding:0 16px 20px;box-shadow:0 -2px 12px #0003;position:relative;z-index:2}
+#sheet.min{max-height:112px;overflow:hidden}
+.grab{position:sticky;top:0;z-index:3;display:block;width:calc(100% + 32px);margin:0 -16px;height:28px;border:0;background:var(--bg)}.grab::after{content:"";display:block;width:44px;height:5px;border-radius:9px;background:var(--line);margin:auto}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.sp{justify-content:space-between}
+h1{font-size:26px}h2{font-size:20px;margin:22px 0 8px}
+.dist{display:flex;align-items:center;gap:14px}.dist{justify-content:center;margin:8px 0}.dist .num{font-size:40px;min-width:2.1em;text-align:center}.dist small{font-size:18px}
+.step{width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);background:none;font-size:26px;line-height:1}
+input[type=range]{width:100%;accent-color:var(--red);height:32px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--soft);border-radius:10px;padding:3px}.seg button{border:0;background:none;min-height:42px;border-radius:8px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;border-radius:22px;border:1.5px solid var(--line);background:none;padding:0 16px;font-weight:600}.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.go{width:100%;min-height:54px;border:0;border-radius:12px;background:var(--red);color:var(--onred);font:700 20px "Barlow Semi Condensed",Barlow,sans-serif}.go:disabled{opacity:.6}
+.alt{min-height:46px;border-radius:10px;border:1.5px solid var(--ink);background:none;padding:0 14px;font-weight:600;flex:1;white-space:nowrap}
+.txt{border:0;background:none;padding:10px 0;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+label{display:block;margin:16px 0 4px;font-weight:600}select,.in{width:100%;height:46px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);padding:0 12px;font-size:16px}
+.dim{color:var(--dim)}p{margin:6px 0;max-width:62ch}
+.cards{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:10px -16px 0;padding:0 16px 6px}
+.card{flex:0 0 82%;max-width:330px;scroll-snap-align:center;text-align:start;border:2px solid var(--line);border-radius:14px;background:none;padding:14px}.card[aria-pressed=true]{border-color:var(--red)}
+.card .num{font-size:34px}.card ul{margin:8px 0 0;padding:0;list-style:none}.card li{padding:2px 0}.w{color:var(--warn);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 8px;margin:14px 0}.stats .num{font-size:28px;display:block}.stats span{font-size:14px;color:var(--dim)}
+.mix{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--soft)}.mixl{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-top:6px}.mixl i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:5px}
+.legend{list-style:none;margin:8px 0 0;padding:0}.legend li{display:flex;gap:10px;align-items:center;padding:3px 0}.legend span{flex:1}.legend svg{flex:none}
+.list{list-style:none;margin:0;padding:0}.list li{border-top:1px solid var(--line);padding:10px 0}#view p a{color:inherit;font-weight:600;margin-inline-end:16px}.list a,.list .txt{color:inherit;margin-inline-end:16px;display:inline-flex;align-items:center;min-height:44px;font-weight:600;padding:0}
+#prof{width:100%;height:100px;display:block}
+.seg{margin:8px 0}.chips.one{flex-wrap:nowrap;overflow-x:auto;align-items:center;margin:8px 0}.chips.one>*{flex:none}.from{max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details{border-top:1px solid var(--line);padding:2px 0}summary{min-height:46px;display:flex;align-items:center;font-weight:600;cursor:pointer}details[open]{padding-bottom:12px}
+#key{position:absolute;left:12px;top:70px;max-height:calc(100% - 90px);overflow-y:auto;background:var(--bg);border-radius:10px;box-shadow:0 2px 10px #0005;padding:10px 12px;font-size:14px;z-index:3}#key div{display:flex;gap:8px;align-items:center;padding:2px 0}#key b{display:block;margin:4px 0 2px}#key svg{flex:none}
+.colb{min-width:104px;line-height:1.25;border:1.5px solid var(--line);border-radius:8px;background:none;padding:6px 8px;font-weight:600;text-align:start;min-height:44px;width:100%}.colb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}td[data-r]{cursor:pointer}td.on{background:var(--soft);font-weight:600}
+.xm{float:inline-start;width:22px;height:22px;border-radius:50%;border:3px solid #d22a20;display:grid;place-items:center;font-weight:700;font-size:13px;margin-inline-end:8px;background:#fff;color:#13201b}.xm.x1{border-color:#e09a00}.xm.x0{border:0;border-radius:4px;width:11px;height:20px;margin-inline:6px 13px;background:#13201b radial-gradient(circle at 50% 22%,#e2574c 2px,#0000 2.5px),radial-gradient(circle at 50% 50%,#e9b23a 2px,#0000 2.5px),radial-gradient(circle at 50% 78%,#4fbf6b 2px,#0000 2.5px);background-color:#13201b}
+#xc{position:absolute;left:12px;right:88px;bottom:12px;max-width:420px;background:var(--bg);color:var(--ink);border-radius:12px;box-shadow:0 2px 12px #0006;padding:12px 14px;z-index:4;font-size:15px}#xc b{display:block;padding-inline-end:34px}#xc p{margin:4px 0 10px}#xc div{display:flex;gap:14px;align-items:center}#xc div button{border:0;border-radius:8px;min-height:40px;padding:0 14px;background:var(--ink);color:var(--bg);font-weight:600}#xc a{min-height:40px;display:inline-flex;align-items:center}#xc div{flex-wrap:wrap}.wx{text-align:start;padding:0;min-height:0;margin:0;font-weight:inherit}#xc .x{position:absolute;right:4px;top:2px;width:40px;height:40px;border:0;background:none;font-size:24px;color:var(--ink)}
+.box{background:var(--soft);border-radius:12px;padding:12px 14px;margin:14px 0}.pill{float:inline-end;background:var(--ink);color:var(--bg);border-radius:12px;padding:1px 9px;font-size:14px;font-weight:600}
+.facts{margin:0;display:grid;grid-template-columns:minmax(0,7.5em) minmax(0,1fr);gap:8px 12px}.facts dt{font-weight:600}.facts dd{margin:0}.facts a{color:inherit;font-weight:600}
+.bars div{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;padding:3px 0}.bars i{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.bars b{display:block;height:100%;background:var(--ink)}.bars em{font-style:normal;text-align:end;font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:600;white-space:normal;min-width:6.5em;vertical-align:bottom}td.name{position:sticky;inset-inline-start:0;background:var(--bg);font-weight:600;white-space:normal;min-width:7em}
+@media(min-width:860px){#app{flex-direction:row-reverse}#sheet,#sheet.min{width:400px;max-height:none;height:100dvh;overflow-y:auto;padding-top:16px;box-shadow:2px 0 12px #0003}.grab{display:none}}
+</style>
+<main id="sheet"><button class="grab" id="grab" aria-label="Expand or shrink panel"></button><div id="view"></div></main></div>
+<script src="app.js"></script></body></html>
