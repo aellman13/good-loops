@@ -54,10 +54,13 @@ patch('app.js', [
   # spoken directions, where to run, trips
   ('data-a="undo">Undo</button>' + "' : ''}</div>\n", 'data-a="undo">Undo</button>' + "' : ''}</div>\n  ${spokenRow(r)}\n"),
   ('<h1>Plan a run</h1><button', '<h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Where to run</button><button'),
-  ("detail, saved: savedView })", "detail, saved: savedView, where: whereView, trip: tripView })"),
+  ("detail, saved: savedView })", "detail, saved: savedView, where: whereView, trip: tripView, far: farView })"),
   ("const L = Object.entries(saved.routes).sort((a, b) => b[1].t - a[1].t); view.innerHTML", "const L = byTrip(Object.entries(saved.routes)); view.innerHTML"),
   ('data-a="plan">New loop</button></div>', 'data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>'),
   ("L.map(([id, r]) => `<li><b>", "L.map(([id, r], i) => `${tripHead(L, i)}<li><b>"),
+  ("  else rows.push(['How busy',", "  else { const t = r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, '')), w = t && (t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft` : 'Not recorded'); if (REG[S.region].dyn && t) { rows.push(['Trail width', w]); if (t.lit != null) rows.push(['Trail lights', t.lit > .8 ? 'Lit' : t.lit < .2 ? 'None' : 'In places']); if (t.rough) rows.push(['Surface', 'Rough in places']); } }\n  if (!g) rows.push(['How busy',"),
+  # half-mile steps
+  ("S.miles + +d.d)", "S.miles + d.d / 2)"), ('aria-label="One mile less"', 'aria-label="Half a mile less"'), ('aria-label="One mile more"', 'aria-label="Half a mile more"'),
   # any place, not only the three built towns
   ("function setStart(x, y, n) { ", "function setStart(x, y, n) { opening = false; "),
   ("if (!REG[S.region]) S.region = 'brooklyn';", "if (!REG[S.region] && !/^m/.test(S.region)) S.region = 'brooklyn';"),
@@ -67,7 +70,7 @@ patch('app.js', [
   ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);"),
   ("    await load(S.region);\n", "    await boot();\n"),
   ("function render() { if (!G) return;", "function render() { if (!G || making) return; if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
-  ("async function findLoops() {\n", "async function findLoops() {\n  if (!await enough()) return;\n"),
+  ("async function findLoops() {\n", "async function findLoops() {\n  if (S.drive && REG[S.region].dyn) return farFind();\n  if (!await enough()) return;\n"),
   ("REG[r.region || 'brooklyn'].n}${r.note", "(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note"),
   ("<p class=\"dim\">Saved on this device only.</p>", "<p class=\"dim\">Saved on this device only.</p>${mapList()}"),
   ("(73.95 + s * ha)", "(-REG[S.region].at[1] + s * ha)"),
@@ -77,7 +80,7 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'trips.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
+  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 shutil.copy(here / 'builder.js', out / 'builder.js')
 shutil.copy(here / 'shim.js', out / 'shim.js')

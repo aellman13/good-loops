@@ -68,6 +68,31 @@ function along(P, L, fr) { // points at these fractions, with heading
   const o = []; let i = 1, s = 0, d = hyp(P[1][0] - P[0][0], P[1][1] - P[0][1]); for (const f of fr) { const t = f * L; while (i < P.length - 1 && s + d < t) { s += d; i++; d = hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); } const q = d ? Math.min(1, (t - s) / d) : 0, a = P[i - 1], b = P[i]; o.push([a[0] + q * (b[0] - a[0]), a[1] + q * (b[1] - a[1]), Math.atan2(b[1] - a[1], b[0] - a[0])]); } return o; }
 const fracs = (k, lo = 0, hi = 1) => Array.from({ length: k }, (_, q) => lo + (hi - lo) * (q + .5) / k);
 
+// ---- recorded trail details, and long trails within a drive
+const feet = w => { const m = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(w || ''); if (!m) return 0; const f = /^('|ft|feet)/.test(m[2]) ? +m[1] : /^(m|)$/.test(m[2]) ? m[1] * 3.281 : 0; return f >= 2 && f <= 40 ? Math.round(f) : 0; };
+const LOOSE = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|gray|grey|nature|loop|main|connector|access|service|unnamed)?\s*(trail|path|loop|road|connector)?$/i;
+const newKind = () => ({ L: 0, paved: 0, 'packed gravel': 0, dirt: 0, lit: 0, dark: 0, rough: 0, w: [] });
+function addKind(o, t, L, h) { // tally one stretch of trail
+  o.L += L; const s = t.surface || ''; if (PAVED.has(s) || (!s && h === 'cycleway')) o.paved += L; else if (PACK.has(s) || s === 'unpaved') o['packed gravel'] += L; else if (s) o.dirt += L;
+  if (t.lit === 'yes') o.lit += L; if (t.lit === 'no') o.dark += L; if (/bad|horrible|impassable/.test(t.smoothness || '')) o.rough += L; const f = feet(t.width); if (f) o.w.push([f, L]);
+}
+function kindOf(o) { // what is recorded, leaving out what isn't
+  const w = o.w.sort((a, b) => a[0] - b[0]), W = w.reduce((a, z) => a + z[1], 0), r = {}; if (W > .3 * o.L) { const at = f => { let c = 0; return w.find(z => (c += z[1]) >= f * W)[0]; }; r.w = [at(.1), at(.9)]; }
+  if (o.lit + o.dark > .5 * o.L) r.lit = Math.round(o.lit / (o.lit + o.dark) * 100) / 100; if (o.rough > .15 * o.L) r.rough = 1; return r;
+}
+const surfOf = o => ['paved', 'packed gravel', 'dirt'].filter(k => o[k] > .15 * o.L).sort((a, b) => o[b] - o[a]).slice(0, 2);
+async function wide([LA, LO], km, opt) {
+  const d = km / 111.1, e = d / Math.cos(LA * Math.PI / 180), box = boxStr([LA - d, LO - e, LA + d, LO + e]), keys = ['name', 'highway', 'surface', 'width', 'lit', 'smoothness'];
+  const q = `[out:json][timeout:60][bbox:${box}];way[highway~"^(path|cycleway|footway|track|bridleway)$"][name][footway!~"."][!sac_scale][access!~"^(private|no)$"][foot!~"^(no|private)$"]->.t;.t convert way ::geom=center(geom()),${keys.map(k => `${k}=t["${k}"]`).join(',')},len=length();out center;`;
+  let L = []; for (const hosts of opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { L = await overpass(q, { ...opt, hosts }); if (L.length) break; }
+  const m = new Map(); for (const x of L) {
+    const t = x.tags, h = t.highway, n = t.name.replace(/ \(.*\)$/, ''), [lo, la] = x.geometry.coordinates; if (LOOSE.test(n) || /horrible|impassable|very_bad/.test(t.smoothness) || (h === 'track' && !NAME.test(n) && !/trail/i.test(n))) continue;
+    const k = n.toLowerCase().replace(/^the /, ''); let o = m.get(k); if (!o) m.set(k, o = Object.assign(newKind(), { n, near: 1e9 })); addKind(o, t, +t.len, h); const g = hyp((la - LA) * 111.1, (lo - LO) * 111.1 * Math.cos(LA * Math.PI / 180)); if (g < o.near) Object.assign(o, { near: g, la, lo });
+  }
+  const good = o => Math.min(1, o.L / 9000) * (.35 + (o.paved + 1.15 * o['packed gravel'] + .3 * o.dirt + .35 * (o.L - o.paved - o['packed gravel'] - o.dirt)) / o.L) - o.near / 60;
+  return [...m.values()].filter(o => o.L > 2400 && o.near < km && o.dirt < .6 * o.L).sort((a, b) => good(b) - good(a)).slice(0, 40).map(o => ({ n: o.n, mi: Math.round(o.L / 160.9344) / 10, km: Math.round(o.near * 10) / 10, la: o.la, lo: o.lo, s: surfOf(o), ...kindOf(o) }));
+}
+
 // ---- the builder
 const mph = t => { const m = /^(\d+)(.*)/.exec(t.maxspeed || ''); return m ? /mph/.test(m[2]) ? +m[1] : m[2].trim() === '' ? Math.round(m[1] * .6214) : 0 : 0; };
 function isTrail(t, h) {
@@ -188,7 +213,7 @@ async function build(center, half, opt) {
     C.f.push(sd | lit << 2 | sf << 4 | (k !== 8 && e.inf > .5 && !T) << 8 | uns << 9 | T << 10 | !!t.bridge << 11 | T << 12 | (s >= 45 && k >= 1) << 13 | (sf === 2 && !sf_) << 14);
     const m = along(e.g, e.L, [.5])[0], nf = funN(m[0], m[1]); C.q.push(Math.round(Math.max(e.pin, e.pnr * (k ? .8 : 1)) * 9) * 40 + Math.round(e.wf * 9) * 4 + Math.min(3, (nf >= 2) + (nf >= 5) + (nf >= 10)));
     C.v.push(0); C.w.push(0); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
-    if (T && t.name) { const key = t.name.replace(/^The /, ''); let a = tr.get(key); if (!a) tr.set(key, a = { L: 0, s: {}, c: 0, S: new Segs(60), m }); const l = { 0: 'paved', 2: 'dirt', 3: 'packed gravel' }[sf]; a.L += e.L; a.s[l] = (a.s[l] || 0) + e.L; a.c += Math.abs(el[idn.get(e.c[0])] - el[idn.get(e.c.at(-1))]); a.S.line(e.g); }
+    if (T && t.name) { const key = t.name.replace(/^The /, ''); let a = tr.get(key); if (!a) tr.set(key, a = { L: 0, s: {}, c: 0, S: new Segs(60), m, K: newKind() }); addKind(a.K, t, e.L, t.highway); const l = { 0: 'paved', 2: 'dirt', 3: 'packed gravel' }[sf]; a.L += e.L; a.s[l] = (a.s[l] || 0) + e.L; a.c += Math.abs(el[idn.get(e.c[0])] - el[idn.get(e.c.at(-1))]); a.S.line(e.g); }
   }
   const sigS = new Segs(60); for (const [x, y] of sig) sigS.add(x, y, x, y);
   const nodes = { x: use.map(v => Math.round(XY[v][0] * 2)), y: use.map(v => Math.round(XY[v][1] * 2)), e: el.map(v => Math.round(v * 2)), s: use.map(v => (dg.get(v) || 0) >= 3 || ((dg.get(v) || 0) >= 2 && rc.get(v) >= 3 && pth.has(v)) ? sigS.within(XY[v][0], XY[v][1], 28) ? 2 : 1 : 0) };
@@ -197,15 +222,15 @@ async function build(center, half, opt) {
   for (const k of ['toilets', 'parking']) for (const p of A[k] || []) ptsRaw.push([k, p.n, (p.b[0] + p.b[2]) / 2, (p.b[1] + p.b[3]) / 2, p.t]);
   const trNear = new Segs(60); for (const e of E) if (W[e.w].tr) trNear.line(e.g); const places = [];
   for (const [a, n, x, y, t] of ptsRaw) { const k = { drinking_water: 0, toilets: 1, cafe: 2, viewpoint: 3, parking: 4, trailhead: 4 }[a]; if (k == null || /^(private|customers|no|permit)$/.test(t.access || '') || (k === 2 && !n) || (k === 4 && !trNear.within(x, y, 130))) continue; places.push([k, n || (k === 4 ? 'Lot by ' + (by(x, y) || 'the trail') : ''), Math.round(x), Math.round(y)]); }
-  const trails = []; for (const [n, a] of tr) { if (a.L < 1500) continue; const starts = []; for (const p of places) if (p[0] === 4 && a.S.within(p[2], p[3], 130) && starts.every(z => hyp(p[2] - z[1], p[3] - z[2]) > 500)) starts.push(p.slice(1)); trails.push({ n, mi: Math.round(a.L / 160.9344) / 10, s: Object.entries(a.s).sort((x, y) => y[1] - x[1]).filter(z => z[1] > .15 * a.L).slice(0, 2).map(z => z[0]), ft: Math.round(a.c * 3.281 / (a.L / 1609.344)), starts, fee: 0, x: Math.round(a.m[0]), y: Math.round(a.m[1]) }); } trails.sort((a, b) => b.mi - a.mi);
+  const trails = []; for (const [n, a] of tr) { if (a.L < 1500) continue; const starts = []; for (const p of places) if (p[0] === 4 && a.S.within(p[2], p[3], 130) && starts.every(z => hyp(p[2] - z[1], p[3] - z[2]) > 500)) starts.push(p.slice(1)); trails.push({ n, mi: Math.round(a.L / 160.9344) / 10, s: Object.entries(a.s).sort((x, y) => y[1] - x[1]).filter(z => z[1] > .15 * a.L).slice(0, 2).map(z => z[0]), ft: Math.round(a.c * 3.281 / (a.L / 1609.344)), starts, fee: 0, ...kindOf(a.K), x: Math.round(a.m[0]), y: Math.round(a.m[1]) }); } trails.sort((a, b) => b.mi - a.mi);
   const flat = (r, tol) => { const s = simplify([...r, r[0]], tol).slice(0, -1); return s.length > 2 ? s.flatMap(p => [Math.round(p[0]), Math.round(p[1])]) : null; }, turn = (r, ccw) => ringArea(r) > 0 === ccw ? r : r.slice().reverse(), out = (L, tol, mn) => L.filter(p => p.a >= mn).map(p => [flat(turn(p.o, true), tol), ...p.h.filter(h => Math.abs(ringArea(h)) > mn).map(h => flat(turn(h, false), tol))].filter(Boolean)).filter(g => g.length), ln = (L, tol) => L.map(g => simplify(g, tol).flatMap(p => [Math.round(p[0]), Math.round(p[1])]));
   const parkNames = all('park', 'nature_reserve', 'cemetery', 'golf_course', 'water').filter(p => p.n && p.a > 40000).map(p => { let x = (p.b[0] + p.b[2]) / 2, y = (p.b[1] + p.b[3]) / 2; if (!inPolyg(p, x, y)) { const q = p.o[0]; [x, y] = q; } return [p.n, Math.round(x), Math.round(y), Math.round(p.a), +(p.t.natural === 'water' || !!p.t.waterway)]; });
   const TR = tracks.filter(([, , , t]) => /running|athletics/.test(t.sport || '') || (!t.sport && !/^(gravel|dirt|grass|sand)$/.test(t.surface || ''))).map(([n, x, y, t]) => { let b = null; for (const p of parkNames) { const d = hyp(p[1] - x, p[2] - y); if (d < Math.max(350, Math.sqrt(p[3]) * .7) && (!b || d < b[0])) b = [d, p[0]]; } return [n || (b ? 'Track at ' + b[1] : by(x, y) ? 'Track near ' + by(x, y) : 'Running track'), x, y, t.access || (t.sport ? '' : 'unconfirmed')]; });
   const H = half + 1500, near = towns.filter(t => !/historic district/i.test(t[0])).map(t => [t[0], hyp(t[1], t[2]) + [0, 0, 500, 1500][t[3]] - (t[3] === 0 ? 2000 : 0) + (t.sub ? 1e4 : 0)]).sort((a, b) => a[1] - b[1])[0];
   return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, runs, tracks: TR, towns, peaks, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
 }
-if (typeof module !== 'undefined') module.exports = { build, download, simplify, rings, sidesOf, mph };
+if (typeof module !== 'undefined') module.exports = { build, wide, download, simplify, rings, sidesOf, mph };
 else {
   const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o; };
-  onmessage = async ({ data: m }) => { try { const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };
+  onmessage = async ({ data: m }) => { try { if (m.wide) return postMessage({ r: await wide(m.center, m.wide, { fetch: (...a) => fetch(...a) }) }); const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };
 }

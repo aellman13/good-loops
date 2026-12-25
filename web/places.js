@@ -8,7 +8,7 @@ async function getMap(id) { const r = await (await mapBox()).match(mapKey(id)); 
 async function dropMap(id) { maps = maps.filter(m => m.id !== id); LS.set('maps', maps); delete have[id]; try { await (await mapBox()).delete(mapKey(id)); } catch {} if (id !== S.region) delete REG[id]; }
 const usedMap = id => Object.values(saved.routes).some(r => r.region === id) || Object.values(saved.places).some(p => p.region === id);
 // How far a run can reach, and so how much map it needs either side of the start.
-const reach = () => S.drive ? (S.mins > 15 ? 6000 : 4400) : S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + (S.drive ? 2900 : 1500))));
+const reach = () => S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + 1500)));
 const fits = (m, la, lo) => { const k = 111132, x = Math.abs(lo - m.at[1]) * k * Math.cos(la * Math.PI / 180), y = Math.abs(la - m.at[0]) * k; return Math.max(x, y) + reach() * .8 <= m.half; };
 function covers(g, m, la, lo) { // a hand-built town counts if its streets surround this spot, not just touch it
   const [LO, LA, KX, KY] = m.origin, x = (lo - LO) * KX, y = (la - LA) * KY, X = g.nodes.x, Y = g.nodes.y, pts = [[x, y, 250], ...Array.from({ length: 8 }, (_, i) => [x + 2200 * Math.cos(i * Math.PI / 4), y + 2200 * Math.sin(i * Math.PI / 4), 700])], hit = pts.map(() => 0);

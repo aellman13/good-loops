@@ -3,7 +3,7 @@
 Running route planner for Brooklyn, Kingston and Tarrytown, New York.
 
 - `app/`: the app as it runs inside Claude. Don't edit it here; copy new versions in.
-- `web/`: what the website adds. `builder.js` makes a map for any place on the phone; `places.js` picks or fetches the map for where you are; `photos.js` is Street View; `directions.js` makes the Google Maps links; `trips.js` is Where to run and trips; `extra.js` is location, following a route, map styles and Commons photos.
+- `web/`: what the website adds. `builder.js` makes a map for any place on the phone; `places.js` picks or fetches the map for where you are; `photos.js` is Street View; `directions.js` makes the Google Maps links; `drive.js` finds trails within a drive; `trips.js` is Where to run and trips; `extra.js` is location, following a route, map styles and Commons photos.
 - `web/streetview-key.txt`: Google Maps Embed key. Public by design, and only works on this site's address.
 - `docs/`: the built site that GitHub Pages serves. Never edit by hand.
 

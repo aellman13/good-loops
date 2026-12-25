@@ -241,7 +241,7 @@ const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-d
 const pc = v => Math.round(v * 100) + '%', mi = m => m < 160 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi', pr = (k, v) => `aria-pressed="${S[k] === v}"`, sv = (x, y, h) => { const [a, b] = ll(x, y); return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${a.toFixed(6)},${b.toFixed(6)}${h == null ? '' : '&heading=' + Math.round(h)}`; };
 function reasons(r) { const o = []; if (r.ob) o.push('Out and back'); if (r.trail >= .3) o.push(pc(r.trail) + ' on trails' + (r.trailName ? ', mostly ' + r.trailName.replace(/^The /, 'the ') : '')); if (r.climb / r.miles < 30) o.push('Flat'); if (r.laps > 1) o.push(r.laps + ' laps of a good stretch'); if (r.park >= .2) o.push(pc(r.park) + ' in or beside parks'); if (r.water >= .12) o.push(pc(r.water) + ' by the water'); if (r.off >= .3) o.push(pc(r.off) + ' on paths, away from cars'); if (r.bridge && REG[S.region].river) o.push('Crosses the ' + REG[S.region].river); const s = (r.lights + r.crossings) / r.miles; if (s < 3) o.push(r.lights ? 'Few stops: about ' + r.lights + ' traffic light' + (r.lights === 1 ? '' : 's') : 'No traffic lights'); if (r.packed >= .25) o.push(pc(r.packed) + ' packed gravel'); if (r.fun >= .25) o.push(pc(r.fun) + ' on lively streets'); if (r.turns.length / r.miles < 2) o.push('Easy to follow: ' + r.turns.length + ' turns'); if (r.busy < .03 && o.length < 3) o.push('Almost no busy streets'); return o.slice(0, 5); }
 function go(s) { screen = s; pop = null; edit = false; $('#sheet').classList.remove('min'); if (mode) setMode(''); render(); $('#sheet').scrollTop = 0; draw(); }
-function render() { if (!G || making) return; if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, where: whereView, trip: tripView })[screen](); }
+function render() { if (!G || making) return; if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, where: whereView, trip: tripView, far: farView })[screen](); }
 const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${openSec.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length, tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
@@ -252,7 +252,7 @@ function plan() {
   <div class="chips one"><span class="from">From <b>${esc(S.startName)}</b></span>${myPlaces().filter(([, p]) => !same(p)).map(([id, p]) => `<button data-pl="${esc(id)}">${esc(p.n)}</button>`).join('')}${naming ? '' : myPlaces().some(([, p]) => same(p)) ? '<button data-a="unplace">Remove</button>' : '<button data-a="name">Save start</button>'}</div>
   ${naming ? `<div class="row"><input class="in" id="pn" style="flex:1" placeholder="Name, like Home" aria-label="Name for this start"><button class="alt" data-a="place" style="flex:none">Save</button></div>` : ''}
   <div class="seg" role="group" aria-label="How far you’ll travel to start"><button data-dr="0" aria-pressed="${!S.drive}">On foot</button>${[15, 30, 45].map(q => `<button data-dr="${q}" aria-pressed="${!!S.drive && S.mins === q}">Drive ${q}</button>`).join('')}</div>
-  <div class="dist"><button class="step" data-d="-1" aria-label="One mile less">−</button><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="1" aria-label="One mile more">+</button></div>
+  <div class="dist"><button class="step" data-d="-1" aria-label="Half a mile less">−</button><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="1" aria-label="Half a mile more">+</button></div>
   ${S.include.length ? `<p>Via ${S.include.map((p, i) => esc(p.n || 'place ' + (i + 1))).join(', ')}. <button class="txt" data-a="clrp">Clear</button></p>` : ''}${S.area ? `<p>Staying in your circled area. <button class="txt" data-a="clra">Clear</button></p>` : ''}
   ${msg ? `<p class="w" role="alert">${esc(msg)}</p>` : ''}
   <button class="go" data-a="find" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>
@@ -317,7 +317,8 @@ function cond(r, end, s) {
 function company(r) {
   const g = r.trail > .3 && guide(r.trailName), rows = [], pp = und(r, 0) + und(r, 2) + und(r, 3) + und(r, 6), sw = und(r, 1), un = und(r, 5), rd = und(r, 4);
   if (g) rows.push(['Width', esc(g.wide)], ['Who’s on it', esc(g.who)], ['How busy', esc(g.busy)], ['Footing', esc(g.foot)]);
-  else rows.push(['How busy', r.near > .5 ? 'Estimate: steady foot traffic' : r.park > .5 ? 'Estimate: busy on nice weekends' : 'Unknown']);
+  else { const t = r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, '')), w = t && (t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft` : 'Not recorded'); if (REG[S.region].dyn && t) { rows.push(['Trail width', w]); if (t.lit != null) rows.push(['Trail lights', t.lit > .8 ? 'Lit' : t.lit < .2 ? 'None' : 'In places']); if (t.rough) rows.push(['Surface', 'Rough in places']); } }
+  if (!g) rows.push(['How busy', r.near > .5 ? 'Estimate: steady foot traffic' : r.park > .5 ? 'Estimate: busy on nice weekends' : 'Unknown']);
   rows.push(['Underfoot', [pp > 25 ? mi(pp) + ' path' : '', sw > 25 ? mi(sw) + ' sidewalk' : '', un > 25 ? mi(un) + ' sidewalk unknown' : '', rd > 25 ? `<b class="w">${mi(rd)} on the road</b>` : ''].filter(Boolean).join(' · ')]);
   if (r.loud > .1) rows.push(['Noise', `${pc(r.loud)} beside a highway`]);
   return rows;
@@ -355,6 +356,7 @@ function take(r, old) { r.cum = cumul(r.P); r.laps = old?.laps; for (const k of 
 async function change(op, x) { const old = R(); tip('Rerouting…', '', null, true); try { const r = await ask(op, { E: old.E, s: old.s, ...x, o: prefs() }); if (!r) { tip('There’s no runnable way there.'); return; } undo.push(old); routes[sel] = take(r, old); pop = null; const d = r.miles - old.miles; tip(op === 'reverse' ? 'Direction flipped.' : `Now ${r.miles.toFixed(1)} mi (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}).`); render(); draw(); } catch { tip('That edit didn’t work. Try a nearby street.'); } }
 function pick(i) { sel = i; const y = $('#sheet').scrollTop, x = view.querySelector('.scroll')?.scrollLeft; results(); $('#sheet').scrollTop = y; if (x) view.querySelector('.scroll').scrollLeft = x; draw(); }
 async function findLoops() {
+  if (S.drive && REG[S.region].dyn) return farFind();
   if (!await enough()) return;
   busy = true; msg = ''; render(); const o = prefs(); o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
@@ -381,7 +383,7 @@ view.addEventListener('click', async e => {
   if (d.dr) { S.drive = d.dr !== '0'; if (S.drive) S.mins = +d.dr; keep(); msg = ''; return plan(); }
   if (d.tv) { const t = M.tracks[d.tv]; S.include = [{ x: t[1], y: t[2], n: t[0] }]; S.miles = Math.max(3, Math.min(20, Math.round(Math.hypot(t[1] - S.start[0], t[2] - S.start[1]) * 2.6 / MI))); S.drive = false; keep(); draw(); tip(`Warm up there, cool down back: about ${S.miles} mi. The track stays as a via point until you clear it.`); return findLoops(); }
   if (d.tg) { const t = M.tracks[d.tg]; off = [t[1], t[2]]; scale = Math.max(scale, .15); return setStart(t[1], t[2], t[0]); }
-  if (d.d) { S.miles = Math.max(3, Math.min(20, S.miles + +d.d)); keep(); msg = ''; return plan(); }
+  if (d.d) { S.miles = Math.max(3, Math.min(20, S.miles + d.d / 2)); keep(); msg = ''; return plan(); }
   if (d.k) { S[d.k] = d.v; keep(); return plan(); } if (d.t) { S[d.t] = !S[d.t]; keep(); return plan(); }
   if (d.a === 'watch') { const r = R(), t = verdict(r)[1][2]; if (!t) return; focus(t.x, t.y); if (t.light != null) xcard(t); else tip(`Mile ${(t.d / MI).toFixed(1)}: ${t.why}${t.on && t.on !== 'Unnamed path' ? ' on ' + t.on : ''}.`); return; }
   if (d.r) return pick(+d.r); if (d.av) { const f = R().flags[d.av]; return avoid(f.from, f.to); }
@@ -518,7 +520,7 @@ async function getMap(id) { const r = await (await mapBox()).match(mapKey(id)); 
 async function dropMap(id) { maps = maps.filter(m => m.id !== id); LS.set('maps', maps); delete have[id]; try { await (await mapBox()).delete(mapKey(id)); } catch {} if (id !== S.region) delete REG[id]; }
 const usedMap = id => Object.values(saved.routes).some(r => r.region === id) || Object.values(saved.places).some(p => p.region === id);
 // How far a run can reach, and so how much map it needs either side of the start.
-const reach = () => S.drive ? (S.mins > 15 ? 6000 : 4400) : S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + (S.drive ? 2900 : 1500))));
+const reach = () => S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + 1500)));
 const fits = (m, la, lo) => { const k = 111132, x = Math.abs(lo - m.at[1]) * k * Math.cos(la * Math.PI / 180), y = Math.abs(la - m.at[0]) * k; return Math.max(x, y) + reach() * .8 <= m.half; };
 function covers(g, m, la, lo) { // a hand-built town counts if its streets surround this spot, not just touch it
   const [LO, LA, KX, KY] = m.origin, x = (lo - LO) * KX, y = (la - LA) * KY, X = g.nodes.x, Y = g.nodes.y, pts = [[x, y, 250], ...Array.from({ length: 8 }, (_, i) => [x + 2200 * Math.cos(i * Math.PI / 4), y + 2200 * Math.sin(i * Math.PI / 4), 700])], hit = pts.map(() => 0);
@@ -645,21 +647,44 @@ function spokenRow(r) {
   const { L, kept } = spoken(r), a = (z, t) => `<a href="${esc(z.u)}" target="_blank" rel="noopener">${t}</a>`;
   return `<p id="spoken">${L.length === 1 ? a(L[0], 'Spoken directions in Google Maps') : `Spoken directions in Google Maps: ${L.map(z => a(z, `mile ${(z.a / MI).toFixed(1)} to ${(z.b / MI).toFixed(1)}`)).join(' ')}`}${r.trail > .5 || kept < .9 ? '<br><span class="dim">Google may leave this route in places. The COROS file follows it exactly.</span>' : ''}</p>`;
 }
+// ---- website only: trails to drive to, anywhere. A light search finds long trails; the full map is fetched only for the one you pick.
+const driveMin = km => { const road = km * 1.3 / 1.609; return Math.round(3 + 60 * road / Math.min(45, 26 + .7 * road)); }; // estimate, no traffic
+const driveKm = min => { let k = 1; while (k < 35 && driveMin(k + 1) <= min) k++; return k; };
+const kind = t => [t.s?.join(' and '), t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'lit' : t.lit < .2 ? 'no lights' : 'partly lit' : '', t.rough ? 'rough in places' : ''].filter(Boolean).join(', ');
+let far = { key: '', L: null, err: '', from: null };
+async function farFind() {
+  const [la, lo] = ll(...S.start), c = [Math.round(la * 20) / 20, Math.round(lo * 20) / 20], key = c + '|' + S.mins; go('far'); if (far.key === key && far.L) return;
+  far = { key, L: null, err: '', from: null }; render();
+  const w = new Worker('builder.js'), done = f => { w.terminate(); if (far.key !== key) return; f(); if (screen === 'far') render(); };
+  w.onerror = () => done(() => { far.err = 'That search broke. Try again.'; }); w.onmessage = ({ data: m }) => done(() => { if (m.err) far.err = navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'Finding trails needs a signal.'; else far.L = m.r; });
+  w.postMessage({ center: c, wide: driveKm(S.mins) + 3 });
+}
+function farView() {
+  const k = Math.cos(ll(...S.start)[0] * Math.PI / 180), [la, lo] = ll(...S.start), L = (far.L || []).map((t, i) => ({ ...t, i, m: driveMin(Math.hypot(t.la - la, (t.lo - lo) * k) * 111.1) })).filter(t => t.m <= S.mins).slice(0, 15);
+  view.innerHTML = `<div class="row sp"><h1>Trails to drive to</h1><button class="txt" data-a="plan">Change</button></div><p class="dim">Within about ${S.mins} min of ${esc(S.startName)}, best for running first. Drive times are estimates.</p>${far.err ? `<p class="w" role="alert">${far.err}</p><button class="alt" data-w="faragain" style="width:100%">Try again</button>` : !far.L ? '<p id="farwait">Searching for trails…</p>' : L.length ? `<ul class="list">${L.map(t => `<li><b>${esc(t.n)}</b>, ${t.m} min<br>${[t.mi + ' mi', kind(t)].filter(Boolean).join(', ')}<br><button class="txt" data-w="farpick" data-i="${t.i}">Plan ${S.miles} mi here</button></li>`).join('')}</ul>` : '<p>No long trails recorded that close. Try a longer drive.</p>'}`;
+}
+async function farPick(t) {
+  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start from the closest parking recorded beside the trail
+  const key = n => n.toLowerCase().replace(/^the /, '').replace(/ \(.*\)$/, ''), T = (M.trails || []).filter(z => key(z.n) === key(t.n)).flatMap(z => z.starts), P = T.sort((a, b) => Math.hypot(a[1] - S.start[0], a[2] - S.start[1]) - Math.hypot(b[1] - S.start[0], b[2] - S.start[1]))[0];
+  if (P && Math.hypot(P[1] - S.start[0], P[2] - S.start[1]) < 6000) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
+  await findLoops(); if (!P && screen === 'results') tip('No parking is recorded by this trail, so check before you drive.', 'OK', () => tip(''), true);
+}
+view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'faragain') { far.key = ''; farFind(); } if (d?.w === 'farpick') farPick(far.L[d.i]); });
 // ---- website only: where to run around here, and trips saved before leaving
 const GO = (t, q) => `<a href="https://www.google.com/search?${esc(new URLSearchParams({ q }))}" target="_blank" rel="noopener">${t}</a>`;
 let spotsNear = [];
 // The named, marked routes and trails on this map, nearest first.
 function whereTo() {
   const seen = new Set(), key = n => n.toLowerCase().replace(/^the /, ''), d = z => Math.hypot(z.x - S.start[0], z.y - S.start[1]) * 1.3;
-  const marked = (M.runs || []).map(z => ({ ...z, on: 1 })).sort((a, b) => b.run - a.run), trails = (M.trails || []).filter(t => !(t.mi < .9)).map(t => { let x = t.x, y = t.y; for (const z of t.starts) if (x == null || Math.hypot(z[1] - S.start[0], z[2] - S.start[1]) < Math.hypot(x - S.start[0], y - S.start[1])) [, x, y] = z; return { n: t.n, mi: t.mi, s: t.s, x, y }; }).filter(t => t.x != null);
-  for (const z of marked) { const t = trails.find(t => key(t.n) === key(z.n)); if (t) z.s = t.s; }
+  const marked = (M.runs || []).map(z => ({ ...z, on: 1 })).sort((a, b) => b.run - a.run), trails = (M.trails || []).filter(t => !(t.mi < .9)).map(t => { let x = t.x, y = t.y; for (const z of t.starts) if (x == null || Math.hypot(z[1] - S.start[0], z[2] - S.start[1]) < Math.hypot(x - S.start[0], y - S.start[1])) [, x, y] = z; return { ...t, x, y }; }).filter(t => t.x != null);
+  for (const z of marked) { const t = trails.find(t => key(t.n) === key(z.n)); if (t) for (const k of ['s', 'w', 'lit', 'rough']) z[k] = t[k]; }
   return [...marked, ...trails].filter(z => !seen.has(key(z.n)) && seen.add(key(z.n))).map(z => ({ ...z, d: d(z) })).sort((a, b) => a.d - b.d).slice(0, 12);
 }
 function whereView() {
   spotsNear = whereTo(); const [la, lo] = ll(...S.start), here = REG[S.region].n, city = REG[S.region].dyn ? M.towns.find(t => t[3] === 0)?.[0] || '' : 'NY', town = here + (city && city !== here ? ' ' + city : '');
   view.innerHTML = `<div class="row sp"><h1>Where to run</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Near ${esc(S.startName)}</p>
   <h2>See where runners go</h2><p>No free source lets the app show runners’ own tracks, so these open outside it.</p><ul class="list"><li><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(3)}/${lo.toFixed(3)}" target="_blank" rel="noopener">Strava’s heat map here</a><br><span class="dim">Brighter lines have more runs</span></li><li>${GO('Routes local runners recommend', `best running routes ${town} reddit`)}</li><li>${GO('Running clubs and group runs', `running club group run ${town}`)}</li></ul>
-  <h2>Marked routes and long trails</h2>${spotsNear.length ? `<ul class="list">${spotsNear.map((z, i) => `<li><b>${esc(z.n)}</b>, ${mi(z.d)} away<br>${[z.on ? z.run ? 'Marked running route' : 'Marked walking route' : '', z.mi ? `${z.mi} mi on this map` : '', z.s?.length ? z.s.join(' and ') : ''].filter(Boolean).join(', ')}<br>${z.d < S.miles * MI * .42 ? `<button class="txt" data-w="via" data-i="${i}">Run it from my start</button>` : ''}<button class="txt" data-w="at" data-i="${i}">Start there</button></li>`).join('')}</ul>` : '<p class="dim">None on this map.</p>'}`;
+  <h2>Marked routes and long trails</h2>${spotsNear.length ? `<ul class="list">${spotsNear.map((z, i) => `<li><b>${esc(z.n)}</b>, ${mi(z.d)} away<br>${[z.on ? z.run ? 'Marked running route' : 'Marked walking route' : '', z.mi ? `${z.mi} mi on this map` : '', kind(z)].filter(Boolean).join(', ')}<br>${z.d < S.miles * MI * .42 ? `<button class="txt" data-w="via" data-i="${i}">Run it from my start</button>` : ''}<button class="txt" data-w="at" data-i="${i}">Start there</button></li>`).join('')}</ul>` : '<p class="dim">None on this map.</p>'}`;
 }
 // ---- trips
 const trip = { n: '', mi: [5, 8], hits: null, at: null, q: '', busy: '' };
