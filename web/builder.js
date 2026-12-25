@@ -93,6 +93,20 @@ async function wide([LA, LO], km, opt) {
   return [...m.values()].filter(o => o.L > 2400 && o.near < km && o.dirt < .6 * o.L).sort((a, b) => good(b) - good(a)).slice(0, 40).map(o => ({ n: o.n, mi: Math.round(o.L / 160.9344) / 10, km: Math.round(o.near * 10) / 10, la: o.la, lo: o.lo, s: surfOf(o), ...kindOf(o) }));
 }
 
+// ---- traffic counts for main roads in the US, from the Federal Highway Administration (public data, one table per state)
+const STATES = 'AL 30.1 35.1 -88.5 -84.8,AK 51 71.5 -180 -129.9,AZ 31.3 37.1 -114.9 -109,AR 33 36.5 -94.7 -89.6,CA 32.5 42.1 -124.5 -114.1,CO 36.9 41.1 -109.1 -102,CT 40.9 42.1 -73.8 -71.7,DC 38.7 39 -77.2 -76.9,DE 38.4 39.9 -75.8 -75,FL 24.4 31.1 -87.7 -80,GA 30.3 35.1 -85.7 -80.8,HI 18.8 22.3 -160.3 -154.7,IA 40.3 43.6 -96.7 -90.1,ID 41.9 49.1 -117.3 -111,IL 36.9 42.6 -91.6 -87,IN 37.7 41.8 -88.2 -84.7,KS 36.9 40.1 -102.1 -94.5,KY 36.4 39.2 -89.6 -81.9,LA 28.9 33.1 -94.1 -88.8,MA 41.2 42.9 -73.6 -69.9,MD 37.8 39.8 -79.5 -75,ME 42.9 47.5 -71.2 -66.9,MI 41.6 48.4 -90.5 -82.3,MN 43.4 49.4 -97.3 -89.4,MO 35.9 40.7 -95.8 -89,MS 30.1 35.1 -91.7 -88,MT 44.3 49.1 -116.1 -104,NC 33.8 36.6 -84.4 -75.4,ND 45.9 49.1 -104.1 -96.5,NE 39.9 43.1 -104.1 -95.3,NH 42.6 45.4 -72.6 -70.6,NJ 38.9 41.4 -75.6 -73.8,NM 31.3 37.1 -109.1 -103,NV 35 42.1 -120.1 -114,NY 40.4 45.1 -79.8 -71.8,OH 38.4 42 -84.9 -80.5,OK 33.6 37.1 -103.1 -94.4,OR 41.9 46.4 -124.7 -116.4,PA 39.7 42.4 -80.6 -74.6,PR 17.8 18.6 -67.4 -65.2,RI 41.1 42.1 -71.9 -71.1,SC 32 35.3 -83.4 -78.5,SD 42.4 46 -104.1 -96.4,TN 34.9 36.7 -90.4 -81.6,TX 25.8 36.6 -106.7 -93.5,UT 36.9 42.1 -114.1 -109,VA 36.5 39.5 -83.7 -75.2,VT 42.7 45.1 -73.5 -71.4,WA 45.5 49.1 -124.8 -116.9,WI 42.4 47.4 -92.9 -86.7,WV 37.1 40.7 -82.7 -77.7,WY 40.9 45.1 -111.1 -104'.split(',').map(z => z.split(' ')), COUNTS = 2025;
+async function counts([s, w, n, e], opt) { // [vehicles a day, shoulder in feet, line], or null when none loaded
+  const L = [], stop = new AbortController(), t = setTimeout(() => stop.abort(), 45000);
+  try {
+    for (const [st] of STATES.filter(z => n > +z[1] && s < +z[2] && e > +z[3] && w < +z[4])) for (let from = 0; from < 10000; from += 2000) {
+      const r = await opt.fetch(`https://geo.dot.gov/server/rest/services/Hosted/HPMS_FULL_${st}_${COUNTS}/FeatureServer/0/query?` + new URLSearchParams({ where: 'aadt>0 AND (f_system IS NULL OR f_system>2)', geometry: [w, s, e, n].map(v => v.toFixed(3)).join(','), geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, outFields: 'aadt,shoulder_width_r', geometryPrecision: 5, maxAllowableOffset: .00003, orderByFields: 'objectid', resultOffset: from, resultRecordCount: 2000, f: 'json' }), { signal: stop.signal });
+      if (!r.ok) throw new Error('counts ' + r.status); const j = await r.json(); if (j.error) throw new Error(j.error.message); const F = j.features || [];
+      for (const { attributes: a, geometry: g } of F) for (const p of g?.paths || []) L.push([a.aadt, a.shoulder_width_r || 0, p]); if (!j.exceededTransferLimit && F.length < 2000) break;
+    }
+  } catch { return null; } finally { clearTimeout(t); }
+  return L.length ? L : null;
+}
+
 // ---- the builder
 const mph = t => { const m = /^(\d+)(.*)/.exec(t.maxspeed || ''); return m ? /mph/.test(m[2]) ? +m[1] : m[2].trim() === '' ? Math.round(m[1] * .6214) : 0 : 0; };
 function isTrail(t, h) {
@@ -108,7 +122,7 @@ function sidesOf(t) { // sidewalk tags: [left, right], 0 not known, 1 yes, 2 non
 }
 async function build(center, half, opt) {
   const [LA, LO] = center, KX = 111320 * Math.cos(LA * Math.PI / 180), KY = 111132, bbox = [LA - half / KY, LO - half / KX, LA + half / KY, LO + half / KX], P = p => [(p.lon - LO) * KX, (p.lat - LA) * KY];
-  let raw = opt.raw; for (const hosts of raw ? [] : opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { raw = await download(bbox, { ...opt, hosts }); if (raw.ways.length) break; }
+  const cars = opt.raw ? opt.cars : counts(bbox, opt); let raw = opt.raw; for (const hosts of raw ? [] : opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { raw = await download(bbox, { ...opt, hosts }); if (raw.ways.length) break; }
   const tell = (f, t) => opt.progress?.(f, t); tell(.64, 'Reading the map');
   // areas, water, places
   const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [], runs = [];
@@ -204,6 +218,12 @@ async function build(center, half, opt) {
   // write it out in the app's format
   tell(.98, 'Finishing'); const idn = new Map(use.map((v, i) => [v, i])), names = [''], ni = new Map([['', 0]]), nm = s => { if (!ni.has(s)) { ni.set(s, names.length); names.push(s); } return ni.get(s); }, C = { a: [], b: [], g: [], l: [], k: [], n: [], f: [], q: [], v: [], w: [], z: [], h: [] }, dg = new Map(), rc = new Map(), pth = new Set(), tr = new Map();
   for (const e of E) { const k = W[e.w].k; for (const v of [e.c[0], e.c.at(-1)]) if (k >= 1 && k <= 6 && k !== 2) { inc(dg, v); rc.set(v, Math.max(rc.get(v) || 0, k)); } else if (k === 0) pth.add(v); }
+  // counts sit on their own road lines, so match a street to the line running along it
+  const CT = await cars, carS = new Segs(60), cl = []; for (const [v, sh, p] of CT || []) { const g = p.map(z => P({ lon: z[0], lat: z[1] })); if (g.length > 1) carS.line(g, cl.push([v, sh]) - 1); }
+  const traffic = (e, k) => { // most of the street has to lie beside the same count
+    if (!CT || k < 1 || k > 6 || k === 2) return [0, 0]; const got = new Map(), F = fracs(5), q = carS.s;
+    for (const [x, y, a] of along(e.g, e.L, F)) { let b = 22, o = -1; carS.each(x, y, 22, id => { const d = carS.d(id, x, y), h = Math.atan2(q[id * 4 + 3] - q[id * 4 + 1], q[id * 4 + 2] - q[id * 4]); if (d < b && Math.abs(Math.sin(h - a)) < .42) { b = d; o = carS.o[id]; } }); if (o >= 0) got.set(cl[o][0], [(got.get(cl[o][0])?.[0] || 0) + 1, cl[o][1]]); }
+    let n = 0, m = null; for (const [v, [c, sh]] of got) { n += c; if (!m || c > m[2]) m = [v, sh, c]; } return n >= 3 && m[0] <= [0, 8e3, 0, 25e3, 45e3, 7e4, 9e4][k] ? [m[0], m[1]] : [0, 0]; }; // a side street showing highway numbers is a mismatch
   for (const e of E) {
     const { t, k, tr: T, uns, s } = W[e.w], P2 = simplify(e.g, 1.5).map(p => [Math.round(p[0] * 2), Math.round(p[1] * 2)]), d = []; for (let i = 1; i < P2.length - 1; i++) d.push(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1]);
     C.a.push(idn.get(e.c[0])); C.b.push(idn.get(e.c.at(-1))); C.g.push(d.length ? d : 0); C.l.push(Math.round(e.L * 10) / 10); C.k.push(k); C.n.push(nm(t.name || ''));
@@ -212,7 +232,7 @@ async function build(center, half, opt) {
     const sf_ = t.surface, sf = [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : PACK.has(sf_) || T ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
     C.f.push(sd | lit << 2 | sf << 4 | (k !== 8 && e.inf > .5 && !T) << 8 | uns << 9 | T << 10 | !!t.bridge << 11 | T << 12 | (s >= 45 && k >= 1) << 13 | (sf === 2 && !sf_) << 14);
     const m = along(e.g, e.L, [.5])[0], nf = funN(m[0], m[1]); C.q.push(Math.round(Math.max(e.pin, e.pnr * (k ? .8 : 1)) * 9) * 40 + Math.round(e.wf * 9) * 4 + Math.min(3, (nf >= 2) + (nf >= 5) + (nf >= 10)));
-    C.v.push(0); C.w.push(0); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
+    const [vd, sh] = traffic(e, k); C.v.push(Math.round(vd / 100)); C.w.push(sh); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
     if (T && t.name) { const key = t.name.replace(/^The /, ''); let a = tr.get(key); if (!a) tr.set(key, a = { L: 0, s: {}, c: 0, S: new Segs(60), m, K: newKind() }); addKind(a.K, t, e.L, t.highway); const l = { 0: 'paved', 2: 'dirt', 3: 'packed gravel' }[sf]; a.L += e.L; a.s[l] = (a.s[l] || 0) + e.L; a.c += Math.abs(el[idn.get(e.c[0])] - el[idn.get(e.c.at(-1))]); a.S.line(e.g); }
   }
   const sigS = new Segs(60); for (const [x, y] of sig) sigS.add(x, y, x, y);
@@ -227,9 +247,9 @@ async function build(center, half, opt) {
   const parkNames = all('park', 'nature_reserve', 'cemetery', 'golf_course', 'water').filter(p => p.n && p.a > 40000).map(p => { let x = (p.b[0] + p.b[2]) / 2, y = (p.b[1] + p.b[3]) / 2; if (!inPolyg(p, x, y)) { const q = p.o[0]; [x, y] = q; } return [p.n, Math.round(x), Math.round(y), Math.round(p.a), +(p.t.natural === 'water' || !!p.t.waterway)]; });
   const TR = tracks.filter(([, , , t]) => /running|athletics/.test(t.sport || '') || (!t.sport && !/^(gravel|dirt|grass|sand)$/.test(t.surface || ''))).map(([n, x, y, t]) => { let b = null; for (const p of parkNames) { const d = hyp(p[1] - x, p[2] - y); if (d < Math.max(350, Math.sqrt(p[3]) * .7) && (!b || d < b[0])) b = [d, p[0]]; } return [n || (b ? 'Track at ' + b[1] : by(x, y) ? 'Track near ' + by(x, y) : 'Running track'), x, y, t.access || (t.sport ? '' : 'unconfirmed')]; });
   const H = half + 1500, near = towns.filter(t => !/historic district/i.test(t[0])).map(t => [t[0], hyp(t[1], t[2]) + [0, 0, 500, 1500][t[3]] - (t[3] === 0 ? 2000 : 0) + (t.sub ? 1e4 : 0)]).sort((a, b) => a[1] - b[1])[0];
-  return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, runs, tracks: TR, towns, peaks, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
+  return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, runs, tracks: TR, cars: CT ? COUNTS : 0, towns, peaks, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
 }
-if (typeof module !== 'undefined') module.exports = { build, wide, download, simplify, rings, sidesOf, mph };
+if (typeof module !== 'undefined') module.exports = { build, wide, counts, download, simplify, rings, sidesOf, mph };
 else {
   const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o; };
   onmessage = async ({ data: m }) => { try { if (m.wide) return postMessage({ r: await wide(m.center, m.wide, { fetch: (...a) => fetch(...a) }) }); const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };

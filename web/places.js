@@ -1,5 +1,6 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
+const MV = 2; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -16,7 +17,7 @@ function covers(g, m, la, lo) { // a hand-built town counts if its streets surro
 }
 async function mapAt(la, lo) {
   for (const [id, b] of Object.entries(BUILT)) if (la > b[0] && la < b[2] && lo > b[1] && lo < b[3]) try { const r = REG[id]; have[id] ||= await Promise.all([r.g, r.m].map(f => fetch(f).then(q => { if (!q.ok) throw 0; return q.json(); }))); if (covers(...have[id], la, lo)) return id; if (id !== S.region) delete have[id]; } catch {}
-  return maps.filter(m => fits(m, la, lo)).sort((a, b) => b.t - a.t)[0]?.id;
+  return maps.filter(m => fits(m, la, lo) && ((m.v || 1) >= MV || !navigator.onLine || usedMap(m.id))).sort((a, b) => b.t - a.t)[0]?.id;
 }
 const showMaking = (p, t) => { if (!making) return; const el = $('#mk'); if (el) { el.querySelector('.num').textContent = Math.round(p * 100) + '%'; el.querySelector('i b').style.width = p * 100 + '%'; el.querySelector('span').textContent = t; } };
 function makeMap(la, lo, name) {
@@ -28,10 +29,10 @@ function makeMap(la, lo, name) {
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
-      const id = 'm' + uid(), e = { id, n: m.r.map.town || name, at: c, half, t: Date.now(), d: m.r.map.date }; have[id] = [m.r.graph, m.r.map];
+      const id = 'm' + uid(), e = { id, n: m.r.map.town || name, at: c, half, v: MV, cars: m.r.map.cars, t: Date.now(), d: m.r.map.date }; have[id] = [m.r.graph, m.r.map];
       try { await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(m.r))); maps.push(e); LS.set('maps', maps); navigator.storage?.persist?.(); } catch { e.temp = 1; }
       addReg(e); if (e.temp) tip('This phone is out of space, so the map won’t be kept.');
-      const spare = maps.filter(z => z.id !== id && z.id !== S.region && !usedMap(z.id)).sort((a, b) => a.t - b.t); while (maps.length > 8 && spare.length) await dropMap(spare.shift().id);
+      const spare = maps.filter(z => z.id !== id && z.id !== S.region && !usedMap(z.id)).sort((a, b) => (a.v || 1) - (b.v || 1) || a.t - b.t); while (spare.length && (maps.length > 8 || spare.some(z => (z.v || 1) < MV))) await dropMap(spare.shift().id);
       end(() => ok(id));
     };
     w.postMessage({ center: c, half });
@@ -56,15 +57,14 @@ async function nearMe() {
 // Opening the app asks where to run. Nothing is located or downloaded until you choose.
 async function boot() {
   const m = REG[S.region]; if (m.dyn) try { have[S.region] = await getMap(S.region); } catch { maps = maps.filter(z => z.id !== S.region); LS.set('maps', maps); S.region = 'kingston'; S.start = null; }
-  if (S.startName === 'your location') S.startName = 'your last spot'; S.seen = !!S.start; S.auto = false; await load(S.region);
+  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; await load(S.region);
 }
 function openView() {
   const P = Object.entries(saved.places).filter(([, p]) => REG[p.region]);
   view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">Plan a trip</button><button class="txt" data-a="saved">Saved</button></div>
   <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin-top:10px">Search a town or address</button>
-  ${S.seen ? `<button class="alt" data-w="last" style="width:100%;margin-top:10px">${esc(S.startName)}, ${esc(REG[S.region].n)}</button>` : ''}
   ${P.length ? `<label>Your places</label><div class="chips">${P.map(([id, p]) => `<button data-w="spot" data-id="${esc(id)}">${esc(p.n)}</button>`).join('')}</div>` : ''}
-  <label>On this phone</label><div class="chips">${[...maps].sort((a, b) => b.t - a.t).map(z => z.id).concat(Object.keys(BUILT)).map(k => `<button data-w="town" data-id="${k}">${esc(REG[k].n)}</button>`).join('')}</div>`;
+  <label>On this phone</label><div class="chips">${[...maps].sort((a, b) => b.t - a.t).map(z => z.id).concat(Object.keys(BUILT)).sort((a, b) => (b === S.region) - (a === S.region)).map(k => `<button data-w="town" data-id="${k}">${esc(REG[k].n)}</button>`).join('')}</div>`;
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
@@ -77,8 +77,8 @@ async function enough() {
   keep(); if (!usedMap(old)) dropMap(old); return true;
 }
 const regBar = () => `<div class="chips one" role="group" aria-label="Where"><button data-w="here" aria-pressed="${!!S.auto}">Near me</button>${[...maps].sort((a, b) => b.t - a.t).filter(m => !(S.auto && m.id === S.region)).slice(0, 5).map(m => m.id).concat(Object.keys(BUILT)).map(k => `<button data-rg="${k}" aria-pressed="${k === S.region && !S.auto}">${esc(REG[k].n)}</button>`).join('')}</div>`;
-const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">Delete</button>`}</li>`).join('')}</ul>` : '';
-view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'else') $('#q').focus(); if (a === 'last') { going++; opening = false; render(); } if (a === 'spot') toSpot(b.dataset.id); if (a === 'town') { going++; opening = false; S.auto = false; keep(); b.dataset.id === S.region ? render() : load(b.dataset.id); } if (a === 'delmap') dropMap(b.dataset.id).then(render); });
+const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}${m.cars ? `, with ${m.cars} federal traffic counts` : ''}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">Delete</button>`}</li>`).join('')}</ul>` : '';
+view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'else') $('#q').focus(); if (a === 'spot') toSpot(b.dataset.id); if (a === 'town') { going++; opening = false; S.auto = false; keep(); b.dataset.id === S.region ? render() : load(b.dataset.id); } if (a === 'delmap') dropMap(b.dataset.id).then(render); });
 // Search anywhere. One request per tap on the button, as the free address service asks.
 { const q = $('#q'), local = q.oninput, h = $('#hits');
   const world = async () => { const t = q.value.trim(); if (t.length < 3) return; h.hidden = false; h.innerHTML = '<li><button disabled>Searching…</button></li>';
