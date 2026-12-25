@@ -6,6 +6,9 @@ src, gl, out = map(pathlib.Path, sys.argv[1:4]); here = pathlib.Path(__file__).p
 shutil.rmtree(out, ignore_errors=True); shutil.copytree(src, out); (out / 'vendor').mkdir()
 for f in ('maplibre-gl.mjs', 'maplibre-gl-shared.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.css'): shutil.copy(gl / f, out / 'vendor' / f)
 shutil.copy(gl.parent / 'LICENSE.txt', out / 'vendor' / 'maplibre-LICENSE.txt')
+# The Street View key is public by design and locked to the site's address in Google Cloud. No file, no Street View.
+kf = here / 'streetview-key.txt'; KEY = kf.read_text().strip() if kf.exists() else ''
+assert not KEY or all(c.isalnum() or c in '-_' for c in KEY), 'odd key'
 def patch(name, reps):
     s = (out / name).read_text()
     for a, b in reps:
@@ -18,19 +21,23 @@ patch('index.html', [
   ('#credit a{color:inherit}\n', '''#credit a{color:inherit}
 #gl{position:absolute!important;inset:0}#gl:not([hidden])~#credit{background:var(--bg);color:var(--ink);padding:0 6px;border-radius:6px;font-size:12px;right:4px;bottom:4px}.top .bar{display:flex;gap:8px}.top .bar input{flex:1}.top .bar button{flex:none;width:46px;height:46px;border:0;border-radius:10px;background:var(--bg);box-shadow:0 1px 6px #0004;display:grid;place-items:center;padding:0}.top .bar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #nav{position:absolute;left:12px;right:88px;top:70px;max-width:420px;background:var(--bg);border-radius:12px;box-shadow:0 2px 10px #0005;padding:10px 14px;z-index:2;display:grid;gap:1px}#nav b{font:700 22px/1.15 "Barlow Semi Condensed",Barlow,sans-serif}
+.mkbar i{display:block;height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:18px 0 10px}.mkbar i b{display:block;height:100%;background:var(--red);transition:width .3s}#mk .num{font-size:28px;margin-inline-end:8px}
+#look{border-radius:14px;overflow:hidden;background:var(--soft);height:min(46vh,340px);margin:10px 0}#look iframe,#sv iframe{width:100%;height:100%;border:0;display:block}#sv{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column}#sv iframe{flex:1}.svbar{display:flex;align-items:center;gap:16px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 16px}.svbar b{flex:1}.svbar a{color:inherit}.svbar .x{width:46px;height:46px;border:0;background:none;font-size:28px;color:inherit}
 .pics{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:8px -16px;padding:0 16px}.pics a{flex:0 0 72%;max-width:280px;scroll-snap-align:center;color:inherit;text-decoration:none;font-size:14px}.pics img{display:block;width:100%;height:170px;object-fit:cover;border-radius:12px;background:var(--soft);margin-bottom:4px}.pics b,.pics span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pics span{color:var(--dim)}
 '''),
   ('<div id="map"><canvas', '<div id="map"><div id="gl" hidden></div><canvas'),
-  ('<input id="q" type="search" placeholder="Start: park, café or street & street" autocomplete="off" aria-label="Search for a start or a place">', '<div class="bar"><input id="q" type="search" placeholder="Start: park, café, corner" autocomplete="off" aria-label="Search for a start or a place"><button id="mapsel" aria-pressed="false" aria-label="Change map style">' + ico('<path d="M12 3 2 8l10 5 10-5zM2 12.5l10 5 10-5M2 17l10 5 10-5"/>') + '</button><button id="me" aria-pressed="false" aria-label="Show where I am">' + ico('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>') + '</button></div>'),
+  ('<input id="q" type="search" placeholder="Start: park, café or street & street" autocomplete="off" aria-label="Search for a start or a place">', '<div class="bar"><input id="q" type="search" placeholder="Start: any address or park" autocomplete="off" aria-label="Search for a start or a place"><button id="mapsel" aria-pressed="false" aria-label="Change map style">' + ico('<path d="M12 3 2 8l10 5 10-5zM2 12.5l10 5 10-5M2 17l10 5 10-5"/>') + '</button><button id="me" aria-pressed="false" aria-label="Show where I am">' + ico('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>') + '</button></div>'),
   ('<div id="xc" hidden></div>', '<div id="nav" role="status" hidden></div>\n<div id="xc" hidden></div>'),
+  ('<main id="sheet">', '<div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet">'),
   ('<script src="app.js">', '<script src="shim.js"></script><script src="app.js">'),
 ])
 patch('app.js', [
   ("U(); cx.fillStyle = C.water; cx.fillRect(0, 0, vw, vh); T(); cx.lineCap", "const own = !web, photo = web === 'photo'; U(); if (own) { cx.fillStyle = C.water; cx.fillRect(0, 0, vw, vh); } else { cx.clearRect(0, 0, vw, vh); syncWeb(); } T(); cx.lineCap"),
-  ("  cx.fillStyle = C.land; cx.fill(base.land, 'evenodd');", "  if (own) { cx.fillStyle = C.land; cx.fill(base.land, 'evenodd');"),
-  ("cx.fill(base.parks, 'evenodd');\n", "cx.fill(base.parks, 'evenodd'); }\n"),
+  ("  cx.fillStyle = C.land; cx.fill(base.land, 'evenodd');", "  const FR = M.nz ? 'nonzero' : 'evenodd'; if (own) { cx.fillStyle = C.land; cx.fill(base.land, FR);"),
+  ("cx.fill(base.closed, 'evenodd')", "cx.fill(base.closed, FR)"),
+  ("cx.fill(base.parks, 'evenodd');\n", "cx.fill(base.parks, FR); }\n"),
   ("  if (shade) {", "  if (shade && own) {"),
-  ("  cx.fillStyle = C.water; cx.fill(base.lakes, 'evenodd');", "  if (own) { cx.fillStyle = C.water; cx.fill(base.lakes, 'evenodd');"),
+  ("  cx.fillStyle = C.water; cx.fill(base.lakes, 'evenodd');", "  if (own) { cx.fillStyle = C.water; cx.fill(base.lakes, FR);"),
   ("cx.stroke(base.streams);", "cx.stroke(base.streams); }"),
   ("  one(base.rail, C.rail,", "  if (own) one(base.rail, C.rail,"),
   ("; one(base.rail, C.land,", "; if (own) one(base.rail, C.land,"),
@@ -40,10 +47,31 @@ patch('app.js', [
   ("const lab = (t, x, y, a, f, col) => {", "const lab = (t, x, y, a, f, col) => { if (!own && !photo) return false;"),
   ("  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n", "  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n  drawMe();\n"),
   ("placeholder=\"Name, like Kingston house\"", "placeholder=\"Name, like Home\""),
-  ("<h2>Photos</h2><ul", "<h2>Photos</h2><div id=\"webpics\"><p class=\"dim\">Loading photos…</p></div><ul"),
   ("'<p>Loops you save will show up here with your notes.</p>'}`; }", "'<p>Loops you save will show up here with your notes.</p>'}<p class=\"dim\">Saved on this device only.</p><button class=\"txt\" data-w=\"backup\" style=\"margin-inline-end:20px\">Copy to another device</button><button class=\"txt\" data-w=\"restore\">Add from a file</button>`; }"),
-  ("// ---- start\n", (here / 'extra.js').read_text() + "// ---- start\n"),
+  # photos move up, above the terrain, with Street View on the page when there's a key
+  ("  <h2>Photos</h2><ul class=\"list\">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>\n", ""),
+  ("  <h2>Terrain and hills</h2>", "  <h2>Photos</h2>${lookBox(r) || `<ul class=\"list\">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}<div id=\"webpics\"></div>\n  <h2>Terrain and hills</h2>"),
+  # any place, not only the three built towns
+  ("if (!REG[S.region]) S.region = 'brooklyn';", "if (!REG[S.region] && !/^m/.test(S.region)) S.region = 'brooklyn';"),
+  ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "${regBar()}"),
+  ("if (d.rg) return d.rg !== S.region && load(d.rg);", "if (d.rg) { going++; S.auto = false; keep(); return d.rg !== S.region ? load(d.rg) : render(); }"),
+  ("have[id] ||= await Promise.all([r.g, r.m]", "have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m]"),
+  ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);"),
+  ("    await load(S.region);\n", "    await boot();\n"),
+  ("function render() { if (!G) return;", "function render() { if (!G || making) return;"),
+  ("async function findLoops() {\n", "async function findLoops() {\n  if (!await enough()) return;\n"),
+  ("REG[r.region || 'brooklyn'].n}${r.note", "(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note"),
+  ("<p class=\"dim\">Saved on this device only.</p>", "<p class=\"dim\">Saved on this device only.</p>${mapList()}"),
+  ("(73.95 + s * ha)", "(-REG[S.region].at[1] + s * ha)"),
+  ("minute: '2-digit', timeZone: 'America/New_York' })", "minute: '2-digit', timeZone: REG[S.region].dyn ? undefined : 'America/New_York' })"),
+  ("if (r.bridge) o.push(", "if (r.bridge && REG[S.region].river) o.push("),
+  ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Google reviews", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Google reviews"),
+  ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
+  ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
+  ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
+  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
+shutil.copy(here / 'builder.js', out / 'builder.js')
 shutil.copy(here / 'shim.js', out / 'shim.js')
 for n in ('icon-192.png', 'icon-512.png'): shutil.copy(here / n, out / n)
 (out / 'manifest.webmanifest').write_text(json.dumps({'name': 'Good Loops', 'short_name': 'Good Loops', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#13201b', 'theme_color': '#13201b', 'icons': [{'src': f'icon-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png'} for n in (192, 512)]}))

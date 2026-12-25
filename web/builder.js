@@ -1,0 +1,207 @@
+// Builds the street graph and map for any place, on the phone, from OpenStreetMap and elevation tiles.
+// Same rules as the hand-run town builder (addplace.py), so routes behave the same everywhere.
+// Runs as a Web Worker on the site and under Node for tests.
+'use strict';
+// Free public servers that any site may use. The first is split by continent (S, W, N, E); borders overlap, so a wrong guess finds nothing and the next is tried.
+const DR = 'https://ovp.dresel.systems/api', WORLD = 'https://overpass.private.coffee/api/interpreter';
+const LANDS = [['-na', 14, -180, 84, -50], ['', 27, -32, 82, 70], ['-ca', 7, -93, 28, -59], ['-sa', -57, -93, 14, -32], ['-as', -12, 25, 82, 180], ['-af', -36, -26, 38, 64], ['-oc', -56, 92, 29, 180], ['-oc', -56, -180, 29, -120]];
+const landsFor = (la, lo) => LANDS.filter(([, s, w, n, e]) => la > s && la < n && lo > w && lo < e).map(z => [DR + z[0] + '/interpreter', WORLD]).concat([[WORLD]]);
+const CLASS = { residential: 1, living_street: 1, unclassified: 1, service: 2, tertiary: 3, tertiary_link: 3, secondary: 4, secondary_link: 4, primary: 5, primary_link: 5, trunk: 6, trunk_link: 6 };
+const S = (...a) => new Set(a);
+const PAVED = S('asphalt', 'concrete', 'paved', 'paving_stones', 'bricks', 'wood', 'concrete:plates', 'metal', 'chipseal'), PACK = S('fine_gravel', 'compacted', 'gravel', 'crushed_stone', 'pebblestone');
+const NAME = /rail[ -]?trail|greenline|greenway|linear park|promenade|walkway|empire state|carriage|river-to-ridge|towpath|trailway|pathway|aqueduct|bridge path|riverwalk|river walk|lakefront|jogging|esplanade|bikeway|bike path/i, SOFT = /aqueduct|rail[ -]?trail|river trail/i;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+// ---- download
+async function overpass(q, opt) {
+  let last; for (let i = 0; i < 6; i++) { let hold = 0;
+    const c = new AbortController(), t = setTimeout(() => c.abort(), 100000);
+    try {
+      const r = await opt.fetch(opt.hosts[i % opt.hosts.length], { method: 'POST', body: new URLSearchParams({ data: q }), signal: c.signal });
+      if (r.ok) { const j = await r.json(); if (!/error|timed out/i.test(j.remark || '')) return j.elements; last = new Error(j.remark); } else { last = new Error('map server ' + r.status); hold = Math.min(30, +r.headers.get('retry-after') || (r.status === 429 ? 12 : 0)) * 1000; if (r.status === 400) throw Object.assign(last, { stop: 1 }); }
+    } catch (e) { last = e; if (e.stop) throw e; } finally { clearTimeout(t); }
+    await pause(opt.hosts.length > 1 && i % 2 === 0 ? 500 : Math.max(hold, 4000 * (1 + (i >> 1))));
+  }
+  throw last;
+}
+const boxStr = b => b.map(v => v.toFixed(5)).join(',');
+async function download(bbox, opt) {
+  const [s, w, n, e] = bbox, km = (n - s) * 111.1, k = Math.max(1, Math.ceil(km / 7.2)), tiles = [];
+  for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) tiles.push([s + (n - s) * i / k, w + (e - w) * j / k, s + (n - s) * (i + 1) / k, w + (e - w) * (j + 1) / k]);
+  const ways = new Map(); let done = 0; const step = () => opt.progress?.(.62 * ++done / (tiles.length + 1), 'Downloading streets');
+  const other = overpass(`[out:json][timeout:90][bbox:${boxStr(bbox)}];(way[natural~"^(water|coastline)$"];way[waterway~"^(riverbank|river|stream|canal)$"];way[leisure~"^(park|nature_reserve|recreation_ground|golf_course|track)$"];way[landuse~"^(cemetery|industrial|residential|commercial|retail|military|recreation_ground)$"];way[amenity~"^(school|university|college|hospital|parking|toilets)$"];way[railway~"^(rail|light_rail)$"][!service];node[amenity~"^(drinking_water|toilets|cafe|restaurant|bar|pub|ice_cream|library|theatre|parking)$"];node[tourism~"^(attraction|artwork|viewpoint|museum|gallery)$"];node[historic];node[highway~"^(traffic_signals|trailhead)$"];node["crossing:signals"=yes];node[crossing=traffic_signals];node[natural=peak][name];node[place~"^(city|town|village|suburb|neighbourhood|hamlet)$"][name];);out tags geom(${boxStr(bbox)}) qt;rel[natural=water];out geom(${boxStr(bbox)}) qt;(rel[leisure~"^(park|nature_reserve|golf_course)$"];rel[landuse~"^(cemetery|industrial|military)$"];);out geom qt;`, opt).then(r => { step(); return r; });
+  const queue = opt.only ? [] : tiles.slice(), run = async () => { for (let t; (t = queue.shift());) { for (const x of await overpass(`[out:json][timeout:90][bbox:${boxStr(t)}];way[highway][highway!~"^(proposed|construction|platform|raceway|bus_guideway|corridor|elevator|razed|abandoned)$"][!service];out tags geom qt;`, opt)) if (!ways.has(x.id)) ways.set(x.id, x); step(); } };
+  other.catch(() => {}); await Promise.all([run(), other.then(run)]); return { ways: [...ways.values()], other: await other };
+}
+
+// ---- small geometry kit, metres
+const hyp = Math.hypot;
+class Segs { // line pieces in a grid, for "how near" questions
+  constructor(cell = 60) { this.c = cell; this.m = new Map(); this.s = []; this.o = []; this.seen = []; this.tick = 0; }
+  key(i, j) { return i * 100003 + j; }
+  add(x, y, X, Y, own = 0) {
+    const id = this.o.length, c = this.c, L = hyp(X - x, Y - y), n = Math.max(1, Math.ceil(L / c * 2)); this.s.push(x, y, X, Y); this.o.push(own); this.seen.push(0); let pk = null;
+    for (let q = 0; q <= n; q++) { const k = this.key(Math.floor((x + (X - x) * q / n) / c), Math.floor((y + (Y - y) * q / n) / c)); if (k === pk) continue; pk = k; const l = this.m.get(k); if (!l) this.m.set(k, [id]); else if (l[l.length - 1] !== id) l.push(id); }
+  }
+  line(P, own) { for (let i = 1; i < P.length; i++) this.add(P[i - 1][0], P[i - 1][1], P[i][0], P[i][1], own); }
+  each(x, y, r, fn) { const c = this.c, t = ++this.tick, p = r + c / 2; for (let i = Math.floor((x - p) / c); i <= Math.floor((x + p) / c); i++) for (let j = Math.floor((y - p) / c); j <= Math.floor((y + p) / c); j++) { const l = this.m.get(this.key(i, j)); if (l) for (const id of l) if (this.seen[id] !== t) { this.seen[id] = t; if (fn(id) === true) return true; } } return false; }
+  d(id, x, y) { const s = this.s, i = id * 4, dx = s[i + 2] - s[i], dy = s[i + 3] - s[i + 1], L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - s[i]) * dx + (y - s[i + 1]) * dy) / L)) : 0; this.t = t; return hyp(x - s[i] - t * dx, y - s[i + 1] - t * dy); }
+  within(x, y, r) { return this.each(x, y, r, id => this.d(id, x, y) <= r); }
+  nearest(x, y, r) { let b = r, o = null; this.each(x, y, r, id => { const d = this.d(id, x, y); if (d <= b) { b = d; o = { id, d, t: this.t }; } }); return o; }
+}
+const ringArea = r => { let a = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += r[j][0] * r[i][1] - r[i][0] * r[j][1]; return a / 2; };
+const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
+const inPolyg = (p, x, y) => inRing(p.o, x, y) && !p.h.some(h => inRing(h, x, y));
+class Polys { // is this point in any of these areas
+  constructor(L, cell = 250) { this.c = cell; this.m = new Map(); for (const p of L) { const [a, b, c, d] = p.b; for (let i = Math.floor(a / cell); i <= Math.floor(c / cell); i++) for (let j = Math.floor(b / cell); j <= Math.floor(d / cell); j++) { const k = i * 100003 + j, l = this.m.get(k); l ? l.push(p) : this.m.set(k, [p]); } } }
+  has(x, y) { const l = this.m.get(Math.floor(x / this.c) * 100003 + Math.floor(y / this.c)); return !!l && l.some(p => x >= p.b[0] && x <= p.b[2] && y >= p.b[1] && y <= p.b[3] && inPolyg(p, x, y)); }
+}
+const poly = (o, h = []) => { const X = o.map(p => p[0]), Y = o.map(p => p[1]); let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const v of X) { if (v < a) a = v; if (v > c) c = v; } for (const v of Y) { if (v < b) b = v; if (v > d) d = v; } return { o, h, b: [a, b, c, d], a: Math.abs(ringArea(o)) - h.reduce((s, r) => s + Math.abs(ringArea(r)), 0) }; };
+function rings(lines) { // join pieces of an outline end to end; pieces cut off at the edge of the area stay open
+  const L = lines.filter(l => l.length > 1).map(l => l.slice()), done = [], open = [], k = p => p[0].toFixed(1) + ',' + p[1].toFixed(1);
+  while (L.length) { let r = L.pop(), go = true; while (go && k(r[0]) !== k(r[r.length - 1])) { go = false; for (let i = 0; i < L.length; i++) { const l = L[i], e = k(r[r.length - 1]), s = k(r[0]); if (k(l[0]) === e) r = r.concat(l.slice(1)); else if (k(l[l.length - 1]) === e) r = r.concat(l.slice(0, -1).reverse()); else if (k(l[l.length - 1]) === s) r = l.slice(0, -1).concat(r); else if (k(l[0]) === s) r = l.slice(1).reverse().concat(r); else continue; L.splice(i, 1); go = true; break; } } (r.length > 3 && k(r[0]) === k(r[r.length - 1]) ? done : open).push(r); }
+  return { done: done.map(r => r.slice(0, -1)), open };
+}
+function simplify(P, tol) { if (P.length < 3) return P; const keep = new Uint8Array(P.length), st = [[0, P.length - 1]]; keep[0] = keep[P.length - 1] = 1; while (st.length) { const [a, b] = st.pop(), [x, y] = P[a], dx = P[b][0] - x, dy = P[b][1] - y, L = dx * dx + dy * dy; let m = tol, mi = -1; for (let i = a + 1; i < b; i++) { const t = L ? Math.max(0, Math.min(1, ((P[i][0] - x) * dx + (P[i][1] - y) * dy) / L)) : 0, d = hyp(P[i][0] - x - t * dx, P[i][1] - y - t * dy); if (d > m) { m = d; mi = i; } } if (mi > 0) { keep[mi] = 1; st.push([a, mi], [mi, b]); } } return P.filter((_, i) => keep[i]); }
+const plen = P => { let l = 0; for (let i = 1; i < P.length; i++) l += hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return l; };
+function along(P, L, fr) { // points at these fractions, with heading
+  const o = []; let i = 1, s = 0, d = hyp(P[1][0] - P[0][0], P[1][1] - P[0][1]); for (const f of fr) { const t = f * L; while (i < P.length - 1 && s + d < t) { s += d; i++; d = hyp(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); } const q = d ? Math.min(1, (t - s) / d) : 0, a = P[i - 1], b = P[i]; o.push([a[0] + q * (b[0] - a[0]), a[1] + q * (b[1] - a[1]), Math.atan2(b[1] - a[1], b[0] - a[0])]); } return o; }
+const fracs = (k, lo = 0, hi = 1) => Array.from({ length: k }, (_, q) => lo + (hi - lo) * (q + .5) / k);
+
+// ---- the builder
+const mph = t => { const m = /^(\d+)(.*)/.exec(t.maxspeed || ''); return m ? /mph/.test(m[2]) ? +m[1] : m[2].trim() === '' ? Math.round(m[1] * .6214) : 0 : 0; };
+function isTrail(t, h) {
+  const s = t.surface, b = t.bicycle === 'designated' || t.bicycle === 'yes', nm = t.name || '';
+  if (!/^(cycleway|path|footway|track|pedestrian|bridleway)$/.test(h) || t.footway === 'sidewalk' || t.footway === 'crossing' || t.sac_scale) return false;
+  if (/^(dirt|ground|grass|rock|mud|dirt;rock|sand)$/.test(s || '') && !(/^(dirt|ground)$/.test(s) && SOFT.test(nm))) return false;
+  return NAME.test(nm) || (h === 'bridleway' && PACK.has(s) && t.foot !== 'no') || (b && h !== 'track' && (PAVED.has(s) || PACK.has(s))) || (h === 'track' && b && (s === 'compacted' || s === 'fine_gravel'));
+}
+const HAS = S('yes', 'separate', 'lane');
+function sidesOf(t) { // sidewalk tags: [left, right], 0 not known, 1 yes, 2 none
+  const b = t.sidewalk, o = ['left', 'right'].map(s => { let v = t['sidewalk:' + s] || t['sidewalk:both']; if (v == null && b) v = ['both', 'yes', 'separate', s].includes(b) ? 'yes' : ['no', 'none', 'left', 'right'].includes(b) ? 'no' : null; return HAS.has(v) ? 1 : v === 'no' || v === 'none' ? 2 : 0; });
+  return b === 'separate' && !t['sidewalk:left'] && !t['sidewalk:right'] && !t['sidewalk:both'] ? [0, 0] : o;
+}
+async function build(center, half, opt) {
+  const [LA, LO] = center, KX = 111320 * Math.cos(LA * Math.PI / 180), KY = 111132, bbox = [LA - half / KY, LO - half / KX, LA + half / KY, LO + half / KX], P = p => [(p.lon - LO) * KX, (p.lat - LA) * KY];
+  let raw = opt.raw; for (const hosts of raw ? [] : opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { raw = await download(bbox, { ...opt, hosts }); if (raw.ways.length) break; }
+  const tell = (f, t) => opt.progress?.(f, t); tell(.64, 'Reading the map');
+  // areas, water, places
+  const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [];
+  for (const e of raw.other) {
+    const t = e.tags || {};
+    if (e.type === 'node') {
+      const [x, y] = P(e); if (Math.abs(x) > half || Math.abs(y) > half) continue;
+      if (t.highway === 'traffic_signals' || t.crossing === 'traffic_signals' || t['crossing:signals'] === 'yes') sig.push([x, y]);
+      if (t.natural === 'peak') { peaks.push([t.name, Math.round(x), Math.round(y)]); continue; }
+      if (t.place) { towns.push(Object.assign([t.name, Math.round(x), Math.round(y), { city: 0, town: 1, village: 2, suburb: 2 }[t.place] ?? 3], { sub: /suburb|neigh/.test(t.place) })); continue; }
+      const k = t.amenity || t.tourism || (t.historic ? 'historic' : t.highway === 'trailhead' ? 'trailhead' : ''); if (k) ptsRaw.push([k, t.name || '', x, y, t]); continue;
+    }
+    const cut = g => { const o = []; let r = []; for (const p of g || []) { if (p) r.push(P(p)); else if (r.length) { o.push(r); r = []; } } if (r.length) o.push(r); return o; };
+    if (e.type === 'way' && t.natural !== 'water' && (t.natural === 'coastline' || (t.waterway && t.waterway !== 'riverbank') || t.railway)) { for (const g of cut(e.geometry)) { if (g.length < 2) continue; if (t.railway) { if (t.tunnel !== 'yes') rail.push(g); } else { if (t.natural === 'coastline' || t.waterway === 'river' || t.waterway === 'canal') waterS.line(g); (t.natural === 'coastline' ? shore : streams).push(g); } } continue; }
+    let ps = [];
+    if (e.type === 'way') { const g = cut(e.geometry); if (g.length === 1 && g[0].length > 3 && hyp(g[0][0][0] - g[0].at(-1)[0], g[0][0][1] - g[0].at(-1)[1]) < .5) ps = [poly(g[0].slice(0, -1))]; else if (t.natural === 'water' || t.waterway) for (const r of g) { shore.push(r); waterS.line(r); } }
+    else { const o = [], h = []; for (const m of e.members || []) if (m.type === 'way') for (const g of cut(m.geometry)) (m.role === 'inner' ? h : o).push(g); const O = rings(o), H = rings(h).done; ps = O.done.map(r => poly(r, H.filter(q => inRing(r, q[0][0], q[0][1])))); if (t.natural === 'water') for (const r of O.open) { shore.push(r); waterS.line(r); } }
+    if (t.leisure === 'track') { if (ps.length) { const c = ps[0].b; tracks.push([t.name || '', Math.round((c[0] + c[2]) / 2), Math.round((c[1] + c[3]) / 2), t]); } continue; }
+    let k = t.leisure || t.landuse || t.natural || t.amenity || t.waterway; if (k === 'riverbank') k = 'water'; if (k) for (const p of ps) (A[k] ||= []).push(Object.assign(p, { n: t.name || '', t }));
+  }
+  raw.other = null; const all = (...k) => k.flatMap(z => A[z] || []);
+  const water = all('water').filter(p => p.a > 4000), green = all('park', 'nature_reserve', 'recreation_ground').filter(p => p.t.access !== 'private' && p.t.access !== 'no' && p.a > 1500), closed = all('cemetery', 'golf_course', 'military').filter(p => p.a > 3000);
+  for (const p of water) if (p.a > 8000) for (const r of [p.o, ...p.h]) waterS.line([...r, r[0]]);
+  const Tg = new Polys(green), Tc = new Polys(closed), Tp = new Polys(all('residential', 'school', 'hospital', 'university', 'college', 'parking', 'retail', 'commercial').filter(p => p.a < 400000)), Ti = new Polys(all('industrial')), gEdge = new Segs(80); for (const p of green) for (const r of [p.o, ...p.h]) gEdge.line([...r, r[0]]);
+  const part = (T, pts) => { let c = 0; for (const p of pts) if (T.has(p[0], p[1])) c++; return c / pts.length; };
+  // ways worth running
+  const nid = new Map(), XY = [], sw = new Segs(40), swn = new Set(), W = [], serv = [], trailS = new Segs(60), hwyS = new Segs(100), hwy = [];
+  const nd = p => { const k = Math.round((p.lat - LA + 5) * 1e7) * 1e8 + Math.round((p.lon - LO + 5) * 1e7) % 1e8; let i = nid.get(k); if (i == null) { nid.set(k, i = XY.length); XY.push(P(p)); } return i; };
+  for (const e of raw.ways) {
+    const t = e.tags, h = t.highway, ft = t.footway, geo = e.geometry; if (!geo || geo.length < 2) continue;
+    if (/^(motorway|trunk)(_link)?$/.test(h)) { const g = geo.map(P); if (t.tunnel !== 'yes') { hwyS.line(g); hwy.push(g); } }
+    if (/^(private|no|customers)$/.test(t.access || '') && !/^(yes|designated|permissive)$/.test(t.foot || '')) continue;
+    if (t.foot === 'no' || t.foot === 'private' || t.area === 'yes' || t.indoor === 'yes') continue;
+    const named = t.bridge && t.name;
+    if (h === 'footway' && /^(sidewalk|crossing|traffic_island|access_aisle)$/.test(ft || '')) { if (ft === 'sidewalk' && !named) sw.line(geo.map(P)); for (const p of geo) swn.add(nd(p)); if (!named) continue; }
+    const tr = isTrail(t, h), pts = geo.map(P), g = part(Tg, pts); let k, uns = false; if (!tr && part(Tc, pts) > .3) continue;
+    if (h === 'service') { if (t.service && t.service !== 'parking_aisle') continue; serv.push([t, geo.map(nd), g]); continue; }
+    if (CLASS[h]) { k = CLASS[h]; if (k === 6 && t.foot !== 'yes' && t.foot !== 'designated') continue; if (t.motor_vehicle === 'no' || t.motor_vehicle === 'private') k = 0; }
+    else if (/^(footway|path|cycleway|pedestrian|track|bridleway)$/.test(h)) {
+      if (h === 'bridleway' && !tr) continue; k = 0;
+      if (!tr) { const sgn = t.bicycle === 'designated' || t.foot === 'designated'; if (g < .4 && !(t.name || sgn)) continue; if (g < .4 && !sgn && part(Tp, pts) > .5) continue; if (h === 'track' && !t.name && !sgn && g < .6) continue; uns = !t.name && !sgn && g < .9; }
+    } else if (h === 'steps') { if (g < .4) continue; k = 7; } else continue;
+    if (tr) trailS.line(pts); W.push({ t, k, ids: geo.map(nd), tr, uns });
+  }
+  raw.ways = null;
+  for (const [t, ids, g] of serv) if (ids.length > 1 && ((g > .6 && !t.service) || ids.some(i => trailS.within(XY[i][0], XY[i][1], 60)))) W.push({ t, k: 2, ids, tr: false, uns: false });
+  if (!W.length) throw new Error('empty'); tell(.7, 'Connecting streets and trails'); await pause(0);
+  for (const w of W) { w.s = mph(w.t); w.sd = sidesOf(w.t); w.key = [w.k, w.t.name, w.t.surface, !!w.t.bridge, w.tr, w.uns, w.t.sidewalk, w.s].join('|'); }
+  let prim = []; const isP = new Set(), isS = new Set(), trn = new Set(), deg = new Map(), inc = (m, k) => m.set(k, (m.get(k) || 0) + 1);
+  W.forEach((w, wi) => { for (let i = 1; i < w.ids.length; i++) { const a = w.ids[i - 1], b = w.ids[i]; if (a === b) continue; prim.push([a, b, wi]); inc(deg, a); inc(deg, b); const q = w.k === 0 || w.k === 7 ? isP : isS; q.add(a).add(b); if (w.tr) trn.add(a).add(b); } });
+  // join paths that stop short of the street
+  const st = new Segs(80); prim.forEach(([a, b, w], i) => { const k = W[w].k; if (k >= 1 && k <= 5 && !W[w].t.bridge) st.add(XY[a][0], XY[a][1], XY[b][0], XY[b][1], i); });
+  const LK = W.length; W.push({ t: { highway: 'link' }, k: 8, ids: [], tr: false, uns: false, s: 0, sd: [0, 0], key: '8' }); const splits = new Map(), extra = [];
+  for (const v of isP) { if (isS.has(v) || !(swn.has(v) || deg.get(v) === 1)) continue; const q = st.nearest(XY[v][0], XY[v][1], trn.has(v) ? 90 : 32); if (!q) continue; const i = st.o[q.id], [a, b] = prim[i], L = hyp(XY[b][0] - XY[a][0], XY[b][1] - XY[a][1]), f = q.t * L; let u; if (f < 4) u = a; else if (f > L - 4) u = b; else { u = XY.length; XY.push([XY[a][0] + q.t * (XY[b][0] - XY[a][0]), XY[a][1] + q.t * (XY[b][1] - XY[a][1])]); splits.has(i) ? splits.get(i).push([f, u]) : splits.set(i, [[f, u]]); } if (u !== v) extra.push([v, u, LK]); }
+  { const o = []; prim.forEach((p, i) => { const s = splits.get(i); if (!s) return o.push(p); let a = p[0]; for (const [, u] of s.sort((x, y) => x[0] - y[0])) { if (a !== u) o.push([a, u, p[2]]); a = u; } if (a !== p[1]) o.push([a, p[1], p[2]]); }); prim = o.concat(extra); }
+  // keep the biggest connected piece
+  { const up = Int32Array.from(XY, (_, i) => i), f = i => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (const [a, b] of prim) up[f(a)] = f(b); const c = new Map(); for (const [a] of prim) inc(c, f(a)); let big = -1, m = 0; for (const [k, v] of c) if (v > m) { m = v; big = k; } prim = prim.filter(p => f(p[0]) === big); }
+  const adj = new Map(), put = (v, i) => { const l = adj.get(v); l ? l.push(i) : adj.set(v, [i]); }; prim.forEach(([a, b], i) => { put(a, i); put(b, i); });
+  const isj = new Set(); for (const [v, l] of adj) if (l.length !== 2 || W[prim[l[0]][2]].key !== W[prim[l[1]][2]].key) isj.add(v);
+  const used = new Uint8Array(prim.length); let E = []; const D = (a, b) => hyp(XY[a][0] - XY[b][0], XY[a][1] - XY[b][1]);
+  const walk = (v, q) => { let ch = [v], h = [0, 0, 0, 0], cur = v, ce = q, d = 0; const w0 = prim[q][2], end = () => E.push({ c: ch, w: w0, h }); while (true) { used[ce] = 1; const [a, b, w] = prim[ce], fwd = a === cur, nx = fwd ? b : a, l = D(cur, nx), sd = W[w].sd; h[0] += l * (sd[fwd ? 0 : 1] === 1); h[1] += l * (sd[fwd ? 0 : 1] === 2); h[2] += l * (sd[fwd ? 1 : 0] === 1); h[3] += l * (sd[fwd ? 1 : 0] === 2); d += l; cur = nx; ch.push(cur); if (isj.has(cur)) break; if (d > 500) { end(); ch = [cur]; h = [0, 0, 0, 0]; d = 0; } const es = adj.get(cur); ce = es[0] === ce ? es[1] : es[0]; if (used[ce]) break; } if (ch.length > 1 && (ch[0] !== ch.at(-1) || ch.length > 3)) end(); };
+  for (const v of isj) for (const q of adj.get(v)) if (!used[q]) walk(v, q);
+  for (const e of E) e.L = plen(e.c.map(i => XY[i]));
+  for (let r = 0; r < 4; r++) { const d = new Map(); for (const e of E) { inc(d, e.c[0]); inc(d, e.c.at(-1)); } E = E.filter(e => !((d.get(e.c[0]) === 1 || d.get(e.c.at(-1)) === 1) && [0, 2, 7, 8].includes(W[e.w].k) && e.L < 90 && !W[e.w].tr)); }
+  E = E.filter(e => e.L > 0); tell(.76, 'Scoring streets'); await pause(0);
+  // look at what's around each piece
+  const funG = new Map(), FUN = S('cafe', 'restaurant', 'bar', 'pub', 'ice_cream', 'museum', 'gallery', 'attraction', 'artwork', 'viewpoint', 'historic', 'theatre', 'library'); for (const p of ptsRaw) if (FUN.has(p[0])) { const k = Math.floor(p[2] / 130) * 100003 + Math.floor(p[3] / 130); funG.has(k) ? funG.get(k).push(p) : funG.set(k, [p]); }
+  const funN = (x, y) => { let c = 0; const i = Math.floor(x / 130), j = Math.floor(y / 130); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const p of funG.get(a * 100003 + b) || []) if (hyp(p[2] - x, p[3] - y) <= 130) c++; return c; };
+  const roadS = new Segs(40); E.forEach((e, i) => { const k = W[e.w].k; if (k === 1 || (k >= 3 && k <= 6)) roadS.line(e.c.map(v => XY[v]), i); });
+  const cross = (s, i, x, y, X, Y) => { const a = s[i], b = s[i + 1], c = s[i + 2] - a, d = s[i + 3] - b, ex = X - x, ey = Y - y, z = ex * d - ey * c; if (Math.abs(z) < 1e-9) return -1; const t = ((a - x) * d - (b - y) * c) / z, u = ((a - x) * ey - (b - y) * ex) / z; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : -1; };
+  let ei = 0; for (const e of E) {
+    if (++ei % 3000 === 0) { tell(.76 + .1 * ei / E.length, 'Scoring streets'); await pause(0); }
+    const G = e.g = e.c.map(v => XY[v]), w = W[e.w], pp = along(G, e.L, fracs(Math.max(2, Math.floor(e.L / 30) + 1))); let pin = 0, pnr = 0, wf = 0, inf = 0, ld = 0;
+    for (const [x, y] of pp) { const i = Tg.has(x, y); pin += i; pnr += i || gEdge.within(x, y, 28); wf += waterS.within(x, y, 80); inf += Ti.has(x, y); ld += hwyS.within(x, y, 60); }
+    const n = pp.length; e.pin = pin / n; e.pnr = pnr / n; e.wf = wf / n; e.inf = inf / n; e.loud = ld / n; const road = w.k === 1 || (w.k >= 3 && w.k <= 6); e.side = 0; e.h2 = [0, 0];
+    if (road) {
+      const q = along(G, e.L, fracs(Math.max(2, Math.floor(e.L / 20) + 1), .2, .8)); e.side = q.filter(p => sw.within(p[0], p[1], 20)).length / q.length;
+      if (e.side) { // sidewalks drawn on the map: which side are they on
+        const s = along(G, e.L, fracs(Math.max(3, Math.floor(e.L / 15) + 1), .12, .88));
+        for (const z of [0, 1]) { let hit = 0; for (const [x, y, a] of s) { const m = z ? -1 : 1, nx = -Math.sin(a) * m, ny = Math.cos(a) * m, X = x + nx * 22, Y = y + ny * 22; let best = 2; sw.each(x + nx * 11, y + ny * 11, 12, id => { const i = id * 4, S_ = sw.s, an = Math.atan2(S_[i + 3] - S_[i + 1], S_[i + 2] - S_[i]); let df = Math.abs(an - a) % Math.PI; df = Math.min(df, Math.PI - df); if (df > .52) return; const t = cross(S_, i, x + nx * 2.5, y + ny * 2.5, X, Y); if (t >= 0 && t < best) best = t; }); if (best > 1) continue; const d = 2.5 + best * 19.5; if (!roadS.each(x + nx * d / 2, y + ny * d / 2, d / 2, id => roadS.o[id] !== ei - 1 && cross(roadS.s, id * 4, x + nx * d * .12, y + ny * d * .12, x + nx * d, y + ny * d) >= 0)) hit++; } e.h2[z] = hit / s.length; }
+      }
+    }
+  }
+  // heights
+  tell(.87, 'Measuring hills'); const Z = 13, sc = 2 ** Z, tile = ([x, y]) => { const lo = x / KX + LO, la = (y / KY + LA) * Math.PI / 180; return [(lo + 180) / 360 * sc, (1 - Math.asinh(Math.tan(la)) / Math.PI) / 2 * sc]; };
+  const use = [...new Set(E.flatMap(e => [e.c[0], e.c.at(-1)]))], need = new Map(), tc = use.map(v => { const [a, b] = tile(XY[v]); need.set(Math.floor(a) + '/' + Math.floor(b), null); return [a, b]; });
+  { const q = [...need.keys()]; let n = 0; await Promise.all(Array.from({ length: 6 }, async () => { for (let k; (k = q.shift());) { for (let i = 0; ; i++) try { need.set(k, await opt.tile(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${k}.png`)); break; } catch (e) { if (i > 2) throw new Error('hills'); await pause(800); } tell(.87 + .1 * ++n / need.size, 'Measuring hills'); } })); }
+  const el = tc.map(([a, b]) => { const T = need.get(Math.floor(a) + '/' + Math.floor(b)), at = (x, y) => T[Math.max(0, Math.min(255, y)) * 256 + Math.max(0, Math.min(255, x))], px = a % 1 * 256 - .5, py = b % 1 * 256 - .5, x = Math.floor(px), y = Math.floor(py); let s = 0, ws = 0; for (let i = -1; i <= 2; i++) for (let j = -1; j <= 2; j++) { const g = Math.exp(-((x + i - px) ** 2 + (y + j - py) ** 2) / 1.2); s += g * at(x + i, y + j); ws += g; } return Math.max(0, s / ws); });
+  // write it out in the app's format
+  tell(.98, 'Finishing'); const idn = new Map(use.map((v, i) => [v, i])), names = [''], ni = new Map([['', 0]]), nm = s => { if (!ni.has(s)) { ni.set(s, names.length); names.push(s); } return ni.get(s); }, C = { a: [], b: [], g: [], l: [], k: [], n: [], f: [], q: [], v: [], w: [], z: [], h: [] }, dg = new Map(), rc = new Map(), pth = new Set(), tr = new Map();
+  for (const e of E) { const k = W[e.w].k; for (const v of [e.c[0], e.c.at(-1)]) if (k >= 1 && k <= 6 && k !== 2) { inc(dg, v); rc.set(v, Math.max(rc.get(v) || 0, k)); } else if (k === 0) pth.add(v); }
+  for (const e of E) {
+    const { t, k, tr: T, uns, s } = W[e.w], P2 = simplify(e.g, 1.5).map(p => [Math.round(p[0] * 2), Math.round(p[1] * 2)]), d = []; for (let i = 1; i < P2.length - 1; i++) d.push(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1]);
+    C.a.push(idn.get(e.c[0])); C.b.push(idn.get(e.c.at(-1))); C.g.push(d.length ? d : 0); C.l.push(Math.round(e.L * 10) / 10); C.k.push(k); C.n.push(nm(t.name || ''));
+    const h = [0, 1].map(z => e.h[z * 2] >= .6 * e.L ? 1 : e.h[z * 2 + 1] >= .6 * e.L ? 2 : 0).map((v, z) => v !== 1 && e.h2[z] >= .5 ? 1 : v), sws = t.sidewalk || t['sidewalk:both'] || '', road = k === 1 || (k >= 3 && k <= 6);
+    const sd = !(k >= 1 && k <= 6) ? 0 : /^(both|left|right|yes|separate)$/.test(sws) || e.side >= .4 || (road && h.includes(1)) ? 0 : k === 2 ? 1 : k === 1 && s < 40 && !(h[0] === 2 && h[1] === 2) ? 1 : 2;
+    const sf_ = t.surface, sf = [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : PACK.has(sf_) || T ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
+    C.f.push(sd | lit << 2 | sf << 4 | (k !== 8 && e.inf > .5 && !T) << 8 | uns << 9 | T << 10 | !!t.bridge << 11 | T << 12 | (s >= 45 && k >= 1) << 13 | (sf === 2 && !sf_) << 14);
+    const m = along(e.g, e.L, [.5])[0], nf = funN(m[0], m[1]); C.q.push(Math.round(Math.max(e.pin, e.pnr * (k ? .8 : 1)) * 9) * 40 + Math.round(e.wf * 9) * 4 + Math.min(3, (nf >= 2) + (nf >= 5) + (nf >= 10)));
+    C.v.push(0); C.w.push(0); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
+    if (T && t.name) { const key = t.name.replace(/^The /, ''); let a = tr.get(key); if (!a) tr.set(key, a = { L: 0, s: {}, c: 0, S: new Segs(60), m }); const l = { 0: 'paved', 2: 'dirt', 3: 'packed gravel' }[sf]; a.L += e.L; a.s[l] = (a.s[l] || 0) + e.L; a.c += Math.abs(el[idn.get(e.c[0])] - el[idn.get(e.c.at(-1))]); a.S.line(e.g); }
+  }
+  const sigS = new Segs(60); for (const [x, y] of sig) sigS.add(x, y, x, y);
+  const nodes = { x: use.map(v => Math.round(XY[v][0] * 2)), y: use.map(v => Math.round(XY[v][1] * 2)), e: el.map(v => Math.round(v * 2)), s: use.map(v => (dg.get(v) || 0) >= 3 || ((dg.get(v) || 0) >= 2 && rc.get(v) >= 3 && pth.has(v)) ? sigS.within(XY[v][0], XY[v][1], 28) ? 2 : 1 : 0) };
+  // places, trailheads, tracks, drawing layers
+  const nameS = new Segs(100); E.forEach((e, i) => { if (W[e.w].k >= 1 && W[e.w].k <= 5 && W[e.w].t.name) nameS.line(e.g, i); }); const by = (x, y) => { const q = nameS.nearest(x, y, 1500); return q ? W[E[nameS.o[q.id]].w].t.name : ''; };
+  for (const k of ['toilets', 'parking']) for (const p of A[k] || []) ptsRaw.push([k, p.n, (p.b[0] + p.b[2]) / 2, (p.b[1] + p.b[3]) / 2, p.t]);
+  const trNear = new Segs(60); for (const e of E) if (W[e.w].tr) trNear.line(e.g); const places = [];
+  for (const [a, n, x, y, t] of ptsRaw) { const k = { drinking_water: 0, toilets: 1, cafe: 2, viewpoint: 3, parking: 4, trailhead: 4 }[a]; if (k == null || /^(private|customers|no|permit)$/.test(t.access || '') || (k === 2 && !n) || (k === 4 && !trNear.within(x, y, 130))) continue; places.push([k, n || (k === 4 ? 'Lot by ' + (by(x, y) || 'the trail') : ''), Math.round(x), Math.round(y)]); }
+  const trails = []; for (const [n, a] of tr) { if (a.L < 1500) continue; const starts = []; for (const p of places) if (p[0] === 4 && a.S.within(p[2], p[3], 130) && starts.every(z => hyp(p[2] - z[1], p[3] - z[2]) > 500)) starts.push(p.slice(1)); trails.push({ n, mi: Math.round(a.L / 160.9344) / 10, s: Object.entries(a.s).sort((x, y) => y[1] - x[1]).filter(z => z[1] > .15 * a.L).slice(0, 2).map(z => z[0]), ft: Math.round(a.c * 3.281 / (a.L / 1609.344)), starts, fee: 0, x: Math.round(a.m[0]), y: Math.round(a.m[1]) }); } trails.sort((a, b) => b.mi - a.mi);
+  const flat = (r, tol) => { const s = simplify([...r, r[0]], tol).slice(0, -1); return s.length > 2 ? s.flatMap(p => [Math.round(p[0]), Math.round(p[1])]) : null; }, turn = (r, ccw) => ringArea(r) > 0 === ccw ? r : r.slice().reverse(), out = (L, tol, mn) => L.filter(p => p.a >= mn).map(p => [flat(turn(p.o, true), tol), ...p.h.filter(h => Math.abs(ringArea(h)) > mn).map(h => flat(turn(h, false), tol))].filter(Boolean)).filter(g => g.length), ln = (L, tol) => L.map(g => simplify(g, tol).flatMap(p => [Math.round(p[0]), Math.round(p[1])]));
+  const parkNames = all('park', 'nature_reserve', 'cemetery', 'golf_course', 'water').filter(p => p.n && p.a > 40000).map(p => { let x = (p.b[0] + p.b[2]) / 2, y = (p.b[1] + p.b[3]) / 2; if (!inPolyg(p, x, y)) { const q = p.o[0]; [x, y] = q; } return [p.n, Math.round(x), Math.round(y), Math.round(p.a), +(p.t.natural === 'water' || !!p.t.waterway)]; });
+  const TR = tracks.filter(([, , , t]) => /running|athletics/.test(t.sport || '') || (!t.sport && !/^(gravel|dirt|grass|sand)$/.test(t.surface || ''))).map(([n, x, y, t]) => { let b = null; for (const p of parkNames) { const d = hyp(p[1] - x, p[2] - y); if (d < Math.max(350, Math.sqrt(p[3]) * .7) && (!b || d < b[0])) b = [d, p[0]]; } return [n || (b ? 'Track at ' + b[1] : by(x, y) ? 'Track near ' + by(x, y) : 'Running track'), x, y, t.access || (t.sport ? '' : 'unconfirmed')]; });
+  const H = half + 1500, near = towns.filter(t => !/historic district/i.test(t[0])).map(t => [t[0], hyp(t[1], t[2]) + [0, 0, 500, 1500][t[3]] - (t[3] === 0 ? 2000 : 0) + (t.sub ? 1e4 : 0)]).sort((a, b) => a[1] - b[1])[0];
+  return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, tracks: TR, towns, peaks, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
+}
+if (typeof module !== 'undefined') module.exports = { build, download, simplify, rings, sidesOf, mph };
+else {
+  const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o; };
+  onmessage = async ({ data: m }) => { try { const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };
+}

@@ -3,7 +3,8 @@
 Running route planner for Brooklyn, Kingston and Tarrytown, New York.
 
 - `app/`: the app as it runs inside Claude. Don't edit it here; copy new versions in.
-- `web/`: what the website adds (location, following a route, map styles, photos, offline).
+- `web/`: what the website adds. `builder.js` makes a map for any place on the phone; `places.js` picks or fetches the map for where you are; `photos.js` is Street View; `extra.js` is location, following a route, map styles and Commons photos.
+- `web/streetview-key.txt`: Google Maps Embed key. Public by design, and only works on this site's address.
 - `docs/`: the built site that GitHub Pages serves. Never edit by hand.
 
 Rebuild after changing `app/` or `web/`:
@@ -12,3 +13,5 @@ Rebuild after changing `app/` or `web/`:
     python3 web/build.py app package/dist docs
 
 Map data © OpenStreetMap contributors (ODbL).
+
+Map data for new places comes from free public Overpass servers (ovp.dresel.systems, overpass.private.coffee), address search from Nominatim, hills from the AWS terrain tiles.

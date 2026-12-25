@@ -3,10 +3,6 @@ const metres = m => m * 3.281 < 1000 ? Math.round(m * 3.281 / 10) * 10 + ' ft' :
 const toXY = (la, lo) => [(lo - M.origin[0]) * M.origin[2], (la - M.origin[1]) * M.origin[3]];
 let me = null, meWatch = null, meFirst = false, lastD = null, offAt = 0, awake = null, track = false;
 const navEl = $('#nav'), meBtn = $('#me'), mapBtn = $('#mapsel');
-// Which built area holds this spot. Areas are only known once their map has loaded, so use the area centres.
-const KM = 111.132, away = (id, la, lo) => { const [a, b] = REG[id].at; return Math.hypot((la - a) * KM, (lo - b) * KM * Math.cos(a * Math.PI / 180)); };
-const nearest = (la, lo) => Object.keys(REG).map(id => [id, away(id, la, lo)]).sort((a, b) => a[1] - b[1])[0];
-function nearNode(x, y) { const n = G.nodes; let b = 1e9; for (let i = 0; i < n.x.length; i++) { const d = Math.hypot(n.x[i] / 2 - x, n.y[i] / 2 - y); if (d < b) b = d; } return b; }
 async function keepAwake(on) { try { if (on && !awake && document.visibilityState === 'visible') { awake = await navigator.wakeLock?.request('screen') || null; awake?.addEventListener('release', () => { awake = null; }); } else if (!on) { await awake?.release(); awake = null; } } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meWatch != null) keepAwake(true); });
 function stopMe() { if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; me = null; lastD = null; navEl.hidden = true; meBtn.setAttribute('aria-pressed', false); keepAwake(false); draw(); }
@@ -21,11 +17,8 @@ async function gotMe(p) {
   if (meFirst) {
     meFirst = false; tip('');
     if (screen !== 'detail') {
-      const [id, km] = nearest(me.la, me.lo);
-      if (id !== S.region && km < 25 && km < away(S.region, me.la, me.lo) - 5) { try { await load(id); } catch { return tip('Couldn’t load ' + REG[id].n + '.'); } if (!me) return; }
-      const [x, y] = toXY(me.la, me.lo);
-      if (nearNode(x, y) > 400) { const n = REG[S.region].n; stopMe(); return tip(`You’re outside the mapped areas. The closest is ${REG[id].n}, about ${Math.round(km / 1.609)} mi away.`); }
-      off = [x, y]; zoom(Math.max(scale, .15)); if (screen === 'plan') tip('You’re here.', 'Start here', () => { const q = me && toXY(me.la, me.lo); tip(''); if (q) setStart(q[0], q[1], 'your location'); }, true);
+      if (screen === 'plan') await arrive(me.la, me.lo, 'your location', true); else { off = toXY(me.la, me.lo); zoom(Math.max(scale, .15)); }
+      if (!me) return;
     } else { const [x, y] = toXY(me.la, me.lo); off = [x, y]; zoom(Math.max(scale, .3)); $('#sheet').classList.add('min'); }
   }
   if (track && screen === 'detail' && !edit && !ptr.size) off = toXY(me.la, me.lo);
@@ -41,7 +34,7 @@ function progress(r, x, y) {
   return { h: best[0], d: best[1] };
 }
 function follow() {
-  const r = screen === 'detail' && !edit && R(); if (!me || !r) { navEl.hidden = true; lastD = null; return; }
+  const r = screen === 'detail' && !edit && R(); if (!me || meWatch == null || !r) { navEl.hidden = true; lastD = null; return; }
   const [x, y] = toXY(me.la, me.lo), { h, d } = progress(r, x, y), T = r.cum.at(-1), slack = Math.max(40, Math.min(80, me.acc || 0));
   navEl.hidden = false;
   if (h > slack) { navEl.innerHTML = `<b class="w">${metres(h)} off the route</b><span>Head back to the colored line</span>`; if (Date.now() - offAt > 60000 && lastD != null) { offAt = Date.now(); navigator.vibrate?.([200, 100, 200]); } return; }
@@ -90,7 +83,7 @@ async function photos(r) {
   const el = $('#webpics'); if (!el) return; el.dataset.on = 1; const seen = new Set(), out = [];
   try { for (const [d, w] of spots(r)) { const [x, y] = at(r, d), [la, lo] = ll(x, y); for (const g of (await near(la, lo)).slice(0, 4)) { if (seen.has(g.t) || out.length > 11) continue; seen.add(g.t); out.push([d, g]); } } } catch { if (!out.length) { if (el.isConnected) el.innerHTML = '<p class="dim">Photos didn’t load. The links below still work.</p>'; return; } }
   if (!el.isConnected) return;
-  el.innerHTML = out.length ? `<div class="pics">${out.map(([d, g]) => { const m = g.i.extmetadata || {}, by = plain(m.Artist?.value).slice(0, 40), y = (plain(m.DateTimeOriginal?.value).match(/\b(19|20)\d\d\b/) || [])[0]; return `<a href="${esc(g.i.descriptionurl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(g.i.thumburl)}" alt="${esc(g.t)}"><b>Near mile ${(d / MI).toFixed(1)}${y ? ', ' + y : ''}</b><span>${esc([by, plain(m.LicenseShortName?.value)].filter(Boolean).join(', '))}</span></a>`; }).join('')}</div>` : '<p class="dim">No public photos near this route yet.</p>';
+  el.innerHTML = out.length ? `<div class="pics">${out.map(([d, g]) => { const m = g.i.extmetadata || {}, by = plain(m.Artist?.value).slice(0, 40), y = (plain(m.DateTimeOriginal?.value).match(/\b(19|20)\d\d\b/) || [])[0]; return `<a href="${esc(g.i.descriptionurl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(g.i.thumburl)}" alt="${esc(g.t)}"><b>Near mile ${(d / MI).toFixed(1)}${y ? ', ' + y : ''}</b><span>${esc([by, plain(m.LicenseShortName?.value)].filter(Boolean).join(', '))}</span></a>`; }).join('')}</div>` : canSV() ? '' : '<p class="dim">No public photos near this route yet.</p>';
 }
 const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.dataset.on && R()) photos(R()); }, { root: $('#sheet'), rootMargin: '200px' });
 new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); follow(); }).observe(view, { childList: true });
