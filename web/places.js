@@ -1,6 +1,6 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
-let maps = LS.get('maps', []), making = null; S.auto ??= true;
+let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
 maps.forEach(addReg);
@@ -40,27 +40,33 @@ function makeMap(la, lo, name) {
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
 async function arrive(la, lo, name, auto) { // put the start here, fetching a map if there isn't one
-  const tok = ++going; S.auto = !!auto;
+  const tok = ++going, was = opening; S.auto = !!auto; opening = false;
   try {
     let id = await mapAt(la, lo); if (tok !== going) return false; id ||= await makeMap(la, lo, auto ? 'around you' : name); if (tok !== going) return false;
     if (id !== S.region || !G) await load(id); const [x, y] = toXY(la, lo); let b = 1e9; for (let i = 0; i < G.nodes.x.length; i++) { const d = Math.hypot(G.nodes.x[i] / 2 - x, G.nodes.y[i] / 2 - y); if (d < b) b = d; }
     off = [x, y]; zoom(Math.max(scale, .09)); setStart(x, y, name); if (b > 500) tip(`The nearest mapped street is ${metres(b)} away.`); return true;
-  } catch (e) { if (tok !== going) return false; const t = mapErr(e); if (!G) { await load(BUILT[S.region] ? S.region : 'kingston'); } else render(); if (t) tip(t, 'Try again', () => { tip(''); arrive(la, lo, name, auto); }, true); return false; }
+  } catch (e) { if (tok !== going) return false; opening = was; const t = mapErr(e); if (!G) { await load(BUILT[S.region] ? S.region : 'kingston'); } else render(); if (t) tip(t, 'Try again', () => { tip(''); arrive(la, lo, name, auto); }, true); return false; }
 }
 const locate = ms => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, maximumAge: 3000, timeout: ms }) : no({ code: 0 }));
-let lostMe = '';
-async function nearMe(quiet) {
-  if (!quiet) tip('Finding you…', '', null, true);
-  try { const c = await locate(15000); if (quiet && G && (screen !== 'plan' || busy)) return true; tip(''); me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: null }; await arrive(me.la, me.lo, 'your location', true); return true; }
-  catch (e) { lostMe = e.code === 1 ? 'Location is off for this site. Turn it on in your browser settings, or search for a place.' : 'Couldn’t find you. Try again, or search for a place.'; if (!quiet || e.code === 1) tip(lostMe); return false; }
+async function nearMe() {
+  const tok = ++going; tip('Finding you…', '', null, true);
+  try { const c = await locate(15000); if (tok !== going) return; tip(''); me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: null }; await arrive(me.la, me.lo, 'your location', true); }
+  catch (e) { if (tok === going) tip(e.code === 1 ? 'Location is off for this site. Turn it on in your browser settings, or search for a place.' : 'Couldn’t find you. Try again, or search for a place.'); }
 }
+// Opening the app asks where to run. Nothing is located or downloaded until you choose.
 async function boot() {
   const m = REG[S.region]; if (m.dyn) try { have[S.region] = await getMap(S.region); } catch { maps = maps.filter(z => z.id !== S.region); LS.set('maps', maps); S.region = 'kingston'; S.start = null; }
-  if (!S.auto) return load(S.region);
-  if (S.start) { await load(S.region); nearMe(true); return; } // seen before: show the last map at once, then move to you
-  view.innerHTML = '<h1>Finding you…</h1><p>Good Loops plans runs from where you are. Allow location when your phone asks.</p><p class="dim">Your exact spot stays on this phone.</p><button class="alt" data-w="noloc" style="width:100%">Pick a town instead</button>';
-  if (!await nearMe() && !G) { S.auto = false; await load(S.region); tip(lostMe); }
+  if (S.startName === 'your location') S.startName = 'your last spot'; S.seen = !!S.start; S.auto = false; await load(S.region);
 }
+function openView() {
+  const P = Object.entries(saved.places).filter(([, p]) => REG[p.region]);
+  view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">Plan a trip</button><button class="txt" data-a="saved">Saved</button></div>
+  <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin-top:10px">Search a town or address</button>
+  ${S.seen ? `<button class="alt" data-w="last" style="width:100%;margin-top:10px">${esc(S.startName)}, ${esc(REG[S.region].n)}</button>` : ''}
+  ${P.length ? `<label>Your places</label><div class="chips">${P.map(([id, p]) => `<button data-w="spot" data-id="${esc(id)}">${esc(p.n)}</button>`).join('')}</div>` : ''}
+  <label>On this phone</label><div class="chips">${[...maps].sort((a, b) => b.t - a.t).map(z => z.id).concat(Object.keys(BUILT)).map(k => `<button data-w="town" data-id="${k}">${esc(REG[k].n)}</button>`).join('')}</div>`;
+}
+async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
 async function enough() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
@@ -72,7 +78,7 @@ async function enough() {
 }
 const regBar = () => `<div class="chips one" role="group" aria-label="Where"><button data-w="here" aria-pressed="${!!S.auto}">Near me</button>${[...maps].sort((a, b) => b.t - a.t).filter(m => !(S.auto && m.id === S.region)).slice(0, 5).map(m => m.id).concat(Object.keys(BUILT)).map(k => `<button data-rg="${k}" aria-pressed="${k === S.region && !S.auto}">${esc(REG[k].n)}</button>`).join('')}</div>`;
 const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">Delete</button>`}</li>`).join('')}</ul>` : '';
-view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'noloc') { going++; S.auto = false; if (!G) load(S.region); } if (a === 'delmap') dropMap(b.dataset.id).then(render); });
+view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'else') $('#q').focus(); if (a === 'last') { going++; opening = false; render(); } if (a === 'spot') toSpot(b.dataset.id); if (a === 'town') { going++; opening = false; S.auto = false; keep(); b.dataset.id === S.region ? render() : load(b.dataset.id); } if (a === 'delmap') dropMap(b.dataset.id).then(render); });
 // Search anywhere. One request per tap on the button, as the free address service asks.
 { const q = $('#q'), local = q.oninput, h = $('#hits');
   const world = async () => { const t = q.value.trim(); if (t.length < 3) return; h.hidden = false; h.innerHTML = '<li><button disabled>Searching…</button></li>';
