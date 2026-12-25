@@ -129,7 +129,7 @@ function paint() {
   if (screen === 'results') routes.forEach((r, i) => { if (i !== sel) { line(r.P, 5, C.bg, .9); line(r.P, 3, C.alt, .8); } });
   const r = R();
   if (r && screen !== 'plan') {
-    line(r.P, 10, C.ink); line(r.P, 7.5, C.bg); cx.lineCap = 'butt'; for (const [z, a, b] of r.under) line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]); cx.lineCap = 'round';
+    if (r.wk) line(r.wk.hi ||= slice(r, r.wk.d0, r.wk.d0 + r.wk.len), 20, C.red, .4); line(r.P, 10, C.ink); line(r.P, 7.5, C.bg); cx.lineCap = 'butt'; for (const [z, a, b] of r.under) line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]); cx.lineCap = 'round';
     const cum = r.cum ||= cumul(r.P); let nx = 70, acc = 0;
     cx.fillStyle = C.ink; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], d = (cum[i] - cum[i - 1]) * scale; acc += d; if (acc > nx && d > 3) { nx = acc + 90; const X = (sx(a[0]) + sx(b[0])) / 2, Y = (sy(a[1]) + sy(b[1])) / 2, t = Math.atan2(sy(b[1]) - sy(a[1]), sx(b[0]) - sx(a[0])); cx.save(); cx.translate(X, Y); cx.rotate(t); cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-5, -7); cx.lineTo(-5, 7); cx.closePath(); cx.lineWidth = 2; cx.strokeStyle = C.bg; cx.stroke(); cx.fill(); cx.restore(); } }
     for (const z of shownX(r)) { const X = sx(z.x), Y = sy(z.y), on = xsel === z;
@@ -241,7 +241,7 @@ const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-d
 const pc = v => Math.round(v * 100) + '%', mi = m => m < 160 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi', pr = (k, v) => `aria-pressed="${S[k] === v}"`, sv = (x, y, h) => { const [a, b] = ll(x, y); return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${a.toFixed(6)},${b.toFixed(6)}${h == null ? '' : '&heading=' + Math.round(h)}`; };
 function reasons(r) { const o = []; if (r.ob) o.push('Out and back'); if (r.trail >= .3) o.push(pc(r.trail) + ' on trails' + (r.trailName ? ', mostly ' + r.trailName.replace(/^The /, 'the ') : '')); if (r.climb / r.miles < 30) o.push('Flat'); if (r.laps > 1) o.push(r.laps + ' laps of a good stretch'); if (r.park >= .2) o.push(pc(r.park) + ' in or beside parks'); if (r.water >= .12) o.push(pc(r.water) + ' by the water'); if (r.off >= .3) o.push(pc(r.off) + ' on paths, away from cars'); if (r.bridge && REG[S.region].river) o.push('Crosses the ' + REG[S.region].river); const s = (r.lights + r.crossings) / r.miles; if (s < 3) o.push(r.lights ? 'Few stops: about ' + r.lights + ' traffic light' + (r.lights === 1 ? '' : 's') : 'No traffic lights'); if (r.packed >= .25) o.push(pc(r.packed) + ' packed gravel'); if (r.fun >= .25) o.push(pc(r.fun) + ' on lively streets'); if (r.turns.length / r.miles < 2) o.push('Easy to follow: ' + r.turns.length + ' turns'); if (r.busy < .03 && o.length < 3) o.push('Almost no busy streets'); return o.slice(0, 5); }
 function go(s) { screen = s; pop = null; edit = false; $('#sheet').classList.remove('min'); if (mode) setMode(''); render(); $('#sheet').scrollTop = 0; draw(); }
-function render() { if (!G || making) return; if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, where: whereView, trip: tripView, far: farView })[screen](); }
+function render() { if (!G || making) return; if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, work: workView, where: whereView, trip: tripView, far: farView })[screen](); }
 const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${openSec.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length, tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
@@ -255,7 +255,7 @@ function plan() {
   <div class="dist"><button class="step" data-d="-1" aria-label="Half a mile less">−</button><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="1" aria-label="Half a mile more">+</button></div>
   ${S.include.length ? `<p>Via ${S.include.map((p, i) => esc(p.n || 'place ' + (i + 1))).join(', ')}. <button class="txt" data-a="clrp">Clear</button></p>` : ''}${S.area ? `<p>Staying in your circled area. <button class="txt" data-a="clra">Clear</button></p>` : ''}
   ${msg ? `<p class="w" role="alert">${esc(msg)}</p>` : ''}
-  <button class="go" data-a="find" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>
+  <div class="row" style="flex-wrap:nowrap"><button class="go" data-a="find" style="flex:1;width:auto" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button><button class="alt" data-w="work" style="flex:none;min-height:54px">Workouts</button></div>
   ${det('more', `More options${on ? ` (${on} on)` : ''}`, `${tk.length ? `<label>Track for a workout</label><ul class="list">${tk.map(([t, d]) => `<li><b>${esc(t[0])}</b>, ${(d / MI).toFixed(1)} mi away${t[3] ? ` (${t[3] === 'unconfirmed' ? 'may not be a running track' : 'access: ' + esc(t[3])})` : ''}<br><button class="txt" data-tv="${M.tracks.indexOf(t)}">Run there and back</button><button class="txt" data-tg="${M.tracks.indexOf(t)}">Start at the track</button></li>`).join('')}</ul><p class="dim">Most tracks don’t record who may use them. School tracks are often closed in school hours.</p>` : ''}<label>Hills</label><div class="seg">${['flat', 'rolling', 'hilly'].map(h => `<button data-k="hills" data-v="${h}" ${pr('hills', h)}>${h[0].toUpperCase() + h.slice(1)}</button>`).join('')}</div>
   <label>I need</label><div class="chips">${[['trails', 'Trails first'], ['night', 'Lit streets'], ['water', 'Water'], ['toilet', 'Bathroom'], ['coffee', 'Coffee at the end']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${!!S[k]}">${t}</button>`).join('')}</div>
   <label for="easy">Easy to follow</label><input type="range" id="easy" min="0" max="100" value="${S.easy}"><div class="row sp dim"><span>Better streets</span><span>Fewer turns</span></div>
@@ -282,6 +282,7 @@ function verdict(r) {
 }
 const label = (r, i) => r.lapName || r.trailOf || r.trailName && r.trail > .4 && r.trailName.replace(/^The /, '') || r.top[0] || 'Route ' + (i + 1);
 function results() {
+  if (R()?.wk) return workResults();
   const col = [['Match', r => match(r) ?? '–'], ['Miles', r => r.miles.toFixed(1)], ['Climb', r => Math.round(r.climb) + ' ft'], ['On trail', r => pc(r.trail)], ['Stops per mile', r => ((r.lights + r.crossings) / r.miles).toFixed(1)], ['Busy crossings', r => nx(r) || 'None'], ['No sidewalk', r => r.nosw > 25 ? mi(r.nosw) : 'None'], ['Loud', r => r.loud > .05 ? pc(r.loud) : 'No'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'None']] : [])], r0 = R(), v = verdict(r0);
   view.innerHTML = `<div class="row sp"><h1>${routes.length} route${routes.length === 1 ? '' : 's'}</h1><button class="txt" data-a="plan">Change</button></div><p class="dim">${esc(searched)}</p>
   <div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}">${i + 1}. ${esc(label(r, i).replace(/ inside loop/, ' in').replace(/ outside sidewalk/, ' out').replace(/^Prospect Park: (\d)/, 'Prospect Park $1'))} ›</button></th>`).join('')}</tr></thead><tbody>${col.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r)}</td>`).join('')}</tr>`).join('')}${rate(r0).map(([n], k) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>
@@ -331,7 +332,7 @@ function detail() {
   <p class="dim">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}${r.spot ? `, from ${esc(r.spot)}, ${r.mins} min away` : ''}${mt != null ? `, ${mt} match` : ''}</p>
   <div class="row"><button class="go" data-a="gpx" style="flex:2 1 150px;width:auto">Send to COROS</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : 'Edit'}</button><button class="alt" data-a="save">${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>
   ${spokenRow(r)}
-  <div class="box">${dl2(verdict(r).map(([a, b, t]) => [a, t ? `<button class="txt wx" data-a="watch">${esc(b)}</button>` : esc(b)]))}</div>
+  ${workBox(r)}<div class="box">${dl2(verdict(r).map(([a, b, t]) => [a, t ? `<button class="txt wx" data-a="watch">${esc(b)}</button>` : esc(b)]))}</div>
   <div class="stats">${[[r.miles.toFixed(1), 'miles'], [Math.round(r.climb), 'ft climb'], [dur(t), 'run time'], [r.lights, 'traffic lights'], [r.crossings, 'crossings'], [r.turns.length, 'turns']].map(([a, b]) => `<div><b class="num">${a}</b><span>${b}</span></div>`).join('')}</div>
   <h2>Photos</h2>${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}<div id="webpics"></div>
   <h2>Terrain and hills</h2><svg id="prof" role="img" aria-label="Surface and elevation from start to finish, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"></svg>
@@ -727,6 +728,108 @@ view.addEventListener('click', e => {
   if (d.w === 'tmi') { tripKeep(); const m = +d.m; trip.mi = trip.mi.includes(m) ? trip.mi.filter(q => q !== m) : [...trip.mi, m]; tripView(); }
   if (d.w === 'tgo') tripSave();
 });
+// ---- website only: workouts from intervals.icu. The key and the workouts stay on this phone; the app only reads planned workouts.
+const ZONE = [0, .7, .82, .91, .97, 1.03, 1.1, 1.2];
+// One target as a share of threshold pace, or an exact speed in metres a second.
+function effort(st) {
+  const v = q => q == null ? null : q.start != null ? (q.start + (q.end ?? q.start)) / 2 : q.value, u = q => String(q?.units || '').toLowerCase(), z = q => ZONE[Math.max(1, Math.min(7, Math.round(v(q))))];
+  const p = st.pace, h = st.hr, w = st.power;
+  if (v(p) != null) { const n = v(p), t = u(p); if (/zone/.test(t)) return { x: z(p) }; if (/%/.test(t)) return { x: n / 100 }; const per = /100m/.test(t) ? 100 : /mi/.test(t.split('/')[1] || t.split('_')[1] || '') ? MI : /km/.test(t) ? 1000 : 0; if (per && n > 0) return { v: per / (/^min/.test(t) ? n * 60 : n) }; if (/m\/s/.test(t)) return { v: n }; }
+  if (v(h) != null) { if (/zone/.test(u(h))) return { x: z(h) }; return { x: v(h) / 100 * (/lthr/.test(u(h)) ? .97 : 1.05) }; }
+  if (v(w) != null) return { x: /zone/.test(u(w)) ? z(w) : v(w) / 100 };
+  return { x: null };
+}
+function docSteps(L) { return (L || []).flatMap(s => s.steps?.length ? Array.from({ length: Math.min(60, s.reps || 1) }, () => docSteps(s.steps)).flat() : [{ d: s.distance || 0, t: s.duration || 0, ...effort(s) }]); }
+// The same from the written steps, for workouts that come without the structured version.
+function textSteps(text) {
+  const out = []; let n = 1, g = []; const end = () => { for (let i = 0; i < n; i++) out.push(...g); g = []; n = 1; };
+  for (const raw of String(text || '').split('\n')) {
+    const l = raw.trim(), h = l.match(/(?:^|\s)(\d{1,2})\s*x$/i); if (!/^[-•]/.test(l)) { if (g.length) end(); if (h) n = +h[1]; else if (l) n = 1; continue; }
+    const m = l.match(/(?:^|\s)((?:\d+(?:\.\d+)?(?:mi|km|mtr|h|m|s|'|"))+)(?=\s|$)(.*)/i); if (!m) continue; let d = 0, t = 0;
+    for (const [, a, b] of m[1].matchAll(/(\d+(?:\.\d+)?)(mi|km|mtr|h|m|s|'|")/gi)) { const u = b.toLowerCase(); u === 'mi' ? d += a * MI : u === 'km' ? d += a * 1000 : u === 'mtr' ? d += +a : t += a * ({ h: 3600, m: 60, "'": 60 }[u] || 1); }
+    const r = m[2], q = r.match(/(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?\s*%\s*(LTHR|HR)?/i), z = r.match(/\bZ(\d)/i), a = r.match(/(\d+):(\d\d)(?:\/(km|mi))?\S*\s*Pace/i);
+    g.push({ d, t, ...(q ? effort({ [q[3] ? 'hr' : 'pace']: { start: +q[1], end: +(q[2] || q[1]), units: q[3] ? '%' + q[3] : '%pace' } }) : z ? { x: ZONE[z[1]] || .8 } : a ? { v: (/km/i.test(a[3]) ? 1000 : MI) / (a[1] * 60 + +a[2]) } : { x: null }) });
+  }
+  end(); return out;
+}
+// What a planned workout asks of a route. Null when it isn't a hill or speed workout.
+function readWorkout(e, easyPace = 8.5) {
+  if (!/run/i.test(e.type || '') || /virtual/i.test(e.type) || e.indoor) return null;
+  const name = String(e.name || ''), all = String(e.description || ''), notes = all.split(/\n|(?<=[.!?])\s+/).filter(l => !/^\s*[-•]\s/.test(l) && !/treadmill/i.test(l)).join('\n'), doc = e.workout_doc || {};
+  let L = docSteps(doc.steps); if (!L.some(s => s.d || s.t)) L = textSteps(all); const total = e.distance || doc.distance || 0;
+  // threshold speed, from the planned distance where there is one
+  let kd = 0, kt = 0; for (const s of L) { if (s.d) kd += s.d; else if (s.v) kd += s.v * s.t; else kt += s.t * (s.x || .75); } let V = kt > 60 && total > kd ? (total - kd) / kt : 0; if (!(V > 2 && V < 7)) V = MI / (easyPace * 60) / .75;
+  for (const s of L) { s.x ??= s.v ? s.v / V : .7; s.m = s.d || s.t * (s.v || s.x * V); s.hard = s.x >= .86; }
+  const J = []; for (const s of L) { const p = J[J.length - 1]; if (p && p.hard && s.hard) { p.m += s.m; p.t += s.t; } else J.push({ ...s, timed: !s.d }); }
+  let H = J.filter(s => s.hard), hillName = /\bhills?\b|\buphill/i.test(name), hillNote = /\bhill (?:reps?|repeats?|sprints?)\b|\d\s*%\s*(?:grade|gradient)/i.test(notes), hilly = /\bhilly\b/i.test(name) || /(?<!\b(?:no|not|avoid|skip)\b.{0,20})\bhilly (?:run|loop|route|course)\b/i.test(notes), hill = hillName || hillNote;
+  let n = H.length, rep = n ? Math.max(...H.map(s => s.m)) : 0, a = J.findIndex(s => s.hard), b = J.findLastIndex(s => s.hard), sum = l => l.reduce((q, s) => q + s.m, 0), warm = n ? sum(J.slice(0, a)) : 0, cool = n ? sum(J.slice(b + 1)) : 0, span = n ? sum(J.slice(a, b + 1)) : 0, timed = n && H[0].timed, miles = (sum(J) || total) / MI;
+  if (!n) { const q = name.match(/(\d{1,2})\s*x\s*(\d+(?:\.\d+)?)\s*(km|k|mi(?:les?)?\b|mins?\b|m\b|secs?\b|s\b|'|")/i); if (q) { const v = +q[2], u = q[3].toLowerCase(); n = +q[1]; timed = !(/^k/.test(u) || /^mi(l|$)/.test(u) || u === 'm' && v >= 100); rep = /^k/.test(u) ? v * 1000 : /^mi(l|$)/.test(u) ? v * MI : u === 'm' && v >= 100 ? v : v * (/^(min|m|')/.test(u) ? 60 : 1) * V; span = n * rep + (n - 1) * Math.min(400, rep); warm = cool = Math.max(1600, ((total || span + 3 * MI) - span) / 2); miles = (warm + cool + span) / MI; } }
+  const hardM = H.length ? sum(H) : n * rep;
+  if (hill && timed) rep *= .9; // the same effort covers less ground going up
+  let kind = hill && n >= 2 && rep < 2500 ? 'hill' : hill || hilly ? 'hilly' : n && hardM >= 1500 && rep >= 180 && !/\blong\b/i.test(name) ? 'fast' : null; if (!kind || kind === 'hilly' && !(miles > 1)) return null;
+  const gr = notes.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*%\s*(?:grade|gradient|incline|slope|hill)/i), g1 = notes.match(/(\d+(?:\.\d+)?)\s*%\s*(?:grade|gradient|incline|slope|hill)/i), loc = notes.match(/\blocation:?\s+([^\n]+)/i);
+  return { id: String(e.id), name, date: e.start_date_local || '', kind, n, rep, rec: n > 1 ? Math.max(0, (span - hardM) / (n - 1)) : 0, span, warm, cool, miles, grade: gr ? [+gr[1], +gr[2]] : g1 ? [g1[1] - 1, +g1[1] + 1] : [4, 8], graded: !!(gr || g1), loc: loc ? loc[1].replace(/[.,;]\s*$/, '').slice(0, 90) : '', lap: /\bloop|\blaps?\b/i.test(loc?.[1] || ''), text: name + '\n' + notes };
+}
+// ---- reading them in
+const icu = { key: LS.get('icu', ''), list: LS.get('icuW', null), at: LS.get('icuT', 0), err: '', busy: false, cur: null, msg: '', form: false };
+const isoDay = d => d.toLocaleDateString('en-CA');
+async function icuLoad() {
+  if (!icu.key || icu.busy) return; const key = icu.key; icu.busy = true; icu.err = ''; if (screen === 'work') workView();
+  try {
+    const q = new URLSearchParams({ category: 'WORKOUT', oldest: isoDay(new Date()), newest: isoDay(new Date(Date.now() + 13 * 864e5)) });
+    const r = await fetch('https://intervals.icu/api/v1/athlete/0/events?' + q, { headers: { Authorization: 'Basic ' + btoa('API_KEY:' + key) }, credentials: 'omit', cache: 'no-store' }); if (key !== icu.key) return;
+    if (r.status === 401 || r.status === 403) { icu.err = 'Intervals.icu didn’t accept that key. Copy it again and paste the whole thing.'; icu.key = ''; LS.set('icu', ''); return; }
+    if (!r.ok) throw 0; const L = await r.json(); icu.list = L.map(e => { try { return readWorkout(e, S.pace); } catch { return null; } }).filter(Boolean).sort((a, b) => a.date < b.date ? -1 : 1); icu.other = L.length - icu.list.length; icu.at = Date.now(); LS.set('icuW', icu.list); LS.set('icuT', icu.at); LS.set('icu', key);
+  } catch { icu.err = navigator.onLine ? 'Intervals.icu isn’t answering. Try again in a minute.' : 'No signal, so these may be out of date.'; } finally { icu.busy = false; if (screen === 'work') workView(); }
+}
+const miOf = m => m < 320 ? Math.round(m * 3.281 / 50) * 50 + ' ft' : (m / MI).toFixed(m < 1200 ? 2 : 1) + ' mi';
+const asks = w => w.kind === 'hilly' ? `Hilly loop, ${w.miles.toFixed(1)} mi` : `${w.n > 1 ? w.n + ' × ' : ''}${miOf(w.rep)} ${w.kind === 'hill' ? 'uphill' + (w.graded ? `, ${w.grade.join(' to ')}% grade` : '') : 'fast'}. ${(w.warm / MI).toFixed(1)} mi warmup, ${(w.cool / MI).toFixed(1)} mi cooldown`;
+const dayOf = w => new Date(w.date.slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+function workView() {
+  const today = isoDay(new Date()), L = (icu.list || []).filter(w => w.date.slice(0, 10) >= today);
+  view.innerHTML = `<div class="row sp"><h1>Workouts</h1><button class="txt" data-a="plan">Back</button></div>${icu.err ? `<p class="w" role="alert">${icu.err}</p>` : ''}${icu.msg ? `<p class="w" role="alert">${esc(icu.msg)}</p><button class="alt" data-w="wfar" style="width:100%">Trails to drive to</button>` : ''}
+  ${!icu.key ? `<p>Finds a hill or a flat, car-free path for the workouts in your intervals.icu calendar.</p><label for="ik">Your intervals.icu key</label><div class="row"><input class="in" id="ik" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="alt" data-w="wkey" style="flex:none">Connect</button></div><p class="dim">On <a href="https://intervals.icu/settings" target="_blank" rel="noopener" style="color:inherit">intervals.icu settings</a>, near the bottom, under Developer Settings. The key stays on this phone and goes only to intervals.icu. Good Loops only reads planned workouts.</p>`
+  : `<p class="dim">From <b>${esc(S.startName)}</b>. Next two weeks.</p>${icu.busy && !L.length ? '<p id="wbusy">Reading your calendar…</p>' : L.length ? `<ul class="list">${L.map(w => `<li><b>${dayOf(w)}: ${esc(w.name)}</b><br>${asks(w)}<br><button class="txt" data-w="wgo" data-id="${esc(w.id)}" ${busy ? 'disabled' : ''}>${busy && icu.cur?.id === w.id ? 'Looking…' : w.kind === 'hill' ? 'Find a hill' : w.kind === 'hilly' ? 'Find a hilly loop' : 'Find a flat path'}</button></li>`).join('')}</ul>` : icu.list ? '<p>No hill or speed workouts planned.</p>' : ''}
+  <p class="dim">Easy and long runs aren’t listed.</p><button class="txt" data-w="wload" style="margin-inline-end:20px">${icu.busy ? 'Reading…' : 'Refresh'}</button><button class="txt" data-w="wforget">Forget my key</button>`}`;
+}
+// Places in the workout's notes that are on this map.
+const favs = w => { const t = norm(w.text); return (M.parkNames || []).filter(p => p[0].length > 5 && t.includes(norm(p[0]))).map(p => [p[1], p[2], Math.max(300, Math.sqrt(p[3] / Math.PI) * 1.5)]).slice(0, 5); };
+const inPark = ([x, y]) => (M.parkNames || []).filter(p => !p[4] && Math.hypot(p[1] - x, p[2] - y) < Math.sqrt(p[3] / Math.PI) * 1.3).sort((a, b) => b[3] - a[3])[0]?.[0] || '';
+async function workFind(w) {
+  if (busy) return; const was = S.miles; icu.cur = w; icu.msg = ''; S.drive = false; S.miles = Math.max(2, Math.min(20, Math.max(w.miles, w.warm / MI * 3.4))); let ok = false; try { ok = await enough(); } finally { S.miles = was; keep(); } if (!ok) return;
+  screen = 'work'; busy = true; workView(); const when = new Date(w.date), good = !isNaN(when) && /T\d\d:/.test(w.date) && !/T00:00/.test(w.date), s = good ? sun(when) : null, night = s ? when < s.rise || new Date(+when + w.miles * S.pace * 6e4) > s.set : S.night;
+  const spots = (M.trails || []).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 6 && z.m <= Math.max(30, S.mins)).sort((a, b) => a.m - b.m).slice(0, 12), home = S.region;
+  try {
+    const o = { ...prefs(), miles: w.miles, night, include: [], area: null, end: null };
+    const r = await ask(...(w.kind === 'hilly' ? ['loops', { o: { ...o, miles: Math.max(2, w.miles), hills: 'hilly' } }] : ['workout', { o: { ...o, kind: w.kind, n: w.n, rep: w.rep, rec: w.rec, span: w.span, warm: w.warm, cool: w.cool, grade: w.grade, lap: w.lap, early: good && when.getHours() < 7, fav: favs(w), spots } }]));
+    busy = false; if (S.region !== home) return; if (r.error) { icu.msg = r.error; return go('work'); }
+    routes = r.routes.map(q => { q = take(q, q); if (q.wk) { q.wk.w = w; q.wk.night = night; const p = inPark(q.wk.at), n = q.wk.name.replace(/^The /, ''); q.lapName = n || (w.kind === 'hill' ? 'Hill' : q.wk.laps ? 'Path loop' : 'Path') + (p ? ' in ' + p : ''); q.note = asks(w); } return q; });
+    lost = r.lost || []; hint = []; hintTok++; searched = `${w.name}, from ${S.startName}`; sel = 0; undo = []; go('results'); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
+  } catch { busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
+}
+const people = (w, early) => { const c = w.crowd - (early ? .25 : 0); return c < .15 ? 'Few' : c < .6 ? 'Some' : 'Busy'; };
+const early = w => +w.date.slice(11, 13) > 0 && +w.date.slice(11, 13) < 7;
+const wkRows = q => { const k = q.wk, w = k.w; return [...(k.kind === 'hill' ? [['Grade', k.g.toFixed(1) + '%'], ['Hill length', miOf(k.len)], ['Climb each time', Math.round(k.rise) + ' ft']] : [['Stretch', k.laps ? miOf(k.len) + ' loop' : miOf(k.len)], ['Climb each time', Math.round(k.up) + ' ft'], ['Turns mid-repeat', k.laps ? 'None' : k.uturns || 'None'], ['People', people(k, early(w)) + '*']]), ['Car-free', pc(k.path)], ['Roads crossed', k.cross || 'None'], ['Lit', k.dark > .95 ? 'Not recorded' : pc(1 - k.dark)], ['Jog there', (k.way / MI).toFixed(1) + ' mi'], ['Jog back', (k.home / MI).toFixed(1) + ' mi'], ['Total', q.miles.toFixed(1) + ' mi']]; };
+function workResults() {
+  const r0 = R(), w = r0.wk.w, rows = routes.map(wkRows), drive = routes.some(r => r.mins);
+  view.innerHTML = `<div class="row sp"><h1>${w.kind === 'hill' ? 'Hills' : 'Fast paths'}</h1><button class="txt" data-w="work">Change</button></div><p class="dim">${esc(searched)}. ${asks(w)}.</p>${w.loc ? `<p class="dim">Your plan says: ${esc(w.loc)}</p>` : ''}
+  <div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}">${i + 1}. ${esc(label(r, i))} ›</button></th>`).join('')}</tr></thead><tbody>${[['Match', r => match(r)], ...rows[0].map(([n], k) => [n, (r, i) => rows[i][k][1]]), ...(drive ? [['Drive', r => r.mins ? r.mins + ' min' : 'None']] : [])].map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r, i)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  ${w.kind === 'fast' ? '<p class="dim">*Estimate from the kind of place and the hour. There’s no live crowd data.</p>' : ''}
+  <button class="go" data-a="open">Open route ${sel + 1}</button>${trackRow(w)}`;
+}
+function trackRow(w) { if (w.kind !== 'fast' || w.rep > 1700 || !S.start) return ''; const t = (M.tracks || []).map(t => [t, Math.hypot(t[1] - S.start[0], t[2] - S.start[1]) * 1.3]).filter(t => t[1] < Math.max(1600, w.warm * 1.2)).sort((a, b) => a[1] - b[1])[0]; return t ? `<div class="box"><b>Or a track</b><br>${esc(t[0][0])}, ${(t[1] / MI).toFixed(1)} mi away. Check it’s open to the public.<br><button class="txt" data-tv="${M.tracks.indexOf(t[0])}">Run there and back</button></div>` : ''; }
+function workBox(r) {
+  const k = r.wk; if (!k) return ''; const w = k.w, back = k.home - w.cool, more = k.way - w.warm, off = d => Math.abs(d) < 400 ? '' : `, ${(Math.abs(d) / MI).toFixed(1)} ${d > 0 ? 'more' : 'less'} than planned`;
+  const how = k.kind === 'hill' ? `${k.n} times up, ${miOf(k.len)} at ${k.g.toFixed(1)}%, jogging back down${k.len > w.rep * 1.12 ? '. Stop when the repeat ends: the hill goes on' : k.len < w.rep * .9 ? '. The top comes a little early' : ''}` : k.laps ? `Keep going round a ${miOf(k.len)} loop, no turnarounds: about ${k.laps.toFixed(1)} lap${k.laps > .95 && k.laps < 1.05 ? '' : 's'} with the jogs` : k.uturns ? `Back and forth on ${miOf(k.len)}, turning ${k.uturns === 1 ? 'once' : k.uturns + ' times'} in each repeat` : `One repeat each way on ${miOf(k.len)}`;
+  return `<div class="box"><b>${esc(w.name)}</b>${dl2([['Warmup', `${(k.way / MI).toFixed(1)} mi to mile ${(k.d0 / MI).toFixed(1)}${off(more)}`], ['Workout', how], ['Cooldown', `${(k.home / MI).toFixed(1)} mi${off(back)}`], ...(k.night ? [['Dark', k.dark > .95 ? 'No lighting is recorded on the stretch. Bring a light' : k.dark > .05 ? `Lighting is recorded on ${pc(1 - k.dark)} of the stretch` : 'The stretch is recorded as lit']] : [])])}</div>`;
+}
+view.addEventListener('click', e => { const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return;
+  if (d.w === 'work') { icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
+  if (d.w === 'wkey') { const k = $('#ik').value.trim(); if (!/^[\x21-\x7e]{8,200}$/.test(k)) return tip('Paste the whole key first.'); icu.key = k; icu.list = null; icuLoad(); }
+  if (d.w === 'wload') icuLoad(); if (d.w === 'wforget') { icu.key = ''; icu.list = null; icu.at = 0; icu.err = ''; for (const k of ['icu', 'icuW', 'icuT']) localStorage.removeItem('gl:' + k); workView(); tip('Key and workouts removed from this phone.'); }
+  if (d.w === 'wgo') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w); } if (d.w === 'wfar') { icu.msg = ''; farFind(); }
+});
+view.addEventListener('keydown', e => { if (e.target.id === 'ik' && e.key === 'Enter') view.querySelector('[data-w=wkey]').click(); });
 // ---- website only: Street View on the page. Every "photo" link opens here instead of leaving the app.
 const SVKEY = 'AIzaSyB2hTyth_UHyzPgOqH4Rh8tOVHnWkMymb4';
 const svUrl = (la, lo, h) => `https://www.google.com/maps/embed/v1/streetview?key=${SVKEY}&location=${la},${lo}&heading=${Math.round(h || 0)}&fov=85&radius=80`;

@@ -338,12 +338,110 @@ class Engine {
 function inPoly(r, [x, y]) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }
 function segDist(P, x, y) { let b = 1e9, bi = 0, s = 0, bs = 0; for (let i = 1; i < P.length; i++) { const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1], L = Math.hypot(dx, dy), t = L ? Math.max(0, Math.min(1, ((x - P[i - 1][0]) * dx + (y - P[i - 1][1]) * dy) / (L * L))) : 0, d = Math.hypot(x - P[i - 1][0] - t * dx, y - P[i - 1][1] - t * dy); if (d < b) { b = d; bi = i; bs = s + t * L; } s += L; } return { d: b, i: bi, s: bs }; }
 function tour(v, X) { const S = v[0], T = v[v.length - 1], m = v.slice(1, -1), D = (a, b) => Math.hypot(X(a)[0] - X(b)[0], X(a)[1] - X(b)[1]); if (m.length > 7) return v; let best = null, bl = 1e12; const rec = (o, rest, l) => { if (l >= bl) return; if (!rest.length) { l += D(o[o.length - 1], T); if (l < bl) { bl = l; best = [...o, T]; } return; } rest.forEach((r, i) => rec([...o, r], rest.filter((_, j) => j !== i), l + D(o[o.length - 1], r))); }; rec([S], m, 0); return best; }
+// ---- website only: where to do a workout. Finds hills for repeats and flat, car-free stretches for fast running, then builds the whole run around one.
+Object.assign(Engine.prototype, {
+  // Roads met at node u by someone running from edge a to edge b, other than the street they are on.
+  roadsAt(u, a, b) { let n = 0; for (let j = this.off[u]; j < this.off[u + 1]; j++) { const e = this.adj[j], k = this.k[e]; if (e === a || e === b || !(k === 1 || k >= 3 && k <= 6) || this.nm[e] && (this.nm[e] === this.nm[a] || this.nm[e] === this.nm[b])) continue; n = Math.max(n, k >= 4 || this.cars[e] > 50 || this.f[e] >> 13 & 1 ? 3 : k === 3 ? 2 : 1); } return n; },
+  leave(e, u) { return this.a[e] === u ? this.ha[e] : this.hb[e]; },
+  bend(a, u, b) { let d = Math.abs(this.leave(a, u) - this.leave(b, u)); if (d > Math.PI) d = 2 * Math.PI - d; return Math.PI - d; },
+  // How bad one metre of this edge is for running fast: 0 is a smooth path with no cars. Null means never.
+  rough(e, night) {
+    const f = this.f[e], k = this.k[e], z = f >> 4 & 3, sd = this.sd(e); if (!(this.w[e] < 1e9) || k === 7 || k >= 5 && k !== 8 || sd === 2 || this.avoidSet.has(e)) return null; if (k === 8) return .3;
+    return [0, .5, .35, .8, 1.2][k] + (k && sd === 1 ? .3 : 0) + [0, .8, f >> 14 & 1 ? .2 : .5, .08][z] + (f >> 8 & 1 ? night ? .5 : .15 : 0) + (f >> 9 & 1 ? .4 : 0) + (f >> 6 & 3) * .06 + this.fun[e] * .07 + (k === 0 && !this.nm[e] && this.park[e] > .5 ? .08 : 0) + (this.loud[e] ? .05 : 0) + (night ? [.15, 0, .5, .15][f >> 2 & 3] : 0);
+  },
+  // Steady climbs close to the length of one repeat.
+  hills(o) {
+    const { rep: Lr, grade: [lo, hi], night } = o, out = [];
+    for (let s = 0; s < this.N; s++) for (let j = this.off[s]; j < this.off[s + 1]; j++) {
+      let e = this.adj[j], u = this.a[e] === s ? this.b[e] : this.a[e], r = this.rough(e, night); if (r == null || this.k[e] === 8 || this.f[e] >> 11 & 1 || this.el[u] <= this.el[s]) continue;
+      const E = [e], N = [s, u], cum = [0, this.len[e]], used = new Set([s, u]); let bad = r * this.len[e], cross = 0, turn = 0;
+      while (cum[cum.length - 1] < Lr * .92 && E.length < 60) {
+        let be = -1, bs = 1e9, br = 0; for (let q = this.off[u]; q < this.off[u + 1]; q++) { const n = this.adj[q], v = this.a[n] === u ? this.b[n] : this.a[n]; if (used.has(v)) continue; const rr = this.rough(n, night), t = this.bend(e, u, n); if (rr == null || t > 1.1 || this.f[n] >> 11 & 1 || this.el[v] < this.el[u] - 1) continue; const g = (this.el[v] - this.el[u]) / Math.max(30, this.len[n]), sc = t + rr - Math.min(.1, g) * 4 - (this.nm[n] && this.nm[n] === this.nm[e] ? .5 : 0); if (sc < bs) { bs = sc; be = n; br = rr; } }
+        if (be < 0) break; const x = this.roadsAt(u, e, be); cross += x; turn += this.bend(e, u, be) > .75 ? 1 : 0; e = be; u = this.a[e] === u ? this.b[e] : this.a[e]; E.push(e); N.push(u); used.add(u); bad += br * this.len[e]; cum.push(cum[cum.length - 1] + this.len[e]);
+      }
+      const L = cum[cum.length - 1], rise = this.el[u] - this.el[s]; if (L < Lr * .8 || L > Lr * 1.6 || rise < 3) continue;
+      const g = rise / L * 100, h = d => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const a = this.el[N[i - 1]], b = this.el[N[i]]; return a + (b - a) * (d - cum[i - 1]) / Math.max(1, cum[i] - cum[i - 1]); }, part = [0, 1, 2].map(i => (h((i + 1) * L / 3) - h(i * L / 3)) / (L / 3) * 100), uneven = Math.max(...part) - Math.min(...part);
+      const miss = Math.max(0, lo - g, g - hi); if (miss > 2.5) continue;
+      out.push({ E, s, t: u, L, rise, g, uneven, cross, bad: miss * .16 + Math.max(0, uneven - 2) * .03 + cross * .12 + turn * .05 + bad / L * .7 + Math.abs(L - Lr) / Lr * .25 });
+    }
+    return this.sift(out, 400);
+  },
+  // Flat stretches with no cars and few crossings: one way for a repeat, or a circuit to lap.
+  flats(o) {
+    const { rep: Lr, night } = o, want = Lr > 4000 ? Math.max(2500, Lr / 2) : Lr, far = 6500, out = [], seen = new Map();
+    const good = new Uint8Array(this.M); for (let e = 0; e < this.M; e++) { const r = this.rough(e, night); good[e] = r != null && r < .45 ? 1 : 0; }
+    for (let s = 0; s < this.N; s++) {
+      let ok = 0; for (let j = this.off[s]; j < this.off[s + 1]; j++) ok |= good[this.adj[j]]; if (!ok) continue;
+      const ck = Math.floor(this.x[s] / 150) + '_' + Math.floor(this.y[s] / 150); if ((seen.get(ck) || 0) > 1) continue; seen.set(ck, (seen.get(ck) || 0) + 1);
+      for (let j = this.off[s]; j < this.off[s + 1]; j++) {
+        let e = this.adj[j], u = s, bad = 0, L = 0, cross = 0, turn = 0, up = 0, down = 0, crowd = 0, best = null, next = good[e] ? e : -1; const E = [], used = new Set([s]), snap = closed => ({ E: [...E], s, t: u, L, cross, turn, up, down, crowd: crowd / L, bad: bad / L + Math.max(0, Math.max(up, down) / L - .005) * 14 + cross / (L / 1000) * .12 + turn / (L / 1000) * .025 + Math.max(0, crowd / L) * .1 * (o.early ? .5 : 1) + (closed ? Math.max(0, (o.span || 0) / L - 3) * .03 : 0), closed });
+        while (next >= 0 && L < far) {
+          if (E.length) { cross += this.roadsAt(u, e, next); if (this.bend(e, u, next) > .75) turn++; } const v = this.a[next] === u ? this.b[next] : this.a[next], l = this.len[next], br = this.f[next] >> 11 & 1;
+          bad += (this.rough(next, night) + (br && l > 150 ? .15 : 0)) * l; if (!br) { const z = this.el[v] - this.el[u]; z > 0 ? up += z : down -= z; } crowd += (this.fun[next] * .5 + (this.park[next] > .5 ? .35 : 0) + (this.f[next] >> 10 & 1 ? .35 : 0) - (this.f[next] >> 8 & 1 ? .5 : 0)) * l;
+          E.push(next); e = next; u = v; L += l;
+          if (u === s) { if (L >= 700) out.push(snap(true)); break; }
+          if (used.has(u)) break; used.add(u);
+          if (!best && L >= want) best = snap(false);
+          next = -1; let bs = 1.6; for (let q = this.off[u]; q < this.off[u + 1]; q++) { const n = this.adj[q], v2 = this.a[n] === u ? this.b[n] : this.a[n]; if (n === e || used.has(v2) && v2 !== s) continue; const rr = this.rough(n, night); if (rr == null || rr > .9) continue; const t = this.bend(e, u, n); if (t > 1.7) continue; const sc = t * .7 + rr * 1.6 + this.roadsAt(u, e, n) * .1 - (this.nm[n] && this.nm[n] === this.nm[e] ? .6 : 0); if (sc < bs) { bs = sc; next = n; } }
+        }
+        if (!best && u !== s && L >= Math.max(500, want * .4)) best = snap(false);
+        if (best) { best.short = Math.max(0, Lr / best.L - 1.05); best.bad += Math.min(3, best.short) * .12; out.push(best); }
+      }
+    }
+    // named circuits, such as the park loops, judged the same way
+    for (const c of this.circuits?.length ? this.cir() : []) { let u = c.g, L = 0, bad = 0, up = 0, down = 0, crowd = 0, cross = 0; const N = this.nodesOf(c.E, c.g); c.E.forEach((e, i) => { const l = this.len[e], z = this.el[N[i + 1]] - this.el[u]; z > 0 ? up += z : down -= z; bad += (this.rough(e, night) ?? 1.5) * l; crowd += (this.fun[e] * .5 + (this.park[e] > .5 ? .35 : 0)) * l; if (i) cross += this.roadsAt(u, c.E[i - 1], e); L += l; u = N[i + 1]; }); if (L > 700) out.push({ E: c.E, s: c.g, t: c.g, L, cross, turn: 0, up, down, crowd: crowd / L, bad: bad / L + Math.max(0, up / L - .005) * 14 + cross / (L / 1000) * .12 + crowd / L * .1 * (o.early ? .5 : 1), closed: true, cir: c.n + ' ' + c.short }); }
+    this.setPrefs({ ...o, hills: 'rolling' }); return this.sift(out, 700);
+  },
+  // Keep the best few hundred, dropping near copies.
+  sift(L, n) { L.sort((p, q) => p.bad - q.bad); const at = new Map(), o = []; for (const c of L) { const v = c.E[c.E.length >> 1], k = v + (c.closed ? 'c' : ''); if (at.has(k)) continue; let hit = 0; for (const e of c.E) hit += at.get('e' + e) >= 2 ? this.len[e] : 0; if (hit > c.L * .7) continue; at.set(k, 1); for (const e of c.E) at.set('e' + e, (at.get('e' + e) || 0) + 1); o.push(c); if (o.length >= n) break; } return o; },
+  // A way from a to b of about the asked length, so the warmup jog comes out right.
+  jog(a, b, want) {
+    const p = this.path(a, b); if (!p) return null; let best = p, L = this.L(p); if (want - L < 350) return { E: p, L };
+    let gap = want - L; const X = (this.x[a] + this.x[b]) / 2, Y = (this.y[a] + this.y[b]) / 2;
+    for (let q = 0; q < 10; q++) { const th = q * .628; let r = Math.max(200, gap * .4); for (let it = 0; it < 4; it++) {
+      const v = this.aim(X + Math.cos(th) * r, Y + Math.sin(th) * r, Math.max(150, r * .3)); if (v < 0) break; const g = this.thread([a, v, b]); if (!g) break; const E = this.trim(g.flat(), a, new Set()), l = this.L(E), miss = Math.abs(l - want) + (l > want ? 100 : 0); let c = 0, x = 0, u = a; E.forEach((e, i) => { if (i && (this.sig[u] || this.roadsAt(u, E[i - 1], e) > 1)) x++; c += Math.min(6, this.w[e]) * this.len[e]; u = this.a[e] === u ? this.b[e] : this.a[e]; }); const sc = miss + c / l * 160 + x * 45;
+      if (sc < (best.sc ?? 1e9) && miss < gap) { best = E; best.sc = sc; } if (miss < 160) break; r *= Math.max(.5, Math.min(1.8, (want - L + 200) / Math.max(200, l - L + 200))); } }
+    return { E: best, L: this.L(best) };
+  },
+  // o: kind 'hill' or 'fast', n repeats of rep metres with rec metres of jogging between, warm and cool metres, grade [lo, hi], start, spots, fav [[x, y, r]]
+  workout(o, progress = () => {}) {
+    this.setPrefs({ ...o, hills: 'rolling' }); const S = this.nearNode(o.start[0], o.start[1]); if (S < 0) return { error: 'No runnable street near that start.' };
+    const hill = o.kind === 'hill', all = hill ? this.hills(o) : this.flats(o); progress(.4);
+    const mid = c => { const e = c.E[c.E.length >> 1]; return [this.x[this.a[e]], this.y[this.a[e]]]; }, liked = c => (o.fav || []).some(([x, y, r]) => { const m = mid(c); return Math.hypot(m[0] - x, m[1] - y) < r; });
+    const turnAt = (c, near) => { // where to join it: the bottom of a hill, either end of a stretch, or the closest point of a circuit
+      if (hill) return c; const D = v => Math.hypot(this.x[v] - this.x[near], this.y[v] - this.y[near]); if (!c.closed) return D(c.t) < D(c.s) ? { ...c, E: [...c.E].reverse(), s: c.t, t: c.s } : c;
+      const N = this.nodesOf(c.E, c.s); let b = 0; for (let i = 1; i < c.E.length; i++) if (D(N[i]) < D(N[b])) b = i; return { ...c, E: [...c.E.slice(b), ...c.E.slice(0, b)], s: N[b], t: N[b] }; };
+    const from = (st, limit, keep, mins) => {
+      const sx = this.x[st], sy = this.y[st], near = all.map(c => { c = turnAt(c, st); const d = Math.hypot(this.x[c.s] - sx, this.y[c.s] - sy) * 1.2; return { c, d, q: c.bad + Math.max(0, d - (o.cool || 0)) / 1609 * .06 - (liked(c) ? c.cir && o.lap ? .35 : .15 : 0) }; }).filter(z => z.d < limit).sort((a, b) => a.q - b.q), got = [];
+      for (const { c, q } of near.slice(0, keep)) {
+        let way = this.path(st, c.s); if (!way || this.L(way) > limit) continue; way = this.jog(st, c.s, o.warm || 0); let sec = [];
+        if (hill) for (let i = 0; i < o.n; i++) sec = sec.concat(c.E, [...c.E].reverse());
+        else { const Q = o.span || o.n * o.rep + (o.n - 1) * (o.rec || 0); let l = 0, back = false; while (l < Q - 60) { for (const e of back ? [...c.E].reverse() : c.E) { sec.push(e); l += this.len[e]; if (l >= Q - 60) break; } if (!c.closed) back = !back; } }
+        const N = this.nodesOf(sec, c.s), end = N[N.length - 1], home = this.jog(end, st, o.cool || 0); if (!home) continue; if (home.L > limit * 1.25) continue;
+        const Ls = this.L(sec), over = (Math.max(0, way.L - (o.warm || 0) - 300) + Math.max(0, home.L - (o.cool || 0) - 300)) / 1609;
+        const nm = {}; for (const e of c.E) { const t = this.names[this.nm[e]]; if (t) nm[t] = (nm[t] || 0) + this.len[e]; } const name = Object.entries(nm).sort((a, b) => b[1] - a[1])[0];
+        const X = this.sides(c.E, this.nodesOf(c.E, c.s)); let cross = 0; for (let i = 1; i < c.E.length; i++) if (X[i]?.length) cross++;
+        let path = 0, dark = 0; for (const e of c.E) { if (this.k[e] === 0) path += this.len[e]; if ((this.f[e] >> 2 & 3) !== 1) dark += this.len[e]; }
+        const uturns = hill || c.closed ? 0 : Math.max(0, Math.ceil(o.rep / c.L - .05) - 1);
+        got.push({ c, E: [...way.E, ...sec, ...home.E], score: .3 + Math.max(0, q + ((o.fav || []).length ? .15 : 0)) + over * .12, wk: { kind: o.kind, n: o.n, d0: way.L, d1: way.L + Ls, len: c.L, name: c.cir || (name && name[1] > c.L * .4 ? name[0] : ''), cross, path: path / c.L, dark: dark / c.L, way: way.L, home: home.L, liked: liked(c), at: mid(c), ...(hill ? { rise: c.rise * 3.281, g: c.g, uneven: c.uneven } : { laps: c.closed ? Ls / c.L : 0, uturns, up: Math.max(c.up, c.down) * 3.281, crowd: c.crowd }) }, mins });
+      }
+      return got.sort((a, b) => a.score - b.score);
+    };
+    const ov = (p, q) => { const s = new Set(p.c.E); let m = 0; for (const e of q.c.E) if (s.has(e)) m += this.len[e]; return m / Math.min(p.c.L, q.c.L); };
+    const limit = Math.max(1200, (o.warm || 0) * 1.12 + 250), foot = from(S, limit, 16), pick = []; progress(.7);
+    for (const z of foot) { if (pick.length === 3) break; if (z.score > foot[0].score + .8) break; if (pick.every(p => ov(p, z) < .35)) pick.push(z); }
+    let drive = null; (o.spots || []).forEach((p, i, a) => { const v = this.nearNode(p.p[0], p.p[1], 400); if (v >= 0) { const b = from(v, Math.min(limit, 2600), 3, p.m)[0]; if (b && (!drive || b.score + p.m * .004 < drive.score + drive.mins * .004)) { drive = b; b.spot = p.n; b.trailOf = p.t; b.st = v; } } progress(.7 + .3 * (i + 1) / a.length); });
+    if (drive && pick.length && (drive.score + drive.mins * .004 > pick[0].score - .2 || pick.some(p => ov(p, drive) > .3))) drive = null;
+    const L = [...pick, ...(drive ? [drive] : [])]; if (!L.length) return { error: hill ? 'No hill that fits within your warmup.' : 'No flat, car-free stretch within your warmup.' };
+    return { routes: L.map(z => Object.assign(this.describe(z.E, z.st ?? S, o), { score: z.score, wk: z.wk, ...(z.spot ? { spot: z.spot, trailOf: z.trailOf, mins: z.mins } : {}) })), lost: [] };
+  }
+});
 if (typeof module !== 'undefined') module.exports = { Engine, segDist, inPoly };
 else if (typeof WorkerGlobalScope !== 'undefined') {
   const ALL = {}; let E; onmessage = ({ data: m }) => {
     try {
       if (m.op === 'init') { E = ALL[m.rg] = new Engine(m.graph); E.places = m.places; E.circuits = m.circuits; return postMessage({ id: m.id, ok: 1 }); }
-      E = ALL[m.rg]; const o = m.o, r = m.op === 'loops' ? E.loops(o, p => postMessage({ id: m.id, p })) : m.op === 'drive' ? E.drive(o, p => postMessage({ id: m.id, p })) : m.op === 'drag' ? E.drag(m.E, m.s, m.d, m.x, m.y, o) : m.op === 'around' ? E.around(m.E, m.s, m.i, m.j, o) : m.op === 'reverse' ? E.reverse(m.E, m.s, o) : m.op === 'describe' ? (E.setPrefs(o), E.describe(m.E, m.s, o)) : null;
+      E = ALL[m.rg]; const o = m.o, r = m.op === 'workout' ? E.workout(o, p => postMessage({ id: m.id, p })) : m.op === 'loops' ? E.loops(o, p => postMessage({ id: m.id, p })) : m.op === 'drive' ? E.drive(o, p => postMessage({ id: m.id, p })) : m.op === 'drag' ? E.drag(m.E, m.s, m.d, m.x, m.y, o) : m.op === 'around' ? E.around(m.E, m.s, m.i, m.j, o) : m.op === 'reverse' ? E.reverse(m.E, m.s, o) : m.op === 'describe' ? (E.setPrefs(o), E.describe(m.E, m.s, o)) : null;
       postMessage({ id: m.id, r });
     } catch (err) { postMessage({ id: m.id, err: String(err && err.message || err) }); }
   };
