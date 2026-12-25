@@ -69,6 +69,7 @@ patch('app.js', [
   ("routes[sel] = take(r, old);", "routes[sel] = take(r, old); workKeep(routes[sel], old);"),
   ("region: S.region, t: Date.now(), map: M.date });", "region: S.region, t: Date.now(), map: M.date, ...workSave(r) });"),
   ("id: d.o, laps: q.laps })];", "id: d.o, laps: q.laps })]; if (q.wk) routes[0].wk = { ...q.wk };"),
+  ("undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; prep();", "undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; addTracks(id); prep();"),
   # half-mile steps
   ("S.miles + +d.d)", "S.miles + d.d / 2)"), ('aria-label="One mile less"', 'aria-label="Half a mile less"'), ('aria-label="One mile more"', 'aria-label="Half a mile more"'),
   # any place, not only the three built towns
@@ -90,9 +91,10 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
+  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 patch('engine.js', [
+  ("Object.assign(this, { N, M, names: g.names });", "Object.assign(this, { N, M, names: g.names, trk: g.trk ?? M, tid: g.tid || [] });"),
   ("if (typeof module !== 'undefined')", (here / 'spots.js').read_text() + "if (typeof module !== 'undefined')"),
   ("r = m.op === 'loops' ?", "r = m.op === 'workout' ? E.workout(o, p => postMessage({ id: m.id, p })) : m.op === 'loops' ?"),
 ])
