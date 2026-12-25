@@ -63,7 +63,12 @@ patch('app.js', [
   ("function results() {\n", "function results() {\n  if (R()?.wk) return workResults();\n"),
   ("<button class=\"go\" data-a=\"find\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>", "<div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"go\" data-a=\"find\" style=\"flex:1;width:auto\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button><button class=\"alt\" data-w=\"work\" style=\"flex:none;min-height:54px\">Workouts</button></div>"),
   ("  <div class=\"box\">${dl2(verdict(r)", "  ${workBox(r)}<div class=\"box\">${dl2(verdict(r)"),
-  ("    line(r.P, 10, C.ink); line(r.P, 7.5, C.bg);", "    if (r.wk) line(r.wk.hi ||= slice(r, r.wk.d0, r.wk.d0 + r.wk.len), 20, C.red, .4); line(r.P, 10, C.ink); line(r.P, 7.5, C.bg);"),
+  ("nx = 70, acc = 0;", "nx = 70, acc = 0; if (r.wk) workLines(r, C);"),
+  ("if (acc > nx && d > 3) {", "if (acc > nx && d > 3 && !onWork(r, i)) {"),
+  ("  if (r?.spot && screen !== 'plan') dot(", "  if (r?.wk && screen !== 'plan') workMarks(r, C);\n  if (r?.spot && screen !== 'plan') dot("),
+  ("routes[sel] = take(r, old);", "routes[sel] = take(r, old); workKeep(routes[sel], old);"),
+  ("region: S.region, t: Date.now(), map: M.date });", "region: S.region, t: Date.now(), map: M.date, ...workSave(r) });"),
+  ("id: d.o, laps: q.laps })];", "id: d.o, laps: q.laps })]; if (q.wk) routes[0].wk = { ...q.wk };"),
   # half-mile steps
   ("S.miles + +d.d)", "S.miles + d.d / 2)"), ('aria-label="One mile less"', 'aria-label="Half a mile less"'), ('aria-label="One mile more"', 'aria-label="Half a mile more"'),
   # any place, not only the three built towns

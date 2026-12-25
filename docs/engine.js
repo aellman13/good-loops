@@ -362,7 +362,7 @@ Object.assign(Engine.prototype, {
       const L = cum[cum.length - 1], rise = this.el[u] - this.el[s]; if (L < Lr * .8 || L > Lr * 1.6 || rise < 3) continue;
       const g = rise / L * 100, h = d => { let i = 1; while (i < cum.length - 1 && cum[i] < d) i++; const a = this.el[N[i - 1]], b = this.el[N[i]]; return a + (b - a) * (d - cum[i - 1]) / Math.max(1, cum[i] - cum[i - 1]); }, part = [0, 1, 2].map(i => (h((i + 1) * L / 3) - h(i * L / 3)) / (L / 3) * 100), uneven = Math.max(...part) - Math.min(...part);
       const miss = Math.max(0, lo - g, g - hi); if (miss > 2.5) continue;
-      out.push({ E, s, t: u, L, rise, g, uneven, cross, bad: miss * .16 + Math.max(0, uneven - 2) * .03 + cross * .12 + turn * .05 + bad / L * .7 + Math.abs(L - Lr) / Lr * .25 });
+      out.push({ E, s, t: u, L, rise, g, uneven, cross, bad: miss * .3 + Math.max(0, uneven - 2) * .03 + cross * .12 + turn * .05 + bad / L * .7 + Math.abs(L - Lr) / Lr * .25 });
     }
     return this.sift(out, 400);
   },
@@ -417,13 +417,14 @@ Object.assign(Engine.prototype, {
         let way = this.path(st, c.s); if (!way || this.L(way) > limit) continue; way = this.jog(st, c.s, o.warm || 0); let sec = [];
         if (hill) for (let i = 0; i < o.n; i++) sec = sec.concat(c.E, [...c.E].reverse());
         else { const Q = o.span || o.n * o.rep + (o.n - 1) * (o.rec || 0); let l = 0, back = false; while (l < Q - 60) { for (const e of back ? [...c.E].reverse() : c.E) { sec.push(e); l += this.len[e]; if (l >= Q - 60) break; } if (!c.closed) back = !back; } }
-        const N = this.nodesOf(sec, c.s), end = N[N.length - 1], home = this.jog(end, st, o.cool || 0); if (!home) continue; if (home.L > limit * 1.25) continue;
+        let top = 0, end = this.nodesOf(sec, c.s).pop(), home = this.jog(end, st, o.cool || 0);
+        if (hill && home && home.E[0] === c.E[0]) { sec = sec.slice(0, -c.E.length); end = c.t; top = 1; home = this.jog(end, st, o.cool || 0); } // home is over the hill, so finish at the top if (!home) continue; if (home.L > limit * 1.25) continue;
         const Ls = this.L(sec), over = (Math.max(0, way.L - (o.warm || 0) - 300) + Math.max(0, home.L - (o.cool || 0) - 300)) / 1609;
         const nm = {}; for (const e of c.E) { const t = this.names[this.nm[e]]; if (t) nm[t] = (nm[t] || 0) + this.len[e]; } const name = Object.entries(nm).sort((a, b) => b[1] - a[1])[0];
         const X = this.sides(c.E, this.nodesOf(c.E, c.s)); let cross = 0; for (let i = 1; i < c.E.length; i++) if (X[i]?.length) cross++;
         let path = 0, dark = 0; for (const e of c.E) { if (this.k[e] === 0) path += this.len[e]; if ((this.f[e] >> 2 & 3) !== 1) dark += this.len[e]; }
         const uturns = hill || c.closed ? 0 : Math.max(0, Math.ceil(o.rep / c.L - .05) - 1);
-        got.push({ c, E: [...way.E, ...sec, ...home.E], score: .3 + Math.max(0, q + ((o.fav || []).length ? .15 : 0)) + over * .12, wk: { kind: o.kind, n: o.n, d0: way.L, d1: way.L + Ls, len: c.L, name: c.cir || (name && name[1] > c.L * .4 ? name[0] : ''), cross, path: path / c.L, dark: dark / c.L, way: way.L, home: home.L, liked: liked(c), at: mid(c), ...(hill ? { rise: c.rise * 3.281, g: c.g, uneven: c.uneven } : { laps: c.closed ? Ls / c.L : 0, uturns, up: Math.max(c.up, c.down) * 3.281, crowd: c.crowd }) }, mins });
+        got.push({ c, E: [...way.E, ...sec, ...home.E], score: .3 + Math.max(0, q + ((o.fav || []).length ? .15 : 0)) + over * .12, wk: { kind: o.kind, n: o.n, d0: way.L, d1: way.L + Ls, len: c.L, name: c.cir || (name && name[1] > c.L * .4 ? name[0] : ''), cross, path: path / c.L, dark: dark / c.L, way: way.L, home: home.L, liked: liked(c), at: mid(c), ...(hill ? { rise: c.rise * 3.281, g: c.g, uneven: c.uneven, top } : { laps: c.closed ? Ls / c.L : 0, uturns, up: Math.max(c.up, c.down) * 3.281, crowd: c.crowd }) }, mins });
       }
       return got.sort((a, b) => a.score - b.score);
     };

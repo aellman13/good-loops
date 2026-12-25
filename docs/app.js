@@ -129,9 +129,9 @@ function paint() {
   if (screen === 'results') routes.forEach((r, i) => { if (i !== sel) { line(r.P, 5, C.bg, .9); line(r.P, 3, C.alt, .8); } });
   const r = R();
   if (r && screen !== 'plan') {
-    if (r.wk) line(r.wk.hi ||= slice(r, r.wk.d0, r.wk.d0 + r.wk.len), 20, C.red, .4); line(r.P, 10, C.ink); line(r.P, 7.5, C.bg); cx.lineCap = 'butt'; for (const [z, a, b] of r.under) line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]); cx.lineCap = 'round';
-    const cum = r.cum ||= cumul(r.P); let nx = 70, acc = 0;
-    cx.fillStyle = C.ink; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], d = (cum[i] - cum[i - 1]) * scale; acc += d; if (acc > nx && d > 3) { nx = acc + 90; const X = (sx(a[0]) + sx(b[0])) / 2, Y = (sy(a[1]) + sy(b[1])) / 2, t = Math.atan2(sy(b[1]) - sy(a[1]), sx(b[0]) - sx(a[0])); cx.save(); cx.translate(X, Y); cx.rotate(t); cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-5, -7); cx.lineTo(-5, 7); cx.closePath(); cx.lineWidth = 2; cx.strokeStyle = C.bg; cx.stroke(); cx.fill(); cx.restore(); } }
+    line(r.P, 10, C.ink); line(r.P, 7.5, C.bg); cx.lineCap = 'butt'; for (const [z, a, b] of r.under) line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]); cx.lineCap = 'round';
+    const cum = r.cum ||= cumul(r.P); let nx = 70, acc = 0; if (r.wk) workLines(r, C);
+    cx.fillStyle = C.ink; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], d = (cum[i] - cum[i - 1]) * scale; acc += d; if (acc > nx && d > 3 && !onWork(r, i)) { nx = acc + 90; const X = (sx(a[0]) + sx(b[0])) / 2, Y = (sy(a[1]) + sy(b[1])) / 2, t = Math.atan2(sy(b[1]) - sy(a[1]), sx(b[0]) - sx(a[0])); cx.save(); cx.translate(X, Y); cx.rotate(t); cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-5, -7); cx.lineTo(-5, 7); cx.closePath(); cx.lineWidth = 2; cx.strokeStyle = C.bg; cx.stroke(); cx.fill(); cx.restore(); } }
     for (const z of shownX(r)) { const X = sx(z.x), Y = sy(z.y), on = xsel === z;
       if (z.light) { cx.beginPath(); cx.roundRect(X - 5.5, Y - 10, 11, 20, 4); cx.fillStyle = '#13201b'; cx.fill(); cx.lineWidth = on ? 3 : 1.5; cx.strokeStyle = '#fff'; cx.stroke(); ['#e2574c', '#e9b23a', '#4fbf6b'].forEach((c, i) => { cx.beginPath(); cx.arc(X, Y - 5.5 + i * 5.5, 2, 0, 7); cx.fillStyle = c; cx.fill(); }); }
       else { cx.beginPath(); cx.arc(X, Y, on ? 12 : 10, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 4; cx.strokeStyle = XC[z.risk]; cx.stroke(); cx.fillStyle = '#13201b'; cx.font = '700 14px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('!', X, Y + .5); } }
@@ -143,6 +143,7 @@ function paint() {
   }
   S.include.forEach((p, i) => dot(p.x, p.y, 12, C.alt, C.bg, String(i + 1)));
   if (screen === 'results' && routes.length > 1) { const put = []; routes.forEach((q, i) => { const c = q.cum ||= cumul(q.P), on = i === sel; let b = null; for (const f of [.5, .35, .65, .25, .75, .15, .85]) { const d = c[c.length - 1] * f; let k = 0; while (k < c.length - 1 && c[k] < d) k++; const p = q.P[k]; if (!put.some(z => Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 30) && routes.every((o, j) => j === i || !o.P.some((z, n) => n % 4 === 0 && Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 12))) { b = p; break; } b ||= p; } put.push(b); q.badge = b; dot(b[0], b[1], on ? 12 : 11, on ? C.ink : C.bg, on ? C.bg : C.ink, String(i + 1)); }); }
+  if (r?.wk && screen !== 'plan') workMarks(r, C);
   if (r?.spot && screen !== 'plan') dot(r.P[0][0], r.P[0][1], 10, C.red, C.bg, 'P');
   if (S.start && !(r?.spot && screen === 'detail')) dot(S.start[0], S.start[1], 10, C.ink, C.bg, 'S');
   if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }
@@ -354,7 +355,7 @@ function stretch(d) { const r = R(), c = r.cum; let i = 0; while (i < r.E.length
 function savedView() { const L = byTrip(Object.entries(saved.routes)); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="txt" data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>${L.length ? `<ul class="list">${L.map(([id, r], i) => `${tripHead(L, i)}<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-x="${esc(id)}">Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}<p class="dim">Saved on this device only.</p>${mapList()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
 // ---- actions
 function take(r, old) { r.cum = cumul(r.P); r.laps = old?.laps; for (const k of ['spot', 'trailOf', 'mins', 'lapName']) r[k] = old?.[k]; if (old === r) r.sc = r.score; r.name = old?.name; r.note = old?.note; r.id = old?.id; return r; }
-async function change(op, x) { const old = R(); tip('Rerouting…', '', null, true); try { const r = await ask(op, { E: old.E, s: old.s, ...x, o: prefs() }); if (!r) { tip('There’s no runnable way there.'); return; } undo.push(old); routes[sel] = take(r, old); pop = null; const d = r.miles - old.miles; tip(op === 'reverse' ? 'Direction flipped.' : `Now ${r.miles.toFixed(1)} mi (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}).`); render(); draw(); } catch { tip('That edit didn’t work. Try a nearby street.'); } }
+async function change(op, x) { const old = R(); tip('Rerouting…', '', null, true); try { const r = await ask(op, { E: old.E, s: old.s, ...x, o: prefs() }); if (!r) { tip('There’s no runnable way there.'); return; } undo.push(old); routes[sel] = take(r, old); workKeep(routes[sel], old); pop = null; const d = r.miles - old.miles; tip(op === 'reverse' ? 'Direction flipped.' : `Now ${r.miles.toFixed(1)} mi (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}).`); render(); draw(); } catch { tip('That edit didn’t work. Try a nearby street.'); } }
 function pick(i) { sel = i; const y = $('#sheet').scrollTop, x = view.querySelector('.scroll')?.scrollLeft; results(); $('#sheet').scrollTop = y; if (x) view.querySelector('.scroll').scrollLeft = x; draw(); }
 async function findLoops() {
   if (S.drive && REG[S.region].dyn) return farFind();
@@ -388,7 +389,7 @@ view.addEventListener('click', async e => {
   if (d.k) { S[d.k] = d.v; keep(); return plan(); } if (d.t) { S[d.t] = !S[d.t]; keep(); return plan(); }
   if (d.a === 'watch') { const r = R(), t = verdict(r)[1][2]; if (!t) return; focus(t.x, t.y); if (t.light != null) xcard(t); else tip(`Mile ${(t.d / MI).toFixed(1)}: ${t.why}${t.on && t.on !== 'Unnamed path' ? ' on ' + t.on : ''}.`); return; }
   if (d.r) return pick(+d.r); if (d.av) { const f = R().flags[d.av]; return avoid(f.from, f.to); }
-  if (d.o) { const q = saved.routes[d.o]; try { if ((q.region || 'brooklyn') !== S.region) await load(q.region || 'brooklyn'); const r = await ask('describe', { E: JSON.parse(q.E), s: q.s, o: prefs() }); routes = [take(r, { name: q.name, note: q.note, id: d.o, laps: q.laps })]; sel = 0; undo = []; go('detail'); requestAnimationFrame(() => fit(R().P)); } catch { tip('That loop couldn’t be opened.'); } return; }
+  if (d.o) { const q = saved.routes[d.o]; try { if ((q.region || 'brooklyn') !== S.region) await load(q.region || 'brooklyn'); const r = await ask('describe', { E: JSON.parse(q.E), s: q.s, o: prefs() }); routes = [take(r, { name: q.name, note: q.note, id: d.o, laps: q.laps })]; if (q.wk) routes[0].wk = { ...q.wk }; sel = 0; undo = []; go('detail'); requestAnimationFrame(() => fit(R().P)); } catch { tip('That loop couldn’t be opened.'); } return; }
   if (d.x) { const q = saved.routes[d.x]; store.del('routes', d.x); render(); return tip('Deleted.', 'Undo', () => { store.put('routes', d.x, q); render(); tip(''); }); }
   const clr = (c) => { for (const id of Object.keys(saved[rk(c)])) store.del(c, id); plan(); draw(); };
   switch (d.a) {
@@ -398,7 +399,7 @@ view.addEventListener('click', async e => {
     case 'gpx': return send(); case 'rev': return change('reverse', {}); case 'avoid': return avoid(pop.i, pop.j);
     case 'undo': routes[sel] = undo.pop(); render(); return draw();
     case 'edit': edit = !edit; pop = null; render(); $('#sheet').classList.toggle('min', edit); $('#sheet').scrollTop = 0; tip(edit ? 'Drag the red line where you want it.' : '', edit && 'Done', () => { edit = false; $('#sheet').classList.remove('min'); render(); tip(''); draw(); }, true); return draw();
-    case 'save': { const r = R(); r.name = $('#nm').value.trim() || label(r, sel); r.note = $('#nt').value.trim(); r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date }); render(); return tip('Saved.'); }
+    case 'save': { const r = R(); r.name = $('#nm').value.trim() || label(r, sel); r.note = $('#nt').value.trim(); r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date, ...workSave(r) }); render(); return tip('Saved.'); }
   }
 });
 view.addEventListener('toggle', e => { const d = e.target; if (d.id) d.open ? openSec.add(d.id) : openSec.delete(d.id); }, true);
@@ -768,7 +769,7 @@ function readWorkout(e, easyPace = 8.5) {
   if (hill && timed) rep *= .9; // the same effort covers less ground going up
   let kind = hill && n >= 2 && rep < 2500 ? 'hill' : hill || hilly ? 'hilly' : n && hardM >= 1500 && rep >= 180 && !/\blong\b/i.test(name) ? 'fast' : null; if (!kind || kind === 'hilly' && !(miles > 1)) return null;
   const gr = notes.match(/(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)\s*%\s*(?:grade|gradient|incline|slope|hill)/i), g1 = notes.match(/(\d+(?:\.\d+)?)\s*%\s*(?:grade|gradient|incline|slope|hill)/i), loc = notes.match(/\blocation:?\s+([^\n]+)/i);
-  return { id: String(e.id), name, date: e.start_date_local || '', kind, n, rep, rec: n > 1 ? Math.max(0, (span - hardM) / (n - 1)) : 0, span, warm, cool, miles, grade: gr ? [+gr[1], +gr[2]] : g1 ? [g1[1] - 1, +g1[1] + 1] : [4, 8], graded: !!(gr || g1), loc: loc ? loc[1].replace(/[.,;]\s*$/, '').slice(0, 90) : '', lap: /\bloop|\blaps?\b/i.test(loc?.[1] || ''), text: name + '\n' + notes };
+  return { id: String(e.id), name, date: e.start_date_local || '', kind, n, rep, rec: n > 1 ? Math.max(0, (span - hardM) / (n - 1)) : 0, span, warm, cool, miles, grade: gr ? [+gr[1], +gr[2]] : g1 ? [g1[1] - 1, +g1[1] + 1] : [4, 8], graded: !!(gr || g1), segs: H.length ? J.slice(a, b + 1).map(s => [Math.round(s.m), +s.hard]) : null, loc: loc ? loc[1].replace(/[.,;]\s*$/, '').slice(0, 90) : '', lap: /\bloop|\blaps?\b/i.test(loc?.[1] || ''), text: name + '\n' + notes };
 }
 // ---- reading them in
 const icu = { key: LS.get('icu', ''), list: LS.get('icuW', null), at: LS.get('icuT', 0), err: '', busy: false, cur: null, msg: '', form: false };
@@ -820,8 +821,8 @@ function workResults() {
 function trackRow(w) { if (w.kind !== 'fast' || w.rep > 1700 || !S.start) return ''; const t = (M.tracks || []).map(t => [t, Math.hypot(t[1] - S.start[0], t[2] - S.start[1]) * 1.3]).filter(t => t[1] < Math.max(1600, w.warm * 1.2)).sort((a, b) => a[1] - b[1])[0]; return t ? `<div class="box"><b>Or a track</b><br>${esc(t[0][0])}, ${(t[1] / MI).toFixed(1)} mi away. Check it’s open to the public.<br><button class="txt" data-tv="${M.tracks.indexOf(t[0])}">Run there and back</button></div>` : ''; }
 function workBox(r) {
   const k = r.wk; if (!k) return ''; const w = k.w, back = k.home - w.cool, more = k.way - w.warm, off = d => Math.abs(d) < 400 ? '' : `, ${(Math.abs(d) / MI).toFixed(1)} ${d > 0 ? 'more' : 'less'} than planned`;
-  const how = k.kind === 'hill' ? `${k.n} times up, ${miOf(k.len)} at ${k.g.toFixed(1)}%, jogging back down${k.len > w.rep * 1.12 ? '. Stop when the repeat ends: the hill goes on' : k.len < w.rep * .9 ? '. The top comes a little early' : ''}` : k.laps ? `Keep going round a ${miOf(k.len)} loop, no turnarounds: about ${k.laps.toFixed(1)} lap${k.laps > .95 && k.laps < 1.05 ? '' : 's'} with the jogs` : k.uturns ? `Back and forth on ${miOf(k.len)}, turning ${k.uturns === 1 ? 'once' : k.uturns + ' times'} in each repeat` : `One repeat each way on ${miOf(k.len)}`;
-  return `<div class="box"><b>${esc(w.name)}</b>${dl2([['Warmup', `${(k.way / MI).toFixed(1)} mi to mile ${(k.d0 / MI).toFixed(1)}${off(more)}`], ['Workout', how], ['Cooldown', `${(k.home / MI).toFixed(1)} mi${off(back)}`], ...(k.night ? [['Dark', k.dark > .95 ? 'No lighting is recorded on the stretch. Bring a light' : k.dark > .05 ? `Lighting is recorded on ${pc(1 - k.dark)} of the stretch` : 'The stretch is recorded as lit']] : [])])}</div>`;
+  const how = k.kind === 'hill' ? `${k.n} times up, ${miOf(k.len)} at ${k.g.toFixed(1)}%, jogging back down${k.top ? ' between them. After the last one, carry on over the top toward home' : ''}${k.len > w.rep * 1.12 ? '. Stop when the repeat ends: the hill goes on' : k.len < w.rep * .9 ? '. The top comes a little early' : ''}` : k.laps ? `Keep going round a ${miOf(k.len)} loop, no turnarounds: about ${k.laps.toFixed(1)} lap${k.laps > .95 && k.laps < 1.05 ? '' : 's'} with the jogs` : k.uturns ? `Back and forth on ${miOf(k.len)}, turning ${k.uturns === 1 ? 'once' : k.uturns + ' times'} in each repeat` : `One repeat each way on ${miOf(k.len)}`;
+  return `<div class="box"><b>${esc(w.name)}</b>${dl2([['Warmup', `${(k.way / MI).toFixed(1)} mi to mile ${(k.d0 / MI).toFixed(1)}${off(more)}`], ['Workout', how], ['Cooldown', `${(k.home / MI).toFixed(1)} mi${off(back)}`], ...(k.night ? [['Dark', k.dark > .95 ? 'No lighting is recorded on the stretch. Bring a light' : k.dark > .05 ? `Lighting is recorded on ${pc(1 - k.dark)} of the stretch` : 'The stretch is recorded as lit']] : [])])}${workWhere(r)}</div>`;
 }
 view.addEventListener('click', e => { const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return;
   if (d.w === 'work') { icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
@@ -830,6 +831,47 @@ view.addEventListener('click', e => { const b = e.target.closest('button'), d = 
   if (d.w === 'wgo') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w); } if (d.w === 'wfar') { icu.msg = ''; farFind(); }
 });
 view.addEventListener('keydown', e => { if (e.target.id === 'ik' && e.key === 'Enter') view.querySelector('[data-w=wkey]').click(); });
+// ---- the workout drawn on the map: where the fast parts and the recovery jogs fall, as distances along the route
+const FAST = '#c2187a', JOG = '#f2b134';
+function workParts(r) {
+  const k = r.wk, T = (r.cum ||= cumul(r.P)).at(-1), end = Math.min(k.d1, T), o = []; if (k.parts) return k.parts;
+  if (k.kind === 'hill') { const up = Math.min(k.len, k.w.rep / .95); for (let i = 0; i < k.n; i++) { const a = k.d0 + 2 * i * k.len; o.push({ a, b: a + up, n: i + 1 }, { a: a + 2 * k.len - up, b: a + 2 * k.len }); } while (o.length && o[o.length - 1].a > end - 30) o.pop(); }
+  else { const seg = k.w.segs || Array.from({ length: 2 * k.w.n - 1 }, (_, i) => i % 2 ? [k.w.rec, 0] : [k.w.rep, 1]); let d = k.d0, n = 0; for (const [m, hard] of seg) { if (d >= end - 20) break; const b = Math.min(end, d + m); o.push({ a: d, b, ...(hard ? { n: ++n } : {}) }); d = b; } }
+  return k.parts = o;
+}
+// The two directions sit side by side, each on the runner's right, so up and down the same hill stay apart.
+function side(P, px) { const Q = []; for (const p of P) { const q = [sx(p[0]), sy(p[1])], z = Q[Q.length - 1]; if (!z || Math.hypot(q[0] - z[0], q[1] - z[1]) > 2) Q.push(q); } return Q.map((q, i) => { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [q[0] - (b[1] - a[1]) / l * px, q[1] + (b[0] - a[0]) / l * px]; }); }
+// Route arrows are left off the workout stretch, which has its own.
+const onWork = (r, i) => { const k = r.wk; if (!k) return false; k.pts ||= new Set(r.P.filter((_, j) => r.cum[j] >= k.d0 - 1 && r.cum[j] <= k.d1 + 1).map(String)); return k.pts.has(String(r.P[i])) && k.pts.has(String(r.P[i - 1])); };
+function workLines(r, C) {
+  const L = workParts(r), one = r.wk.laps > 0 && r.wk.laps <= 1, off = one ? 0 : 4.5, ink = (P, w, c) => { cx.strokeStyle = c; cx.lineWidth = w; cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(...p) : cx.moveTo(...p)); cx.stroke(); };
+  const D = L.map(p => [p, side(p.g ||= slice(r, p.a, p.b), off)]).filter(z => z[1].length > 1).sort((a, b) => !!a[0].n - !!b[0].n); for (const [p] of D) line(p.g, one ? 12 : 21, C.bg);
+  for (const [, P] of D) ink(P, 9, C.ink); for (const [p, P] of D) ink(P, 6, p.n ? FAST : JOG); for (const [p, P] of D) if (!p.n) ink(P, 2.5, JOG); // where a jog shares ground with a fast part, both show
+  const put = []; cx.fillStyle = '#fff'; for (const [p, P] of D) { if (!p.n && P.length < 6) continue; const i = P.length >> 1, a = P[Math.max(0, i - 1)], b = P[Math.min(P.length - 1, i + 1)], m = P[i]; if (put.some(q => Math.hypot(q[0] - m[0], q[1] - m[1]) < 26)) continue; put.push(m); cx.save(); cx.translate(...m); cx.rotate(Math.atan2(b[1] - a[1], b[0] - a[0])); cx.fillStyle = p.n ? '#fff' : '#13201b'; cx.beginPath(); cx.moveTo(4, 0); cx.lineTo(-3, -3.2); cx.lineTo(-3, 3.2); cx.closePath(); cx.fill(); cx.restore(); }
+}
+const runs = L => L.reduce((o, n) => { const z = o[o.length - 1]; z && z[1] === n - 1 ? z[1] = n : o.push([n, n]); return o; }, []).map(([a, b]) => a === b ? a : `${a}–${b}`).join(', ');
+function workMarks(r, C) {
+  const k = r.wk, T = r.cum.at(-1), L = workParts(r), put = [], boxes = []; cx.font = '700 13px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  // beside the line, on whichever side has room
+  const pill = (d, t, f, c, must) => { const p = at(r, d), q = at(r, Math.min(T, d + 15)), X = sx(p[0]), Y = sy(p[1]); if (!must && (X < 0 || Y < 0 || X > vw || Y > vh)) return; const w = cx.measureText(t).width + 14, l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(p[1] - q[1]) / l, ny = -(q[0] - p[0]) / l * -1;
+    for (const g of [1, -1, 1.7, -1.7]) { const x = X + nx * g * (w / 2 + 12), y = Y + ny * g * 22; if (boxes.some(b => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 24)) continue; boxes.push([x, y, w]); cx.lineWidth = 2; cx.strokeStyle = C.ink; cx.beginPath(); cx.moveTo(X, Y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.roundRect(x - w / 2, y - 11, w, 22, 11); cx.fillStyle = f; cx.fill(); cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = c; cx.fillText(t, x, y + .5); return true; } };
+  if (screen === 'detail') { for (const p of L.filter(p => p.n)) { const q = at(r, p.a), X = sx(q[0]), Y = sy(q[1]), z = put.find(z => Math.hypot(z.X - X, z.Y - Y) < 30); z ? z.n.push(p.n) : put.push({ X, Y, d: p.a, n: [p.n] }); }
+    for (const z of put) pill(z.d, k.kind === 'hill' ? `Up ×${z.n.length}` : (put.length === 1 && z.n.length > 1 ? 'Fast ' : '') + runs(z.n), FAST, '#fff');
+    if (k.kind === 'hill') pill(L[0].b, 'Jog down', JOG, '#13201b');
+    for (const [a, b, t] of [[0, k.d0, 'Warmup'], [Math.min(k.d1, T), T, 'Cooldown']]) if ((b - a) * scale > 40) for (const f of [.5, .35, .65, .2, .8]) if (pill(a + (b - a) * f, t, C.bg, C.ink)) break; }
+}
+const wkey = c => `<svg width="28" height="10" aria-hidden="true"><line x1="3" y1="5" x2="25" y2="5" stroke="${c}" stroke-width="7" stroke-linecap="round"/></svg>`;
+function workWhere(r) {
+  const L = workParts(r), m = d => (d / MI).toFixed(r.wk.kind === 'hill' ? 2 : 1);
+  return `<ul class="legend"><li>${wkey(FAST)}<span>${r.wk.kind === 'hill' ? 'Uphill repeats' : 'Fast'}</span></li><li>${wkey(JOG)}<span>Recovery jog</span></li></ul><button class="alt" data-w="wmap" style="width:100%">See the workout on the map</button>${det('d-reps', 'Where each repeat falls', `<ol class="list">${L.filter(p => p.n).map(p => `<li>Repeat ${p.n}: mile ${m(p.a)} to ${m(p.b)}</li>`).join('')}</ol><p class="dim">Approximate. Follow your watch for when each one starts and stops.</p>`)}`;
+}
+// After an edit, keep the marks if the workout stretch itself wasn't changed.
+function workKeep(r, old) {
+  if (!old.wk) return; const k = old.wk, near = d => { let b = 0; old.at.forEach((p, i) => { if (Math.abs(old.cum[p] - d) < Math.abs(old.cum[old.at[b]] - d)) b = i; }); return b; }, i0 = near(k.d0), i1 = near(k.d1), W = old.E.slice(i0, i1); if (!W.length) return;
+  for (let i = 0; i + W.length <= r.E.length; i++) if (W.every((e, j) => r.E[i + j] === e)) { const d0 = r.cum[r.at[i]], d1 = r.cum[r.at[i + W.length]]; r.wk = { ...k, parts: null, pts: null, d0, d1, way: d0, home: r.cum.at(-1) - d1 }; return; }
+}
+const workSave = r => r.wk ? { wk: { ...r.wk, parts: null, pts: null, w: { ...r.wk.w, text: '' } } } : {};
+view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w !== 'wmap') return; const r = R(); $('#sheet').classList.add('min'); setTimeout(() => { size(); fit(slice(r, r.wk.d0, Math.min(r.wk.d1, r.cum.at(-1)))); }, 60); });
 // ---- website only: Street View on the page. Every "photo" link opens here instead of leaving the app.
 const SVKEY = 'AIzaSyB2hTyth_UHyzPgOqH4Rh8tOVHnWkMymb4';
 const svUrl = (la, lo, h) => `https://www.google.com/maps/embed/v1/streetview?key=${SVKEY}&location=${la},${lo}&heading=${Math.round(h || 0)}&fov=85&radius=80`;
