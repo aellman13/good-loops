@@ -241,13 +241,13 @@ const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-d
 const pc = v => Math.round(v * 100) + '%', mi = m => m < 160 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi', pr = (k, v) => `aria-pressed="${S[k] === v}"`, sv = (x, y, h) => { const [a, b] = ll(x, y); return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${a.toFixed(6)},${b.toFixed(6)}${h == null ? '' : '&heading=' + Math.round(h)}`; };
 function reasons(r) { const o = []; if (r.ob) o.push('Out and back'); if (r.trail >= .3) o.push(pc(r.trail) + ' on trails' + (r.trailName ? ', mostly ' + r.trailName.replace(/^The /, 'the ') : '')); if (r.climb / r.miles < 30) o.push('Flat'); if (r.laps > 1) o.push(r.laps + ' laps of a good stretch'); if (r.park >= .2) o.push(pc(r.park) + ' in or beside parks'); if (r.water >= .12) o.push(pc(r.water) + ' by the water'); if (r.off >= .3) o.push(pc(r.off) + ' on paths, away from cars'); if (r.bridge && REG[S.region].river) o.push('Crosses the ' + REG[S.region].river); const s = (r.lights + r.crossings) / r.miles; if (s < 3) o.push(r.lights ? 'Few stops: about ' + r.lights + ' traffic light' + (r.lights === 1 ? '' : 's') : 'No traffic lights'); if (r.packed >= .25) o.push(pc(r.packed) + ' packed gravel'); if (r.fun >= .25) o.push(pc(r.fun) + ' on lively streets'); if (r.turns.length / r.miles < 2) o.push('Easy to follow: ' + r.turns.length + ' turns'); if (r.busy < .03 && o.length < 3) o.push('Almost no busy streets'); return o.slice(0, 5); }
 function go(s) { screen = s; pop = null; edit = false; $('#sheet').classList.remove('min'); if (mode) setMode(''); render(); $('#sheet').scrollTop = 0; draw(); }
-function render() { if (!G || making) return; ({ plan, results, detail, saved: savedView })[screen](); }
+function render() { if (!G || making) return; ({ plan, results, detail, saved: savedView, where: whereView, trip: tripView })[screen](); }
 const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${openSec.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length, tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
   const tk = (M.tracks || []).map(t => [t, Math.hypot(t[1] - S.start[0], t[2] - S.start[1]) * 1.3]).sort((a, b) => a[1] - b[1]).slice(0, 4);
   const on = (S.hills !== 'rolling') + !!S.night + !!S.water + !!S.toilet + !!S.coffee + !S.trails + (S.wind !== '');
-  view.innerHTML = `<div class="row sp"><h1>Plan a run</h1><button class="txt" data-a="saved">Saved${Object.keys(saved.routes).length ? ' (' + Object.keys(saved.routes).length + ')' : ''}</button></div>
+  view.innerHTML = `<div class="row sp"><h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Where to run</button><button class="txt" data-a="saved">Saved${Object.keys(saved.routes).length ? ' (' + Object.keys(saved.routes).length + ')' : ''}</button></div>
   ${regBar()}
   <div class="chips one"><span class="from">From <b>${esc(S.startName)}</b></span>${myPlaces().filter(([, p]) => !same(p)).map(([id, p]) => `<button data-pl="${esc(id)}">${esc(p.n)}</button>`).join('')}${naming ? '' : myPlaces().some(([, p]) => same(p)) ? '<button data-a="unplace">Remove</button>' : '<button data-a="name">Save start</button>'}</div>
   ${naming ? `<div class="row"><input class="in" id="pn" style="flex:1" placeholder="Name, like Home" aria-label="Name for this start"><button class="alt" data-a="place" style="flex:none">Save</button></div>` : ''}
@@ -329,6 +329,7 @@ function detail() {
   view.innerHTML = `${pop ? popup() : ''}<div class="row sp"><h1>${r.name ? esc(r.name) : esc(label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
   <p class="dim">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}${r.spot ? `, from ${esc(r.spot)}, ${r.mins} min away` : ''}${mt != null ? `, ${mt} match` : ''}</p>
   <div class="row"><button class="go" data-a="gpx" style="flex:2 1 150px;width:auto">Send to COROS</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : 'Edit'}</button><button class="alt" data-a="save">${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div>
+  ${spokenRow(r)}
   <div class="box">${dl2(verdict(r).map(([a, b, t]) => [a, t ? `<button class="txt wx" data-a="watch">${esc(b)}</button>` : esc(b)]))}</div>
   <div class="stats">${[[r.miles.toFixed(1), 'miles'], [Math.round(r.climb), 'ft climb'], [dur(t), 'run time'], [r.lights, 'traffic lights'], [r.crossings, 'crossings'], [r.turns.length, 'turns']].map(([a, b]) => `<div><b class="num">${a}</b><span>${b}</span></div>`).join('')}</div>
   <h2>Photos</h2>${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}<div id="webpics"></div>
@@ -348,7 +349,7 @@ function detail() {
 const swatch = i => `<svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="${UNDER[i][1]}" stroke-width="6" ${UNDER[i][2].length ? `stroke-dasharray="${UNDER[i][2].map(q => q * .8)}"` : ''}/></svg>`;
 function popup() { const e = pop.e, E = G.edges, f = E.f[e], k = E.k[e], sd = k >= 1 && k < 7 ? f & 3 : 0, a = [k === 0 ? 'Path, no cars' : k === 7 ? 'Stairs' : k < 3 ? 'Quiet street' : k === 3 ? 'Medium street' : 'Avenue', k >= 1 && k < 7 ? ['sidewalk mapped', 'sidewalk not recorded', 'no sidewalk mapped'][sd] : '', ['lighting unknown', 'street lighting', 'not lit'][f >> 2 & 3], REG[S.region].crime ? ['fewer', 'about average', 'more', 'the most'][f >> 6 & 3] + ' street-crime reports for Brooklyn' : '', f >> 12 & 1 ? 'recognized trail' : '', ['', 'cobbles', 'dirt or rough', 'packed gravel'][f >> 4 & 3], E.v?.[e] ? `about ${(E.v[e] * 100).toLocaleString()} vehicles a day` : '', E.w?.[e] ? `${E.w[e]} ft shoulder` : ''].filter(Boolean); return `<div style="background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px"><b>${esc(G.names[E.n[e]] || 'Unnamed path')}</b><p>${a.join(', ')}.</p><div class="row"><a class="alt" style="color:inherit;text-decoration:none;display:grid;place-items:center" href="${sv(...at(R(), (pop.d0 + pop.d1) / 2))}">Street photos</a><button class="alt" data-a="avoid">Avoid this</button></div></div>`; }
 function stretch(d) { const r = R(), c = r.cum; let i = 0; while (i < r.E.length - 1 && c[r.at[i + 1]] < d) i++; const n = G.edges.n[r.E[i]]; let a = i, b = i + 1; const L = () => c[r.at[b]] - c[r.at[a]]; while (a > 0 && G.edges.n[r.E[a - 1]] === n && L() < 220) a--; while (b < r.E.length && G.edges.n[r.E[b]] === n && L() < 220) b++; pop = { e: r.E[i], i: a, j: b, d0: c[r.at[a]], d1: c[r.at[b]] }; $('#sheet').classList.remove('min'); render(); $('#sheet').scrollTop = 0; draw(); }
-function savedView() { const L = Object.entries(saved.routes).sort((a, b) => b[1].t - a[1].t); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="txt" data-a="plan">New loop</button></div>${L.length ? `<ul class="list">${L.map(([id, r]) => `<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-x="${esc(id)}">Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}<p class="dim">Saved on this device only.</p>${mapList()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
+function savedView() { const L = byTrip(Object.entries(saved.routes)); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="txt" data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>${L.length ? `<ul class="list">${L.map(([id, r], i) => `${tripHead(L, i)}<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-x="${esc(id)}">Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}<p class="dim">Saved on this device only.</p>${mapList()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
 // ---- actions
 function take(r, old) { r.cum = cumul(r.P); r.laps = old?.laps; for (const k of ['spot', 'trailOf', 'mins', 'lapName']) r[k] = old?.[k]; if (old === r) r.sc = r.score; r.name = old?.name; r.note = old?.note; r.id = old?.id; return r; }
 async function change(op, x) { const old = R(); tip('Rerouting…', '', null, true); try { const r = await ask(op, { E: old.E, s: old.s, ...x, o: prefs() }); if (!r) { tip('There’s no runnable way there.'); return; } undo.push(old); routes[sel] = take(r, old); pop = null; const d = r.miles - old.miles; tip(op === 'reverse' ? 'Direction flipped.' : `Now ${r.miles.toFixed(1)} mi (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}).`); render(); draw(); } catch { tip('That edit didn’t work. Try a nearby street.'); } }
@@ -591,6 +592,110 @@ view.addEventListener('click', e => { const b = e.target.closest('button'), a = 
   q.oninput = e => { local(e); const t = q.value.trim(); if (t.length < 3) return; h.querySelector('button[disabled]')?.parentNode.remove(); h.hidden = false; const li = document.createElement('li'); li.innerHTML = `<button><b>Search everywhere</b> for “${esc(t)}”</button>`; li.onclick = ev => { ev.stopPropagation(); world(); }; h.append(li); };
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); world(); } });
 }
+// ---- website only: spoken directions. Google Maps picks its own way between stops, so the stops are
+// placed where its shortest walk would leave the planned route. Its links take at most nine.
+const nets = new WeakMap();
+function net(g) { // streets by corner, built once per map
+  if (nets.has(g)) return nets.get(g); const { a, b } = g.edges, N = g.nodes.x.length, off = new Int32Array(N + 1);
+  for (let i = 0; i < a.length; i++) { off[a[i] + 1]++; off[b[i] + 1]++; } for (let i = 0; i < N; i++) off[i + 1] += off[i];
+  const p = off.slice(), adj = new Int32Array(2 * a.length); for (let i = 0; i < a.length; i++) { adj[p[a[i]]++] = i; adj[p[b[i]]++] = i; }
+  const o = { off, adj }; nets.set(g, o); return o;
+}
+// Shortest walk from s to t as a list of corners. Streets on the route count slightly longer, so a tie goes against us.
+function walk(g, s, t, on) {
+  const { off, adj } = net(g), { a, b, l } = g.edges, X = g.nodes.x, Y = g.nodes.y, far = v => Math.hypot(X[v] - X[t], Y[v] - Y[t]) / 2, D = new Map([[s, 0]]), from = new Map(), done = new Set(), H = [[far(s), s]];
+  const push = z => { let i = H.push(z) - 1; while (i) { const p = (i - 1) >> 1; if (H[p][0] <= z[0]) break; H[i] = H[p]; i = p; } H[i] = z; };
+  const pop = () => { const top = H[0], z = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= z[0]) break; H[i] = H[c]; i = c; } H[i] = z; } return top; };
+  while (H.length) {
+    const v = pop()[1]; if (done.has(v)) continue; done.add(v); if (v === t) break;
+    for (let j = off[v]; j < off[v + 1]; j++) { const e = adj[j], u = a[e] === v ? b[e] : a[e], d = D.get(v) + l[e] * (on.has(e) ? 1.03 : 1); if (d < (D.get(u) ?? Infinity)) { D.set(u, d); from.set(u, v); push([d + far(u), u]); } }
+  }
+  const o = [t]; while (o.at(-1) !== s && from.has(o.at(-1))) o.push(from.get(o.at(-1))); return o.reverse();
+}
+function stopsFor(g, E, s, max = 9) {
+  const X = g.nodes.x, Y = g.nodes.y, V = [s], on = new Set(E); for (const e of E) V.push(g.edges.a[e] === V.at(-1) ? g.edges.b[e] : g.edges.a[e]);
+  const gap = (v, W) => { let m = Infinity; for (let i = 0; i < W.length; i++) { const x = X[v] / 2, y = Y[v] / 2, p = W[i], q = W[Math.min(i + 1, W.length - 1)], ax = X[p] / 2, ay = Y[p] / 2, dx = X[q] / 2 - ax, dy = Y[q] / 2 - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0; m = Math.min(m, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return m; };
+  const len = [0]; for (const e of E) len.push(len.at(-1) + g.edges.l[e]);
+  const leg = (i, j) => { const W = walk(g, V[i], V[j], on), o = { i, j, k: -1, d: 0, off: 0 }; let was = 0; for (let k = i + 1; k <= j; k++) { const d = k < j ? gap(V[k], W) : 0; if (d > o.d) { o.d = d; o.k = k; } if (d > 40 || was > 40) o.off += len[k] - len[k - 1]; was = d; } return o; };
+  let L = [leg(0, V.length - 1)];
+  // Out-and-backs hide the way back under the way out, so the far end is always a stop.
+  if (V[0] === V.at(-1) && V.length > 3) { let k = 1; for (let q = 1; q < V.length; q++) if (Math.hypot(X[V[q]] - X[s], Y[V[q]] - Y[s]) > Math.hypot(X[V[k]] - X[s], Y[V[k]] - Y[s])) k = q; L = [leg(0, k), leg(k, V.length - 1)]; }
+  while (L.length <= max) { const w = L.reduce((a, b) => b.d > a.d ? b : a); if (w.d < 40 || w.k < 0) break; L.splice(L.indexOf(w), 1, leg(w.i, w.k), leg(w.k, w.j)); }
+  return { stops: L.slice(1).map(z => V[z.i]), kept: 1 - L.reduce((a, z) => a + z.off, 0) / (len.at(-1) || 1) };
+}
+// A long or winding route gets split, so each part has enough stops to stay on course.
+function partsFor(g, E, s) {
+  const len = [0], V = [s]; for (const e of E) { len.push(len.at(-1) + g.edges.l[e]); V.push(g.edges.a[e] === V.at(-1) ? g.edges.b[e] : g.edges.a[e]); }
+  let best; for (let n = 1; n <= 4; n++) { const cut = [0]; for (let k = 1; k < n; k++) cut.push(len.findIndex(d => d >= len.at(-1) * k / n)); cut.push(E.length); if (cut.some((c, i) => i && c <= cut[i - 1])) break;
+    const P = cut.slice(1).map((c, i) => ({ from: V[cut[i]], to: V[c], a: len[cut[i]], b: len[c], ...stopsFor(g, E.slice(cut[i], c), V[cut[i]]) })), kept = P.reduce((q, z) => q + z.kept * (z.b - z.a), 0) / len.at(-1);
+    if (!best || kept > best.kept + .03) best = { P, kept }; if (kept >= .95) break; }
+  return best;
+}
+function spoken(r) {
+  if (!r.gm) { const p = v => ll(G.nodes.x[v] / 2, G.nodes.y[v] / 2).map(z => z.toFixed(6)).join(','), { P, kept } = partsFor(G, r.E, r.s); r.gm = { kept, L: P.map(z => ({ a: z.a, b: z.b, u: 'https://www.google.com/maps/dir/?' + new URLSearchParams({ api: 1, origin: p(z.from), destination: p(z.to), ...(z.stops.length ? { waypoints: z.stops.map(p).join('|') } : {}), travelmode: 'walking', dir_action: 'navigate' }) })) }; }
+  return r.gm;
+}
+function spokenRow(r) {
+  const { L, kept } = spoken(r), a = (z, t) => `<a href="${esc(z.u)}" target="_blank" rel="noopener">${t}</a>`;
+  return `<p id="spoken">${L.length === 1 ? a(L[0], 'Spoken directions in Google Maps') : `Spoken directions in Google Maps: ${L.map(z => a(z, `mile ${(z.a / MI).toFixed(1)} to ${(z.b / MI).toFixed(1)}`)).join(' ')}`}${r.trail > .5 || kept < .9 ? '<br><span class="dim">Google may leave this route in places. The COROS file follows it exactly.</span>' : ''}</p>`;
+}
+// ---- website only: where to run around here, and trips saved before leaving
+const GO = (t, q) => `<a href="https://www.google.com/search?${esc(new URLSearchParams({ q }))}" target="_blank" rel="noopener">${t}</a>`;
+let spotsNear = [];
+// The named, marked routes and trails on this map, nearest first.
+function whereTo() {
+  const seen = new Set(), key = n => n.toLowerCase().replace(/^the /, ''), d = z => Math.hypot(z.x - S.start[0], z.y - S.start[1]) * 1.3;
+  const marked = (M.runs || []).map(z => ({ ...z, on: 1 })).sort((a, b) => b.run - a.run), trails = (M.trails || []).filter(t => !(t.mi < .9)).map(t => { let x = t.x, y = t.y; for (const z of t.starts) if (x == null || Math.hypot(z[1] - S.start[0], z[2] - S.start[1]) < Math.hypot(x - S.start[0], y - S.start[1])) [, x, y] = z; return { n: t.n, mi: t.mi, s: t.s, x, y }; }).filter(t => t.x != null);
+  for (const z of marked) { const t = trails.find(t => key(t.n) === key(z.n)); if (t) z.s = t.s; }
+  return [...marked, ...trails].filter(z => !seen.has(key(z.n)) && seen.add(key(z.n))).map(z => ({ ...z, d: d(z) })).sort((a, b) => a.d - b.d).slice(0, 12);
+}
+function whereView() {
+  spotsNear = whereTo(); const [la, lo] = ll(...S.start), here = REG[S.region].n, city = REG[S.region].dyn ? M.towns.find(t => t[3] === 0)?.[0] || '' : 'NY', town = here + (city && city !== here ? ' ' + city : '');
+  view.innerHTML = `<div class="row sp"><h1>Where to run</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Near ${esc(S.startName)}</p>
+  <h2>See where runners go</h2><p>No free source lets the app show runners’ own tracks, so these open outside it.</p><ul class="list"><li><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(3)}/${lo.toFixed(3)}" target="_blank" rel="noopener">Strava’s heat map here</a><br><span class="dim">Brighter lines have more runs</span></li><li>${GO('Routes local runners recommend', `best running routes ${town} reddit`)}</li><li>${GO('Running clubs and group runs', `running club group run ${town}`)}</li></ul>
+  <h2>Marked routes and long trails</h2>${spotsNear.length ? `<ul class="list">${spotsNear.map((z, i) => `<li><b>${esc(z.n)}</b>, ${mi(z.d)} away<br>${[z.on ? z.run ? 'Marked running route' : 'Marked walking route' : '', z.mi ? `${z.mi} mi on this map` : '', z.s?.length ? z.s.join(' and ') : ''].filter(Boolean).join(', ')}<br>${z.d < S.miles * MI * .42 ? `<button class="txt" data-w="via" data-i="${i}">Run it from my start</button>` : ''}<button class="txt" data-w="at" data-i="${i}">Start there</button></li>`).join('')}</ul>` : '<p class="dim">None on this map.</p>'}`;
+}
+// ---- trips
+const trip = { n: '', mi: [5, 8], hits: null, at: null, q: '', busy: '' };
+function tripView() {
+  view.innerHTML = `<div class="row sp"><h1>Plan a trip</h1><button class="txt" data-a="saved">Back</button></div>${trip.busy ? `<p id="tripbusy">${esc(trip.busy)}</p>` : `<p class="dim">Saves the map and good routes on this phone, so they work without signal.</p>
+  <label for="tq">Where you’re staying</label><div class="row"><input class="in" id="tq" style="flex:1" value="${esc(trip.at ? trip.at.n : trip.q)}" placeholder="Hotel, address or town"><button class="alt" data-w="tfind" style="flex:none">Search</button></div>
+  ${trip.hits ? `<ul class="list">${trip.hits.map((x, i) => `<li><button class="txt" data-w="tpick" data-i="${i}">${esc(x.full)}</button></li>`).join('') || '<li class="dim">Nothing found. Try adding the town.</li>'}</ul>` : ''}
+  <label for="tn">Trip name</label><input class="in" id="tn" value="${esc(trip.n)}" placeholder="Like Chicago in May">
+  <label>Distances</label><div class="chips">${[3, 5, 8, 10, 13].map(m => `<button data-w="tmi" data-m="${m}" aria-pressed="${trip.mi.includes(m)}">${m} mi</button>`).join('')}</div>
+  <button class="go" data-w="tgo" ${trip.at && trip.mi.length ? '' : 'disabled'} style="margin-top:14px">Save this trip</button>`}`;
+}
+const tripKeep = () => { if ($('#tn')) trip.n = $('#tn').value.trim(); if ($('#tq') && !trip.at) trip.q = $('#tq').value.trim(); };
+async function tripFind() {
+  trip.at = null; tripKeep(); if (trip.q.length < 3) return tip('Type a hotel, address or town.');
+  try { const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ format: 'jsonv2', limit: 5, q: trip.q })); if (!r.ok) throw 0; tripKeep(); trip.hits = (await r.json()).map(x => ({ la: +x.lat, lo: +x.lon, n: x.name || x.display_name.split(',').slice(0, 2).join(' ').trim(), full: x.display_name.split(', ').slice(0, 5).join(', ') })); if (screen === 'trip') tripView(); } catch { tip('Search needs a signal. Try again.'); }
+}
+async function tripSave() {
+  tripKeep(); const { at } = trip, L = [...trip.mi].sort((a, b) => a - b), n = trip.n || at.n, was = { miles: S.miles, drive: S.drive }, none = []; let count = 0;
+  S.drive = false; S.miles = L.at(-1); const there = await arrive(at.la, at.lo, at.n); S.drive = was.drive; S.miles = was.miles; keep(); if (!there) return;
+  const tok = going, home = S.region; S.include = []; S.area = null; if (!myPlaces().some(([, p]) => same(p))) store.put('places', uid(), { n: at.n, x: S.start[0], y: S.start[1], region: home });
+  screen = 'trip'; busy = true;
+  try { for (const m of L) {
+    trip.busy = `Finding ${m} mile routes…`; if (screen === 'trip') tripView();
+    const r = await ask('loops', { o: { ...prefs(), miles: m, places: undefined } }); if (tok !== going || S.region !== home) return;
+    if (r.error || r.risky) { none.push(m); continue; }
+    r.routes.slice(0, 2).forEach((q, i) => { take(q, q); store.put('routes', uid(), { name: label(q, i), note: '', miles: q.miles, E: JSON.stringify(q.E), s: q.s, laps: q.laps || 1, region: home, t: Date.now() + count, map: M.date, trip: n }); count++; });
+  } } catch { none.push('some'); } finally { trip.busy = ''; busy = false; if (screen === 'trip') tripView(); }
+  Object.assign(trip, { n: '', at: null, hits: null, q: '' }); go('saved'); tip(count ? `${n} is saved: ${count} route${count === 1 ? '' : 's'}.${none.length ? ` No good route for ${none.join(' or ')} mi.` : ''}` : 'No good routes from there. Try a different start or distance.');
+}
+// Saved loops, grouped by trip
+const byTrip = L => { const t = {}; for (const [, r] of L) if (r.trip) t[r.trip] = Math.max(t[r.trip] || 0, r.t); return L.sort(([, a], [, b]) => (a.trip ? 1 : 0) - (b.trip ? 1 : 0) || (a.trip !== b.trip ? t[b.trip] - t[a.trip] || (a.trip < b.trip ? -1 : 1) : a.trip ? a.t - b.t : b.t - a.t)); };
+const tripHead = (L, i) => { const t = L[i][1].trip; return t && (!i || L[i - 1][1].trip !== t) ? `<li><h2 style="margin:12px 0 0">${esc(t)}</h2></li>` : ''; };
+view.addEventListener('input', e => { if (e.target.id === 'tq' && trip.at) { trip.at = null; trip.q = e.target.value; const b = view.querySelector('[data-w=tgo]'); if (b) b.disabled = true; } });
+view.addEventListener('click', e => {
+  const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return; const z = spotsNear[d.i];
+  if (d.w === 'where') go('where'); if (d.w === 'trip') go('trip');
+  if (d.w === 'at' && z) { off = [z.x, z.y]; scale = Math.max(scale, .06); S.drive = false; screen = 'plan'; setStart(z.x, z.y, z.n); go('plan'); }
+  if (d.w === 'via' && z) { S.include = [{ x: z.x, y: z.y, n: z.n }]; S.drive = false; keep(); go('plan'); findLoops(); }
+  if (d.w === 'tfind') tripFind(); if (d.w === 'tpick') { tripKeep(); trip.at = trip.hits[d.i]; trip.n ||= trip.at.n; trip.hits = null; tripView(); }
+  if (d.w === 'tmi') { tripKeep(); const m = +d.m; trip.mi = trip.mi.includes(m) ? trip.mi.filter(q => q !== m) : [...trip.mi, m]; tripView(); }
+  if (d.w === 'tgo') tripSave();
+});
 // ---- website only: Street View on the page. Every "photo" link opens here instead of leaving the app.
 const SVKEY = 'AIzaSyB2hTyth_UHyzPgOqH4Rh8tOVHnWkMymb4';
 const svUrl = (la, lo, h) => `https://www.google.com/maps/embed/v1/streetview?key=${SVKEY}&location=${la},${lo}&heading=${Math.round(h || 0)}&fov=85&radius=80`;

@@ -51,6 +51,13 @@ patch('app.js', [
   # photos move up, above the terrain, with Street View on the page when there's a key
   ("  <h2>Photos</h2><ul class=\"list\">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>\n", ""),
   ("  <h2>Terrain and hills</h2>", "  <h2>Photos</h2>${lookBox(r) || `<ul class=\"list\">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}<div id=\"webpics\"></div>\n  <h2>Terrain and hills</h2>"),
+  # spoken directions, where to run, trips
+  ('data-a="undo">Undo</button>' + "' : ''}</div>\n", 'data-a="undo">Undo</button>' + "' : ''}</div>\n  ${spokenRow(r)}\n"),
+  ('<h1>Plan a run</h1><button', '<h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Where to run</button><button'),
+  ("detail, saved: savedView })", "detail, saved: savedView, where: whereView, trip: tripView })"),
+  ("const L = Object.entries(saved.routes).sort((a, b) => b[1].t - a[1].t); view.innerHTML", "const L = byTrip(Object.entries(saved.routes)); view.innerHTML"),
+  ('data-a="plan">New loop</button></div>', 'data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>'),
+  ("L.map(([id, r]) => `<li><b>", "L.map(([id, r], i) => `${tripHead(L, i)}<li><b>"),
   # any place, not only the three built towns
   ("if (!REG[S.region]) S.region = 'brooklyn';", "if (!REG[S.region] && !/^m/.test(S.region)) S.region = 'brooklyn';"),
   ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "${regBar()}"),
@@ -69,7 +76,7 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
+  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'trips.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 shutil.copy(here / 'builder.js', out / 'builder.js')
 shutil.copy(here / 'shim.js', out / 'shim.js')
