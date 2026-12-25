@@ -67,16 +67,16 @@ Object.assign(Engine.prototype, {
   onTrack(o, progress) {
     const got = [], S0 = o.start, need = (o.warm || 0) * 1.12 + 250;
     o.tracks.forEach((t, q) => {
-      this.setPrefs({ ...o, hills: 'rolling', track: t.i }); const S = this.nearNode(S0[0], S0[1]); if (S < 0) return; const way = this.jog(S, t.v, o.warm || 0); progress((q + 1) / o.tracks.length); if (!way || way.L > Math.max(1200, need)) return;
+      this.setPrefs({ ...o, hills: 'rolling', track: t.i }); const S = this.nearNode(S0[0], S0[1]); if (S < 0) return; const way = o.long ? (this._easy = {}, this.easyTo(S, t.v, o.warm, { ...o, track: t.i })) : this.jog(S, t.v, o.warm || 0); progress((q + 1) / o.tracks.length); if (!way || way.L > Math.max(1200, need)) return;
       const Q = o.span || o.n * o.rep, sec = []; let l = 0; while (l < Q - this.len[t.e[0]] / 2) { const e = t.e[sec.length % t.e.length]; sec.push(e); l += this.len[e]; }
       const end = this.nodesOf(sec, t.v).pop(), home = this.jog(end, S, o.cool || 0); if (!home) return; const over = (Math.max(0, way.L - (o.warm || 0) - 300) + Math.max(0, home.L - (o.cool || 0) - 300)) / 1609;
-      const E = [...way.E, ...sec, ...home.E]; got.push(Object.assign(this.describe(E, S, o), { score: .32 + over * .15 + (t.lap === 400 ? 0 : .15) + (way.L + home.L) / 1609 * .01, wk: { kind: 'track', n: o.n, i: t.i, d0: way.L, d1: way.L + l, len: t.lap, name: t.n, way: way.L, home: home.L, laps: l / t.lap, path: 1, dark: (this.f[t.e[0]] >> 2 & 3) === 1 ? 0 : 1, at: [this.x[t.v], this.y[t.v]] } }));
+      const E = [...way.E, ...sec, ...home.E]; got.push(Object.assign(this.describe(E, S, o), { score: .32 + over * .15 + (t.lap === 400 ? 0 : .15) + (way.L + home.L) / 1609 * .01, wk: { kind: 'track', n: o.n, i: t.i, d0: way.L, d1: way.L + l, len: t.lap, name: t.n, way: way.L, home: home.L, past: way.past, laps: l / t.lap, path: 1, dark: (this.f[t.e[0]] >> 2 & 3) === 1 ? 0 : 1, at: [this.x[t.v], this.y[t.v]] } }));
     });
     this.setPrefs(o); got.sort((a, b) => a.score - b.score); return got.length ? { routes: got.slice(0, 3), lost: [] } : { error: 'No track within your warmup.' };
   },
   // o: kind 'hill' or 'fast', n repeats of rep metres with rec metres of jogging between, warm and cool metres, grade [lo, hi], start, spots, fav [[x, y, r]]
   workout(o, progress = () => {}) {
-    if (o.tracks) return this.onTrack(o, progress);
+    if (o.tracks) return this.onTrack(o, progress); if (o.long) return this.longRun(o, progress);
     this.setPrefs({ ...o, hills: 'rolling' }); const S = this.nearNode(o.start[0], o.start[1]); if (S < 0) return { error: 'No runnable street near that start.' };
     const hill = o.kind === 'hill', all = hill ? this.hills(o) : this.flats(o); progress(.4);
     const mid = c => { const e = c.E[c.E.length >> 1]; return [this.x[this.a[e]], this.y[this.a[e]]]; }, liked = c => (o.fav || []).some(([x, y, r]) => { const m = mid(c); return Math.hypot(m[0] - x, m[1] - y) < r; });

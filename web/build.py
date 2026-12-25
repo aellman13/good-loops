@@ -94,8 +94,11 @@ patch('app.js', [
   ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 patch('engine.js', [
+  # stops near a route: look only at the route points around each place, which gives the same answer much faster
+  ("const stops = []; for (const [t, n, x, y, q] of this.places || []) { let b = 1e9, bd = 0; for (let q = 0; q < P.length; q++) { const d = Math.hypot(P[q][0] - x, P[q][1] - y); if (d < b) { b = d; bd = cum[q]; } }",
+   "const stops = [], cells = new Map(), cell = v => Math.floor(v / 70); P.forEach((p, q) => { const k = cell(p[0]) * 1e5 + cell(p[1]), c = cells.get(k); c ? c.push(q) : cells.set(k, [q]); }); for (const [t, n, x, y, q] of this.places || []) { let b = 1e9, bd = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of cells.get((cell(x) + i) * 1e5 + cell(y) + j) || []) { const d = Math.hypot(P[q][0] - x, P[q][1] - y); if (d < b || d === b && cum[q] < bd) { b = d; bd = cum[q]; } }"),
   ("Object.assign(this, { N, M, names: g.names });", "Object.assign(this, { N, M, names: g.names, trk: g.trk ?? M, tid: g.tid || [] });"),
-  ("if (typeof module !== 'undefined')", (here / 'spots.js').read_text() + "if (typeof module !== 'undefined')"),
+  ("if (typeof module !== 'undefined')", (here / 'spots.js').read_text() + (here / 'long.js').read_text() + "if (typeof module !== 'undefined')"),
   ("r = m.op === 'loops' ?", "r = m.op === 'workout' ? E.workout(o, p => postMessage({ id: m.id, p })) : m.op === 'loops' ?"),
 ])
 shutil.copy(here / 'builder.js', out / 'builder.js')
