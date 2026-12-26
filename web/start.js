@@ -13,7 +13,7 @@ const worst = r => hazards(r).filter(h => h.k !== 'steep').sort((p, q) => (q.b -
 function footFact(r) {
   const H = hazards(r), two = r.ob ? 2 : 1, len = k => H.filter(h => h.k === k).reduce((s, h) => s + h.b - h.a, 0) * two, ro = len('rough'), st = len('road'), g = gist(r);
   if (ro > 40 || st > 40) return { bad: 1, t: [ro > 40 ? `${mi(ro)} rough` : '', st > 40 ? `${mi(st)} road` : '', ro > 40 && st <= 40 && H.some(h => h.k === 'steep') ? 'steep' : ''].filter(Boolean).join(', ') };
-  return g.but && g.t?.light == null ? { bad: 1, t: /crowded$/.test(g.but) ? `Crowds, ${mi(crowdLen(r))}` : cap(g.but) } : { t: r.xings.some(z => !z.light) && !r.spot ? 'Nothing else' : 'Nothing much' }; // a crossing has its own fact
+  return g.but && g.t?.light == null ? { bad: 1, t: /crowded$/.test(g.but) ? `Crowds, ${mi(crowdLen(r))}` : cap(g.but) } : { t: '' }; // nothing to warn about: the cell shows traffic lights instead
 }
 // Places to begin a trail: lots beside it first, then where a road reaches it. A fourth value marks a road start with no lot recorded.
 const startsOf = n => (M.trails || []).filter(z => trailKey(z.n) === trailKey(n)).flatMap(z => z.starts);
@@ -55,8 +55,8 @@ function roadIn(r) {
 }
 // Three facts in place of a sentence: the drive (or where it starts), the parking (or the crossings), and the footing. Each opens what it names.
 function facts(r) {
-  const f = footFact(r), soft = softStart(r), busy = r.xings.filter(z => !z.light).length, cell = (cap_, v, d, w) => `<button ${d}${w ? ' class="w"' : ''}><span>${cap_}</span><b>${esc(v)}</b></button>`;
-  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft === 1 ? 'Parking unsure' : soft ? 'Parking likely' : 'Parking' + (/^\d+ spaces?/.exec(infoAt(r)) || []).map(t => ', ' + t).join(''), soft === 1 ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${mudSay(r) ? cell('Likely muddy', f.bad ? f.t : cap(wetOf(r)), f.bad ? 'data-f="haz"' : 'data-sec="trail"', 1) : cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
+  const f = footFact(r), soft = softStart(r), busy = xFacts(r).busy, cell = (cap_, v, d, w) => `<button ${d}${w ? ' class="w"' : ''}><span>${cap_}</span><b>${esc(v)}</b></button>`;
+  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft === 1 ? 'Parking unsure' : soft ? 'Parking likely' : 'Parking' + (/^\d+ spaces?/.exec(infoAt(r)) || []).map(t => ', ' + t).join(''), soft === 1 ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busyCell(r), 'data-sec="cross"', busy)}${mudSay(r) ? cell('Likely muddy', f.bad ? f.t : cap(wetOf(r)), f.bad ? 'data-f="haz"' : 'data-sec="trail"', 1) : f.t ? cell('Watch for', f.t, 'data-f="haz"', f.bad) : cell('Traffic lights', lightCell(r), 'data-sec="cross"')}</div>`;
 }
 // Satellite close-ups, always first in the photo row: the start, and the roughest stretch or the far end. Photos of a trail are often of the road beside it.
 const SAT = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/16/';

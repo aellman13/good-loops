@@ -17,11 +17,30 @@ const UNAME = ['Paved path', 'Sidewalk', 'Gravel or dirt', 'Dirt or grass', 'Roa
 const FLAGGED = { 'You marked this to avoid': 'it uses a stretch you marked to avoid', 'Fast road, 45 mph or more, no sidewalk mapped': 'part is on a fast road with no sidewalk', 'No sidewalk mapped': 'part has no sidewalk', Stairs: 'there are stairs', 'Unnamed path, check it’s public': 'check that one unnamed path is public', 'Not lit': 'part isn’t lit', 'Isolated or industrial': 'part is isolated or industrial', 'More street crime reported here': 'part has more reported street crime', 'Path surface not recorded': 'part has no surface recorded', 'Dirt or rough path': 'part is rough dirt', Cobblestones: 'part is cobblestones' };
 // Surfaces from most to least, with any road running always near the front.
 const surfaces = r => UNDER.map((u, i) => [i, und(r, i)]).filter(z => z[1] > 25).sort((a, b) => b[1] - a[1]);
-const noLight = r => { const n = r.xings.filter(z => !z.light).length; return r.ob ? Math.ceil(n / 2) : n; };
+// ---- the one place that counts crossings; every screen reads it. A busy crossing is a busy street with no light. It is counted as a place,
+// as marked on the map, with words for meeting it more than once (out and back, laps). Lights the same way. Quiet side streets get no number of their own.
+// Places are gathered within about 60 m, so both sides of a junction, or the way out and the way back, are one place. at: every distance it comes at.
+function xPlaces(r) {
+  const busy = [], lit = [], add = (L, z) => { let g = L.find(q => Math.hypot(q.z.x - z.x, q.z.y - z.y) < 60); if (!g) L.push(g = { z, at: [] }); if (!g.at.some(d => Math.abs(d - z.d) < 100)) g.at.push(z.d); };
+  for (const z of r.xings) add(z.light ? lit : busy, z); for (const z of r.sigs || []) add(lit, { ...z, light: true, minor: 1, risk: 0 });
+  return { busy, lit: lit.sort((a, b) => a.at[0] - b.at[0]) };
+}
+const xRep = (p, t) => t <= p ? '' : t === 2 * p ? p > 1 ? 'each twice' : 'twice' : t === 3 * p ? p > 1 ? 'each three times' : 'three times' : `${t} times in all`;
+function xFacts(r) {
+  const { busy, lit } = xPlaces(r), n = L => L.reduce((s, g) => s + g.at.length, 0), bt = n(busy), lt = n(lit);
+  return { busy: busy.length, busyTimes: bt, busyRep: xRep(busy.length, bt), lights: lit.length, lightTimes: lt, lightRep: xRep(lit.length, lt), quiet: Math.max(0, r.crossings - bt) };
+}
+const withRep = (t, rep) => rep ? `${t}, ${rep}` : t, plur = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const busyCell = r => { const f = xFacts(r); return f.busy ? withRep(f.busy + ' busy', f.busyRep) : 'None busy'; }; // under the word Crossings
+const busySay = r => { const f = xFacts(r); return f.busy ? withRep(plur(f.busy, 'busy crossing'), f.busyRep) : ''; }; // standing alone
+const busyBrief = r => { const f = xFacts(r), k = f.busyTimes / f.busy; return f.busy ? plur(f.busy, 'busy crossing') + (k > 1 && k % 1 === 0 ? '\u00a0×' + k : '') : ''; }; // for the narrow column of the route list
+const lightCell = r => { const f = xFacts(r); return f.lights ? withRep(String(f.lights), f.lightRep) : 'None'; };
+const stopsPer = r => { const f = xFacts(r); return (f.lightTimes + f.busyTimes) / r.miles; }; // waits for a light or for traffic; quiet corners aren't stops
+const noLight = r => xFacts(r).busy;
 // The whole verdict in one sentence, with the spot on the map it warns about.
 function gist(r) {
-  const Q = Object.fromEntries(rate(r)), up = r.climb / r.miles, T = r.cum.at(-1), [i, l] = surfaces(r)[0] || [6, 0], per = Math.round((r.lights + r.crossings) / r.miles), s = r.trail > .5 && short(r.trailName), n = noLight(r), x = r.xings.find(z => !z.light), f = r.flags[0], low = Object.entries(Q).sort((a, b) => a[1] - b[1])[0];
-  const head = `${up < 35 ? 'Flat' : up < 90 ? 'Rolling' : 'Hilly'}${!n && (r.lights + r.crossings) / r.miles < 1 ? ', uninterrupted' : ''} ${l / T > .6 ? ['paved path ', 'sidewalk ', 'gravel ', 'dirt ', 'road ', '', ''][i] : ''}miles${r.water >= .3 ? ' by the water' : r.park >= .5 ? ' through parks' : ''}`;
+  const Q = Object.fromEntries(rate(r)), up = r.climb / r.miles, T = r.cum.at(-1), [i, l] = surfaces(r)[0] || [6, 0], per = Math.round(stopsPer(r)), s = r.trail > .5 && short(r.trailName), n = noLight(r), x = r.xings.find(z => !z.light), f = r.flags[0], low = Object.entries(Q).sort((a, b) => a[1] - b[1])[0];
+  const head = `${up < 35 ? 'Flat' : up < 90 ? 'Rolling' : 'Hilly'}${!n && stopsPer(r) < 1 ? ', uninterrupted' : ''} ${l / T > .6 ? ['paved path ', 'sidewalk ', 'gravel ', 'dirt ', 'road ', '', ''][i] : ''}miles${r.water >= .3 ? ' by the water' : r.park >= .5 ? ' through parks' : ''}`;
   const but = shutDark(r) ? 'the trail closes at sunset' : x ? n > 1 ? `${n} busy crossings have no light` : `crossing ${x.name} has no light` : f ? FLAGGED[f.why] || f.why.toLowerCase() : r.loud > .3 ? 'it’s loud beside a highway' : crowdLen(r) > .1 * T ? `${mi(crowdLen(r))} is likely crowded` : winter() && r.packed + r.dirt > .3 ? 'icy after snow' : s ? s[4] : per >= 5 ? `about ${per} stops a mile` : low[1] < 5 ? { 'Away from cars': 'close to traffic', 'Good footing': 'the footing is uneven', Scenery: 'not much scenery', 'Easy to follow': `${r.turns.length} turns to follow` }[low[0]] || '' : '';
   const c = !x && !f && /crowded$/.test(but) && crowds(r).reduce((a, z) => z[1] - z[0] > a[1] - a[0] ? z : a), p = c && at(r, (c[0] + c[1]) / 2);
   return { head, but, t: shutDark(r) ? null : x || f || (p ? { x: p[0], y: p[1], d: c[0], why: 'Likely crowded, with shops or cafés close by' } : null) };
@@ -44,11 +63,12 @@ function ground(r) {
   return strip(r).replace('strip', 'strip big') + '<div class="row sp dim" style="font-size:14px;margin-bottom:10px"><span>Start</span><span>Finish</span></div>' + dl2([...rows, ...darkRow(r), ...company(r).filter(z => z[0] !== 'Underfoot')]);
 }
 // Every single-number fact, for the comparison tables.
-const crossCell = r => { const b = r.xings.filter(z => !z.light).length; return r.crossings || b ? `${Math.max(r.crossings, b)}, ${b || 'none'} busy` : 'None'; };
+const crossCell = busyCell;
 function crossings(r) {
-  const T = r.cum.at(-1), xs = r.ob ? r.xings.filter(z => z.d <= T / 2 + 30) : r.xings, b = r.xings.filter(z => !z.light).length, small = Math.max(0, r.crossings - b), at = r.mileNotes.filter(n => n.cr).map(n => n.m), miles = at.length > 6 ? '' : ` ${at.length > 1 ? 'They’re in miles' : 'It’s in mile'} ${at.join(', ').replace(/, (\d+)$/, ' and $1')}.`;
-  const sum = [b ? '' : 'No busy crossings without a light.', small ? b ? `Plus ${small} on quieter streets, with no light.` : `${small} crossing${small === 1 ? '' : 's'} on quieter streets ${small === 1 ? 'has' : 'have'} no light.${small === r.crossings ? miles : ''}` : '', r.lights ? `${r.lights} traffic light${r.lights === 1 ? '' : 's'}.` : 'No traffic lights.', r.ob && (r.crossings || r.lights) ? 'Counts cover both ways.' : ''].filter(Boolean).join(' ');
-  return `<p>${sum}</p>${xs.length || r.flags.length ? `<ul class="list">${xs.map(z => `<li><span class="xm x${z.risk}">${z.light ? '' : '!'}</span><b>Mile ${(z.d / MI).toFixed(1)}: ${esc(z.name)}</b><br>${xwhy(z)}${z.cars ? ` ${z.cars.toLocaleString()} a day.` : ''} <a href="${sv(z.x, z.y)}">Photo</a></li>`).join('')}${r.flags.map((f, i) => `<li><b>Mile ${(f.d / MI).toFixed(1)}: ${f.why}</b>, ${mi(f.len)}${f.on === 'Unnamed path' ? '' : ' on ' + esc(f.on)}<br><a href="${sv(f.x, f.y)}">Photo</a><button class="txt" data-av="${i}">Avoid this</button></li>`).join('')}</ul>` : ''}`;
+  const f = xFacts(r), P = xPlaces(r);
+  const sum = [f.busy ? `${cap(busySay(r))}: ${f.busy > 1 ? 'busy streets' : 'a busy street'} with no light.` : 'No busy crossings.', f.lights ? `${withRep(plur(f.lights, 'traffic light'), f.lightRep)}.` : 'No traffic lights.', f.quiet ? `Quiet side streets aren’t counted.` : ''].filter(Boolean).join(' ');
+  const xs = [...P.busy, ...P.lit].sort((a, b) => a.at[0] - b.at[0]), miles = L => L.map(d => (d / MI).toFixed(1)).join(' and ');
+  return `<p>${sum}</p>${xs.length || r.flags.length ? `<ul class="list">${xs.map(({ z, at }) => `<li><span class="xm x${z.risk}">${z.light ? '' : '!'}</span><b>Mile ${miles(at)}: ${esc(z.name)}</b><br>${xwhy(z)}${z.cars ? ` ${z.cars.toLocaleString()} a day.` : ''} <a href="${sv(z.x, z.y)}">Photo</a></li>`).join('')}${r.flags.map((f, i) => `<li><b>Mile ${(f.d / MI).toFixed(1)}: ${f.why}</b>, ${mi(f.len)}${f.on === 'Unnamed path' ? '' : ' on ' + esc(f.on)}<br><a href="${sv(f.x, f.y)}">Photo</a><button class="txt" data-av="${i}">Avoid this</button></li>`).join('')}</ul>` : ''}`;
 }
 function mileList(r) {
   const notes = r.ob ? r.mileNotes.slice(0, Math.ceil(r.mileNotes.length / 2)) : r.mileNotes;
