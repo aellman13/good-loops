@@ -14,12 +14,12 @@ function darkness(m, at = new Date()) {
   if (isNaN(rise) || isNaN(set)) return null; return at < rise - T ? { until: rise, end } : at > +set + T ? { until: sun(new Date(+at + 864e5)).rise, end } : end > +set + T ? { from: set, end } : null;
 }
 // Lit streets are on when you switch them on, or by themselves when the run would be in the dark. Switching them off holds for six hours.
-let litOff = 0, litSaid = '';
+let litOff = LS.get('litoff', 0), litSaid = ''; // kept on the phone, so switching lit streets off survives closing the app
 const autoLit = () => !S.night && Date.now() - litOff > 216e5 && darkness(S.miles), night = () => S.night || !!autoLit();
 const hm = d => clock(d).replace(/ [AP]M$/, '');
 function litNote() { const d = autoLit(); return d ? `${d.until ? `It’s dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
 const litTag = () => { const d = autoLit(); return d ? `${d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`} · lit streets on` : ''; };
-function litFlip() { if (night()) { S.night = false; litOff = Date.now(); } else { S.night = true; litOff = 0; } keep(); }
+function litFlip() { if (night()) { S.night = false; litOff = Date.now(); } else { S.night = true; litOff = 0; } LS.set('litoff', litOff); keep(); }
 view.addEventListener('click', e => { if (e.target.closest('[data-w=litoff]')) { litFlip(); plan(); } });
 // When a route is run: at its workout's own time if it has one, or now.
 const darkRun = r => { const w = r.wk?.w?.date, d = w && /T\d\d:/.test(w) && !/T00:00/.test(w) ? new Date(w) : new Date(); return darkness(r.miles, d); };
