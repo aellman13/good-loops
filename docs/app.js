@@ -473,6 +473,28 @@ function commons(k, gen) {
 const near = (la, lo) => commons(la.toFixed(3) + ',' + lo.toFixed(3), { generator: 'geosearch', ggscoord: la.toFixed(5) + '|' + lo.toFixed(5), ggsradius: 400, ggslimit: 12, ggsnamespace: 6 });
 const named = n => commons('n:' + n, { generator: 'search', gsrsearch: `"${n}"`, gsrnamespace: 6, gsrlimit: 20 });
 const pause = ms => new Promise(f => setTimeout(f, ms));
+// ---- Mapillary: street-level photos that people shot themselves, which reach some trails Google's cars don't.
+// The route is cut into stretches. For each, one light search lists what was shot there; only photos taken on the
+// line and looking along it are kept (that drops cars on a road that crosses a trail), the newest one per 300 m.
+// A second search fetches the pictures for the few that were picked. Their addresses expire, so nothing is stored.
+const MLYKEY = 'MLY|30201306432892447|9975df53c3e311d6e854267769d56225', mlyGet = q => fetch('https://graph.mapillary.com/images?' + new URLSearchParams({ access_token: MLYKEY, ...q })).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => j.data || []);
+async function mapillary(r, far) {
+  if (!MLYKEY) return []; const n = Math.max(1, Math.min(16, Math.ceil(far / 500))), best = new Map(), turn = (a, b) => Math.abs(((a - b) % 180 + 270) % 180 - 90);
+  const one = async i => {
+    const d0 = far * i / n, d1 = far * (i + 1) / n, seg = []; for (let d = d0; d <= d1 + 1; d += 25) seg.push([d, ...at(r, Math.min(far, d))]);
+    const L = seg.map(p => ll(p[1], p[2])), la = L.map(p => p[0]), lo = L.map(p => p[1]), pad = .0003;
+    const got = await mlyGet({ fields: 'id,computed_geometry,geometry,captured_at,compass_angle,computed_compass_angle', bbox: [Math.min(...lo) - pad, Math.min(...la) - pad, Math.max(...lo) + pad, Math.max(...la) + pad].map(v => v.toFixed(6)).join(','), limit: 300 });
+    for (const g of got) {
+      const c = (g.computed_geometry || g.geometry)?.coordinates; if (!c) continue; const [x, y] = toXY(c[1], c[0]); let b = [1e9, 0, 0]; seg.forEach((p, k) => { const h = Math.hypot(p[1] - x, p[2] - y); if (h < b[0]) b = [h, p[0], k]; }); if (b[0] > 18) continue;
+      const p = seg[Math.max(0, b[2] - 1)], q = seg[Math.min(seg.length - 1, b[2] + 1)], way = (Math.atan2(q[1] - p[1], q[2] - p[2]) * 180 / Math.PI + 360) % 360; if (turn(g.computed_compass_angle ?? g.compass_angle ?? way, way) > 35) continue;
+      const k = Math.floor(b[1] / 300), was = best.get(k); if (!was || g.captured_at > was.g.captured_at) best.set(k, { g, d: b[1] });
+    }
+  };
+  for (let i = 0; i < n; i += 4) await Promise.all([0, 1, 2, 3].filter(k => i + k < n).map(k => one(i + k)));
+  const pick = [...best.values()].slice(0, 40); if (!pick.length) return [];
+  const more = new Map((await mlyGet({ image_ids: pick.map(z => z.g.id).join(','), fields: 'id,thumb_256_url,thumb_1024_url,creator' })).map(g => [g.id, g]));
+  return pick.map(({ g, d }) => { const m = more.get(g.id); return m && https(m.thumb_1024_url) ? [d, { t: 'Mapillary ' + g.id, mly: 1, i: { thumburl: m.thumb_1024_url, small: https(m.thumb_256_url), descriptionurl: 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(g.id), extmetadata: { Artist: { value: m.creator?.username || '' }, LicenseShortName: { value: 'Mapillary, CC BY-SA' }, DateTimeOriginal: { value: String(new Date(g.captured_at).getFullYear()) } } } }] : null; }).filter(Boolean);
+}
 // Finds the photos for a route once. Each is [metres along the route or null, photo]. onMore runs as they arrive.
 const picJobs = new WeakMap();
 function findPics(r, onMore = () => { }) {
@@ -481,19 +503,21 @@ function findPics(r, onMore = () => { }) {
   const line = []; for (let d = 0; d <= far; d += 40) line.push([d, ...at(r, d)]);
   const place = g => { if (!g.c) return null; const [x, y] = toXY(g.c.lat, g.c.lon); let b = [1e9, 0]; for (const [d, px, py] of line) { const h = Math.hypot(px - x, py - y); if (h < b[0]) b = [h, d]; } return b; };
   const job = { out: [], trail, far, done: false, failed: false, on: [onMore] }, seen = new Set(), add = (g, lim) => { if (seen.has(g.t)) return; const w = place(g); if (w && w[0] > lim) return; seen.add(g.t); job.out.push([w ? w[1] : null, g]); }, tell = () => { job.out.sort((a, b) => (a[0] ?? 1e9) - (b[0] ?? 1e9)); job.on.forEach(f => f(job)); };
+  const mp = mapillary(r, far).then(L => { if (L.length) { job.out.push(...L); tell(); } }, () => { });
   job.p = (async () => {
     try {
       if (trail) { for (const g of await named(trail)) add(g, 500); tell(); }
       const n = Math.max(2, Math.min(8, Math.round(far / (.6 * MI)) + 1));
       for (let i = 0; i < n; i++) { const [la, lo] = ll(...at(r, far * i / (n - 1))), k = job.out.length; if (i) await pause(250); for (const g of (await near(la, lo)).slice(0, trail ? 12 : 4)) add(g, 400); if (job.out.length > k) tell(); }
     } catch { job.failed = !job.out.length; if (job.failed) picJobs.delete(r); }
+    await mp;
     job.done = true; tell(); return job;
   })();
   picJobs.set(r, job); return job.p;
 }
 const picCap = ([d, g]) => { const m = g.i.extmetadata || {}, y = (plain(m.DateTimeOriginal?.value).match(/\b(19|20)\d\d\b/) || [])[0]; return [(d == null ? 'On this trail' : 'Mile ' + (d / MI).toFixed(1)) + (y ? ', ' + y : ''), [plain(m.Artist?.value).slice(0, 40), plain(m.LicenseShortName?.value)].filter(Boolean).join(', ')]; };
 // At most 16, spread along the route: one from each stretch first, so a cluster at the start can't crowd out the far end.
-const picList = job => { const P = job.out.filter(z => z[0] != null), far = job.far || 1, pick = new Set(); for (let pass = 0; pass < 3 && pick.size < 12; pass++) { const got = new Set(); for (const z of P) { const b = Math.min(11, Math.floor(z[0] / far * 12)); if (!got.has(b) && !pick.has(z) && pick.size < 12) { got.add(b); pick.add(z); } } } return [...P.filter(z => pick.has(z)), ...job.out.filter(z => z[0] == null).slice(0, 4)]; };
+const picList = job => { const P = job.out.filter(z => z[0] != null), far = job.far || 1, pick = new Set(); for (let pass = 0; pass < 3 && pick.size < 12; pass++) { const got = new Set(); for (const z of [...P.filter(z => !z[1].mly), ...P.filter(z => z[1].mly)]) { const b = Math.min(11, Math.floor(z[0] / far * 12)); if (!got.has(b) && !pick.has(z) && pick.size < 12) { got.add(b); pick.add(z); } } } return [...P.filter(z => pick.has(z)), ...job.out.filter(z => z[0] == null).slice(0, 4)]; };
 // The strip of photos on the route page, in mile order. Tapping one opens it large.
 function photos(r) {
   const el = $('#webpics'); if (!el) return; el.dataset.on = 1;
@@ -505,7 +529,7 @@ let pins = [], pinsOf = null, pinHits = [];
 function setPins(r, job) {
   if (R() !== r) return; const old = new Map(pins.map(p => [p.k, p]));
   pins = [...picList(job).map((z, i) => ({ k: 'p' + z[1].t, d: z[0], pic: i, z })).filter(p => p.d != null), ...svSpots(r).map(z => ({ k: 's' + z[0], d: z[0], sv: z }))].map(p => Object.assign(old.get(p.k) || p, { pic: p.pic })).sort((a, b) => a.d - b.d);
-  for (const p of pins) { [p.x, p.y] = p.sv ? toXY(+p.sv[2], +p.sv[3]) : at(r, p.d); if (p.z && !p.img) { p.img = new Image(); p.img.onload = () => draw(); p.img.src = p.z[1].i.thumburl; } }
+  for (const p of pins) { [p.x, p.y] = p.sv ? toXY(+p.sv[2], +p.sv[3]) : at(r, p.d); if (p.z && !p.img) { p.img = new Image(); p.img.onload = () => draw(); p.img.src = p.z[1].i.small || p.z[1].i.thumburl; } }
   pinsOf = r; draw();
 }
 function drawPics() {

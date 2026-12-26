@@ -9,6 +9,8 @@ shutil.copy(gl.parent / 'LICENSE.txt', out / 'vendor' / 'maplibre-LICENSE.txt')
 # The Street View key is public by design and locked to the site's address in Google Cloud. No file, no Street View.
 kf = here / 'streetview-key.txt'; KEY = kf.read_text().strip() if kf.exists() else ''
 assert not KEY or all(c.isalnum() or c in '-_' for c in KEY), 'odd key'
+mf = here / 'mapillary-key.txt'; MLY = mf.read_text().strip() if mf.exists() else ''
+assert not MLY or all(c.isalnum() or c in '|' for c in MLY), 'odd Mapillary key'
 def patch(name, reps):
     s = (out / name).read_text()
     for a, b in reps:
@@ -113,7 +115,7 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'route.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
+  ("// ---- start\n", (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text() + (here / 'route.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 patch('engine.js', [
   # stops near a route: look only at the route points around each place, which gives the same answer much faster
