@@ -19,7 +19,7 @@ function watchPts(r) {
 }
 const wptXml = r => watchPts(r).map(p => { const [a, b] = ll(p.x, p.y); return `<wpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><name>${esc(p.n)}</name><type>${p.k}</type></wpt>`; }).join('');
 // said after sending, so the numbers on the watch can be matched to what they are
-const wptSay = r => { const L = watchPts(r); return L.length ? ` ${L.length} checkpoint${L.length > 1 ? 's' : ''}: ${L.map((p, i) => `${i + 1} ${p.n.replace(/^Cross /, 'cross ')} at ${(p.d / MI).toFixed(1)} mi`).join(', ')}.` : ''; };
+const wptSay = r => { const L = watchPts(r); return L.length ? ` ${L.length} waypoint${L.length > 1 ? 's' : ''}: ${L.map((p, i) => `${i + 1} ${p.n.replace(/^Cross /, 'cross ')} at ${(p.d / MI).toFixed(1)} mi`).join(', ')}.` : ''; };
 // Settings: which kinds go to the watch. All off to begin with.
-const wptRow = () => `<h2>Checkpoints on the watch</h2><div class="chips">${WPT_KINDS.map(([k, t]) => `<button data-wp="${k}" aria-pressed="${!!wptOn(k)}">${t}</button>`).join('')}</div><p class="dim">Pick what Send to watch marks on the route. The watch shows the distance to the next one and buzzes there. Bathrooms and water come about every two miles. Some watches show a number, not the name.</p>`;
+const wptRow = () => `<h2>Waypoints on the watch</h2><div class="chips">${WPT_KINDS.map(([k, t]) => `<button data-wp="${k}" aria-pressed="${!!wptOn(k)}">${t}</button>`).join('')}</div><p class="dim">Pick what Send to watch marks on the route. The watch shows the distance to the next one and buzzes there. Bathrooms and water come about every two miles. Some watches show a number, not the name.</p>`;
 view.addEventListener('click', e => { const k = e.target.closest('button')?.dataset.wp; if (!k) return; const o = LS.get('wpt', {}); o[k] ? delete o[k] : o[k] = 1; LS.set('wpt', o); e.target.closest('button').setAttribute('aria-pressed', !!o[k]); });
