@@ -84,3 +84,22 @@ function svMark(b, v) {
 }
 function svTidy() { for (const b of view.querySelectorAll('.svt:not([data-ck]), [data-lk]:not([data-ck])')) { b.dataset.ck = 1; const [la, lo] = (b.dataset.svt || b.dataset.lk).split(','); svHas(la, lo).then(v => { if (v != null && b.isConnected) svMark(b, v); }); } }
 new MutationObserver(svTidy).observe(view, { childList: true, subtree: true });
+
+// ---- Type an exact distance (13.1, 26.2) or time: tap the number. The − and + buttons still move by halves.
+function typeDist(num) {
+  if (num.querySelector('input')) return;
+  const t = byTime(), sp = num.querySelector('#mi'), was = t ? S.time : S.miles, big = num.closest('.big');
+  sp.innerHTML = `<input class="typ" type="text" inputmode="decimal" enterkeyhint="done" maxlength="5" value="${was}" aria-label="${t ? 'Minutes' : 'Miles'}">`;
+  if (t && $('#miu')) $('#miu').textContent = 'min';
+  const f = sp.firstChild; let done = false; f.focus(); f.select();
+  const end = ok => {
+    if (done) return; done = true;
+    const v = parseFloat(f.value.replace(',', '.'));
+    if (ok && v > 0 && v !== was) { if (t) setMin(Math.round(v)); else { S.miles = Math.max(LO_MI, Math.min(HI_MI, Math.round(v * 100) / 100)); keep(); } }
+    msg = ''; plan(); if (big) view.querySelector('.big .num')?.focus?.();
+  };
+  f.addEventListener('keydown', e => { if (e.key === 'Enter') end(true); else if (e.key === 'Escape') end(false); e.stopPropagation(); });
+  f.addEventListener('blur', () => end(true));
+  f.addEventListener('click', e => e.stopPropagation());
+}
+view.addEventListener('click', e => { const n = e.target.closest('.dist .num'); if (n && !e.target.closest('button')) { e.stopPropagation(); typeDist(n); } }, true);
