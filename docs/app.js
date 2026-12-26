@@ -242,7 +242,7 @@ const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-d
 const pc = v => Math.round(v * 100) + '%', mi = m => m < 160 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi', pr = (k, v) => `aria-pressed="${S[k] === v}"`, sv = (x, y, h) => { const [a, b] = ll(x, y); return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${a.toFixed(6)},${b.toFixed(6)}${h == null ? '' : '&heading=' + Math.round(h)}`; };
 function reasons(r) { const o = []; if (r.ob) o.push('Out and back'); if (r.trail >= .3) o.push(pc(r.trail) + ' on trails' + (r.trailName ? ', mostly ' + r.trailName.replace(/^The /, 'the ') : '')); if (r.climb / r.miles < 30) o.push('Flat'); if (r.laps > 1) o.push(r.laps + ' laps of a good stretch'); if (r.park >= .2) o.push(pc(r.park) + ' in or beside parks'); if (r.water >= .12) o.push(pc(r.water) + ' by the water'); if (r.off >= .3) o.push(pc(r.off) + ' on paths, away from cars'); if (r.bridge && REG[S.region].river) o.push('Crosses the ' + REG[S.region].river); const s = (r.lights + r.crossings) / r.miles; if (s < 3) o.push(r.lights ? 'Few stops: about ' + r.lights + ' traffic light' + (r.lights === 1 ? '' : 's') : 'No traffic lights'); if (r.packed >= .25) o.push(pc(r.packed) + ' packed gravel'); if (r.fun >= .25) o.push(pc(r.fun) + ' on lively streets'); if (r.turns.length / r.miles < 2) o.push('Easy to follow: ' + r.turns.length + ' turns'); if (r.busy < .03 && o.length < 3) o.push('Almost no busy streets'); return o.slice(0, 5); }
 function go(s) { sec = ''; screen = s; pop = null; edit = false; $('#sheet').classList.remove('min'); if (mode) setMode(''); render(); $('#sheet').scrollTop = 0; draw(); }
-function render() { if (!G || making) return; document.body.dataset.s = screen; if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, work: workView, where: whereView, trip: tripView, far: farView })[screen](); }
+function render() { if (!G || making) return; document.body.dataset.s = screen; if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, work: workView, trip: tripView, far: farView })[screen](); }
 const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${openSec.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length, tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
@@ -870,22 +870,7 @@ async function farPick(t) {
   await findLoops(); if (!P && screen === 'results') tip('No parking is recorded by this trail, so check before you drive.', 'OK', () => tip(''), true);
 }
 view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'faragain') { far.key = ''; farFind(); render(); } if (d?.w === 'farpick') farPick(far.L[d.i]); });
-// ---- website only: where to run around here, and trips saved before leaving
-let spotsNear = [];
-// The named, marked routes and trails on this map, nearest first.
-function whereTo() {
-  const seen = new Set(), key = n => n.toLowerCase().replace(/^the /, ''), d = z => Math.hypot(z.x - S.start[0], z.y - S.start[1]) * 1.3;
-  const marked = (M.runs || []).map(z => ({ ...z, on: 1 })).sort((a, b) => b.run - a.run), trails = (M.trails || []).filter(t => !(t.mi < .9)).map(t => { let x = t.x, y = t.y; for (const z of t.starts) if (x == null || Math.hypot(z[1] - S.start[0], z[2] - S.start[1]) < Math.hypot(x - S.start[0], y - S.start[1])) [, x, y] = z; return { ...t, x, y }; }).filter(t => t.x != null);
-  for (const z of marked) { const t = trails.find(t => key(t.n) === key(z.n)); if (t) for (const k of ['s', 'w', 'lit', 'rough']) z[k] = t[k]; }
-  return [...marked, ...trails].filter(z => !seen.has(key(z.n)) && seen.add(key(z.n))).map(z => ({ ...z, d: d(z) })).sort((a, b) => a.d - b.d).slice(0, 12);
-}
-function whereView() {
-  spotsNear = whereTo(); const [la, lo] = ll(...S.start);
-  view.innerHTML = `<div class="row sp"><h1>Where to run</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Near ${esc(S.startName)}</p>
-  <h2>See where runners go</h2><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(3)}/${lo.toFixed(3)}" target="_blank" rel="noopener">Strava’s heat map here</a><br><span class="dim">Opens outside the app. Brighter lines have more runs.</span></p>
-  <h2>Marked routes and long trails</h2>${spotsNear.length ? `<ul class="list">${spotsNear.map((z, i) => `<li><b>${esc(z.n)}</b>, ${mi(z.d)} away<br>${[z.on ? z.run ? 'Marked running route' : 'Marked walking route' : '', z.mi ? `${z.mi} mi on this map` : '', kind(z)].filter(Boolean).join(', ')}<br>${z.d < S.miles * MI * .42 ? `<button class="txt" data-w="via" data-i="${i}">Run it from my start</button>` : ''}<button class="txt" data-w="at" data-i="${i}">Start there</button></li>`).join('')}</ul>` : '<p class="dim">None on this map.</p>'}`;
-}
-// ---- trips
+// ---- website only: trips saved before leaving
 const trip = { n: '', mi: [5, 8], hits: null, at: null, q: '', busy: '' };
 function tripView() {
   view.innerHTML = `<div class="row sp"><h1>Plan a trip</h1><button class="txt" data-a="saved">Back</button></div>${trip.busy ? `<p id="tripbusy">${esc(trip.busy)}</p>` : `<p class="dim">Saves the map and good routes on this phone, so they work without signal.</p>
@@ -918,10 +903,8 @@ const byTrip = L => { const t = {}; for (const [, r] of L) if (r.trip) t[r.trip]
 const tripHead = (L, i) => { const t = L[i][1].trip; return t && (!i || L[i - 1][1].trip !== t) ? `<li><h2 style="margin:12px 0 0">${esc(t)}</h2></li>` : ''; };
 view.addEventListener('input', e => { if (e.target.id === 'tq' && trip.at) { trip.at = null; trip.q = e.target.value; const b = view.querySelector('[data-w=tgo]'); if (b) b.disabled = true; } });
 view.addEventListener('click', e => {
-  const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return; const z = spotsNear[d.i];
-  if (d.w === 'where') go('where'); if (d.w === 'trip') go('trip');
-  if (d.w === 'at' && z) { off = [z.x, z.y]; scale = Math.max(scale, .06); S.drive = false; screen = 'plan'; setStart(z.x, z.y, z.n); go('plan'); }
-  if (d.w === 'via' && z) { S.include = [{ x: z.x, y: z.y, n: z.n }]; S.drive = false; keep(); go('plan'); findLoops(); }
+  const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return;
+  if (d.w === 'trip') go('trip');
   if (d.w === 'tfind') tripFind(); if (d.w === 'tpick') { tripKeep(); trip.at = trip.hits[d.i]; trip.n ||= trip.at.n; trip.hits = null; tripView(); }
   if (d.w === 'tmi') { tripKeep(); const m = +d.m; trip.mi = trip.mi.includes(m) ? trip.mi.filter(q => q !== m) : [...trip.mi, m]; tripView(); }
   if (d.w === 'tgo') tripSave();
@@ -1181,16 +1164,18 @@ function recBox(r) {
   const p = PICK[r.pick]; if (!p) return ''; const part = p.kind === 'ob' ? ' It’s cut to fit your distance.' : '';
   return `<h2 style="margin-top:4px">${recIcon(r)} ${esc(p.n)}</h2><p><b>Recommended by ${esc(p.by)}.</b> ${esc(p.why)}</p>${p.meet ? `<p>${esc(p.meet)}</p>` : ''}<h2>Where this comes from</h2><ul class="list">${p.src.map(([n, u]) => `<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul><p class="dim">Checked ${PICKED}. The line is drawn from those descriptions on this app’s streets and trails, so it can differ a little from what they run.${part}</p>`;
 }
-// ---- website only: the layers button. Tracks, water, bathrooms, parking and hills as switches on the map instead of lists.
-const LAYERS = [['tracks', 'Tracks'], ['water', 'Water'], ['toilets', 'Bathrooms'], ['parking', 'Parking'], ['hills', 'Hills']];
+// ---- website only: the layers button. Trails, tracks, water, bathrooms, parking and hills as switches on the map instead of lists.
+const LAYERS = [['trails', 'Trails'], ['tracks', 'Tracks'], ['water', 'Water'], ['toilets', 'Bathrooms'], ['parking', 'Parking'], ['hills', 'Hills']];
 const LC = { tracks: '#c8501e', water: '#0b7fab', toilets: '#6b4fa0', parking: '#2b5fb8' }, STEEP = ['#f0a53a', '#e0561f', '#8e1b4d'], STEEPN = ['4 to 6%', '6 to 9%', '9% and up'];
 const lay = LS.get('layers', {}), layEl = $('#lay');
 // Trailhead parking shows while planning unless it was switched off. Everything else waits to be asked for.
-const layOn = k => lay[k] ?? (k === 'parking' && screen === 'plan');
-const layIco = k => `<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${k === 'tracks' ? `<rect x="3" y="4" width="22" height="14" rx="7" fill="none" stroke="${LC.tracks}" stroke-width="5"/>` : k === 'hills' ? `<path d="M2 19 11 5l5 8 3-4 7 10z" fill="${STEEP[1]}"/>` : `<${k === 'parking' ? 'rect x="5" y="2" width="18" height="18" rx="4"' : 'circle cx="14" cy="11" r="9"'} fill="${LC[k]}"/><text x="14" y="15.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${{ water: 'W', toilets: 'B', parking: 'P' }[k]}</text>`}</svg>`;
+// Trails switched on while planning stay off the route screens, where they would bury the route. They can be switched on there too.
+const onRoutes = () => screen === 'results' || screen === 'detail';
+const layOn = k => lay[k] === 'plan' ? !onRoutes() : lay[k] ?? (k === 'parking' && screen === 'plan');
+const layIco = k => `<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${k === 'trails' ? `<path d="M4 19c0-9 9-4 10-9s4-7 10-7" fill="none" stroke="${UNDER[0][1]}" stroke-width="4" stroke-linecap="round"/>` : k === 'tracks' ? `<rect x="3" y="4" width="22" height="14" rx="7" fill="none" stroke="${LC.tracks}" stroke-width="5"/>` : k === 'hills' ? `<path d="M2 19 11 5l5 8 3-4 7 10z" fill="${STEEP[1]}"/>` : `<${k === 'parking' ? 'rect x="5" y="2" width="18" height="18" rx="4"' : 'circle cx="14" cy="11" r="9"'} fill="${LC[k]}"/><text x="14" y="15.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${{ water: 'W', toilets: 'B', parking: 'P' }[k]}</text>`}</svg>`;
 function layPanel() {
   if (layEl.hidden) return;
-  layEl.innerHTML = `<div class="seg" role="group" aria-label="Map style">${[['', 'Simple'], ['streets', 'Streets'], ['photo', 'Aerial']].map(([k, n]) => `<button data-sty="${k}" aria-pressed="${k === styWant}">${n}</button>`).join('')}</div><div class="lays" role="group" aria-label="Show on the map">${LAYERS.map(([k, n]) => `<button data-lay="${k}" aria-pressed="${!!layOn(k)}">${layIco(k)}${n}</button>`).join('')}</div>${layOn('hills') ? `<p>${STEEP.map((c, i) => `<span><i style="background:${c}"></i>${STEEPN[i]}</span>`).join('')}</p>` : ''}`;
+  layEl.innerHTML = `<div class="seg" role="group" aria-label="Map style">${[['', 'Simple'], ['streets', 'Streets'], ['photo', 'Aerial']].map(([k, n]) => `<button data-sty="${k}" aria-pressed="${k === styWant}">${n}</button>`).join('')}</div><div class="lays" role="group" aria-label="Show on the map">${LAYERS.map(([k, n]) => `<button data-lay="${k}" aria-pressed="${!!layOn(k)}">${layIco(k)}${n}</button>`).join('')}</div>${layOn('trails') ? `<p>${trailKinds().map(i => `<span><i style="background:${TC[i][1]}"></i>${TC[i][0]}</span>`).join('')}</p>` : ''}${layOn('hills') ? `<p>${STEEP.map((c, i) => `<span><i style="background:${c}"></i>${STEEPN[i]}</span>`).join('')}</p>` : ''}`;
 }
 function layOpen(on) { layEl.hidden = !on; mapBtn.setAttribute('aria-pressed', on); if (on) { $('#key').hidden = true; $('#keyb').setAttribute('aria-pressed', false); layPanel(); } }
 mapBtn.onclick = () => { if (G) layOpen(layEl.hidden); };
@@ -1198,7 +1183,7 @@ cv.addEventListener('pointerdown', () => layOpen(false)); $('#keyb').addEventLis
 layEl.onclick = async e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
   if (d.sty != null) { const p = setStyle(d.sty); layPanel(); await p; return layPanel(); }
-  const on = lay[d.lay] = !layOn(d.lay); LS.set('layers', lay); if (!on && xsel?.lay === d.lay) xcard(null); layPanel(); draw(); if (on) showNear(d.lay);
+  const on = !layOn(d.lay); lay[d.lay] = on && d.lay === 'trails' && !onRoutes() ? 'plan' : on; LS.set('layers', lay); if (!on && xsel?.lay === d.lay) xcard(null); layPanel(); draw(); if (on) showNear(d.lay);
 };
 // ---- what there is to show
 const trackAt = t => { const o = t[4]; if (!o?.ring) return null; let x = 0, y = 0; return Array.from({ length: 64 }, (_, i) => [(x += o.ring[i * 2]) / 2, (y += o.ring[i * 2 + 1]) / 2]); };
@@ -1239,10 +1224,55 @@ function climb(i) {
   for (const s of [1, -1]) { let c = [i, s > 0 ? hi : lo]; while (E.length < 80 && (c = on(c[0], c[1], s, same))) { E.push(c[0]); L += e.l[c[0]]; s > 0 ? hi = c[1] : lo = c[1]; } }
   const n = G.nodes; return { L, rise: el(hi) - el(lo), n: G.names[e.n[i]] || '', foot: [n.x[lo] / 2, n.y[lo] / 2], E };
 }
+// ---- trails: every named trail on this map as a line in the color of its surface, and marked routes in blue
+const TC = { 0: ['Paved', UNDER[0][1]], 2: ['Gravel', UNDER[2][1]], 3: ['Dirt', UNDER[3][1]], 6: ['Not recorded', UNDER[6][1]], 9: ['Marked route', UNDER[1][1]] };
+// In the Brooklyn map some places go by another name than the path through them.
+const ALSO = { 'east drive': 'Prospect Park loop', 'west drive': 'Prospect Park loop', 'riegelmann boardwalk': 'Coney Island Boardwalk', 'ocean parkway bike path': 'Ocean Parkway path' };
+function trailSet() {
+  if (layC.M !== M) layC = { M }; if (layC.trails) return layC.trails;
+  const e = G.edges, n = G.nodes, N = G.trk ?? e.a.length, by = new Map(), T = [], flat = P => { const o = []; for (let i = 0; i < P.length; i += 2) o.push([P[i], P[i + 1]]); return o; };
+  for (let i = 0; i < N; i++) { if (!(e.f[i] >> 12 & 1) || e.k[i] === 8) continue; const nm = G.names[e.n[i]]; if (!nm || /\b(avenue|street)$/i.test(nm)) continue; const name = S.region === 'brooklyn' && ALSO[nm.toLowerCase()] || nm, k = trailKey(name), z = e.k[i] ? 0 : e.f[i] >> 14 & 1 ? 6 : [0, 3, 3, 2][e.f[i] >> 4 & 3]; let t = by.get(k); if (!t) by.set(k, t = { n: name, L: 0, z: {}, P: [] }); t.L += e.l[i]; t.z[z] = (t.z[z] || 0) + e.l[i]; t.P.push([z, edgeLine(i)]); }
+  for (const [k, t] of by) if (t.L > 1300) T.push(Object.assign(t, { t: (M.trails || []).find(q => trailKey(q.n) === k) }));
+  for (const q of M.runs || []) { if (by.get(trailKey(q.n.replace(/ [-–] (hiking|walking|foot)$/i, '')))?.L > 1300) continue; T.push({ n: q.n, L: q.mi * MI, z: { 9: 1 }, run: 1, mark: q.run ? 'Marked running route' : 'Marked walking route', at: [q.x, q.y], P: (q.g || []).map(g => [9, flat(g)]) }); }
+  T.sort((a, b) => b.L - a.L); const path = {};
+  for (const t of T) { t.pts = t.at ? [t.at] : []; let d = 0; for (const [z, P] of t.P) { const p = path[z] ||= new Path2D; P.forEach((q, i) => { if (!i) return p.moveTo(...q); p.lineTo(...q); d += Math.hypot(q[0] - P[i - 1][0], q[1] - P[i - 1][1]); if (d > 250) { d = 0; t.pts.push(q); } }); } if (!t.pts.length) t.pts.push(t.P[0][1][0]); }
+  return layC.trails = { T, path };
+}
+const trailKinds = () => Object.keys(trailSet().path).map(Number);
+let trailTags = [];
+function drawTrails(C, T, U) {
+  const { T: L, path } = trailSet(), w = Math.max(3, Math.min(8, scale * 30)), z = Object.keys(path).sort((a, b) => b - a); T(); cx.strokeStyle = C.halo; cx.lineWidth = (w + 3) / scale; for (const k of z) cx.stroke(path[k]); cx.lineWidth = w / scale; for (const k of z) { cx.strokeStyle = TC[k][1]; cx.stroke(path[k]); } U();
+  if (xsel?.trail) for (const [, P] of xsel.trail.P) line(P, 2, C.ink);
+}
+// A name on each line that is long enough on the screen to carry one.
+function drawTrailNames(C) {
+  trailTags = []; const taken = layPts().filter(p => inView(p.x, p.y)).map(p => [sx(p.x), sy(p.y), p.k === 'tracks' ? 70 : 22, 22]); cx.font = '600 12.5px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  for (const t of trailSet().T) { if (trailTags.length > 8) break; if (t.L * scale < 45 && !t.at) continue; const n = t.n.length > 26 ? t.n.slice(0, 25).trim() + '…' : t.n, w = cx.measureText(n).width + 14; let b = null, bd = 1e9; for (const [x, y] of t.pts) for (const up of [0, -21, 21]) { const X = sx(x), Y = sy(y) + up; if (X < w / 2 + 4 || X > vw - w / 2 - 4 || Y < 76 || Y > vh - 14 || (X + w / 2 > vw - 84 && Y < 270) || taken.some(q => Math.abs(q[0] - X) < (q[2] + w) / 2 + 4 && Math.abs(q[1] - Y) < (q[3] + 20) / 2 + 4)) continue; const d = Math.hypot(X - vw / 2, Y - vh / 2) + (up ? 60 : 0); if (d < bd) { bd = d; b = [X, Y]; } }
+    if (!b) continue; taken.push([b[0], b[1], w, 20]); trailTags.push([b[0], b[1], w, t]); cx.beginPath(); cx.roundRect(b[0] - w / 2, b[1] - 10, w, 20, 10); cx.fillStyle = C.bg; cx.globalAlpha = .94; cx.fill(); cx.globalAlpha = 1; cx.lineWidth = 1.5; cx.strokeStyle = xsel?.trail === t ? C.ink : TC[Object.entries(t.z).sort((a, c) => c[1] - a[1])[0][0]][1]; cx.stroke(); cx.fillStyle = C.ink; cx.fillText(n, b[0], b[1] + .5); }
+}
+const fromStart = p => Math.hypot(p[0] - S.start[0], p[1] - S.start[1]);
+const closest = t => t.pts.reduce((a, p) => fromStart(p) < fromStart(a) ? p : a);
+function trailCard(t, x, y) {
+  const q = t.t, near = closest(t), d = fromStart(near) * 1.3, lots = (q?.starts || []).map(z => [z[1], z[2], z[0]]).sort((a, b) => fromStart(a) - fromStart(b)), at = lots[0] || near, want = S.miles * MI, g = guide(t.n);
+  const ground = t.run ? t.mark : cap(Object.entries(t.z).filter(z => z[1] > t.L * .15).sort((a, b) => b[1] - a[1]).map(z => +z[0] === 6 ? 'surface not recorded' : TC[z[0]][0].toLowerCase()).join(' and ')), via = t.pts.reduce((a, p) => Math.abs(fromStart(p) - want * .28) < Math.abs(fromStart(a) - want * .28) ? p : a);
+  const extra = q ? [q.w ? `${q.w[0] === q.w[1] ? q.w[0] : q.w.join(' to ')} ft wide` : '', q.lit != null ? q.lit > .8 ? 'lit' : q.lit < .2 ? 'no lights' : 'partly lit' : '', q.ft != null ? `${q.ft} ft climb per mile` : ''] : [];
+  mcard(esc(t.n), `${[ground, (t.L / MI).toFixed(1) + ' mi here', ...extra, d < 160 ? 'at your start' : mi(d) + ' away'].filter(Boolean).join(', ')}.${g ? '<br>' + esc(g.t) : ''}`, `${d < want * .4 ? lbtn('run', 'Run it') : ''}${lbtn('start', lots.length ? 'Start at the parking' : 'Start there')}${g ? lk(g.u, esc(g.s)) : ''}`, { card: 1, lay: 'trails', trail: t, x: at[0], y: at[1], n: at[2] || t.n, via: { x: via[0], y: via[1], n: t.n } }); clearCard(x, y);
+}
+function trailTap(x, y) {
+  const X = sx(x), Y = sy(y), tag = trailTags.find(q => Math.abs(q[0] - X) < q[2] / 2 + 4 && Math.abs(q[1] - Y) < 15); if (tag) { trailCard(tag[3], x, y); return true; }
+  let b = null, bh = 14; for (const t of trailSet().T) for (const [, P] of t.P) { const h = onRoute({ P }, x, y).h; if (h < bh) { bh = h; b = t; } } if (b) trailCard(b, x, y); return !!b;
+}
+// "Where to run" opens the map on the nearest trails.
+function whereMap() {
+  lay.trails = 'plan'; LS.set('layers', lay); if (!trailSet().T.length) return tip('No named trails on this map.'); $('#sheet').classList.add('min'); fitTrails(); tip('Tap a trail to run it or start there.');
+}
+function fitTrails() { const L = trailSet().T.map(closest).sort((a, b) => fromStart(a) - fromStart(b)); fit([S.start, ...L.slice(0, 5).filter((p, i) => !i || fromStart(p) < Math.max(3000, fromStart(L[0]) * 2))]); if (scale > .12) { zoom(.12); draw(); } }
+view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w === 'where') whereMap(); });
 // ---- drawing, under the routes. T and U switch between map and screen units.
 const inView = (x, y, m = 20) => { const X = sx(x), Y = sy(y); return X > -m && Y > -m && X < vw + m && Y < vh + m; };
 function drawLayers(C, T, U) {
   cx.lineCap = cx.lineJoin = 'round';
+  if (layOn('trails')) drawTrails(C, T, U);
   if (layOn('hills')) { const { box } = steep(), x0 = wx([0, 0]) - 2 * CELL, x1 = wx([vw, 0]) + CELL, y1 = wy([0, 0]) + CELL, y0 = wy([0, vh]) - 2 * CELL, w = Math.max(1.6, Math.min(7, scale * 26)); T(); for (const c of box.values()) if (c.x > x0 && c.x < x1 && c.y > y0 && c.y < y1) c.p.forEach((p, s) => { cx.strokeStyle = STEEP[s]; cx.lineWidth = w * (1 + s * .2) / scale; cx.globalAlpha = .9; cx.stroke(p); }); cx.globalAlpha = 1; U(); if (xsel?.hill) for (const i of xsel.hill.E) line(edgeLine(i), w + 4, C.ink, .55); }
   if (layOn('tracks')) for (const [x, y, { P, i }] of layItems('tracks')) { if (!P || !inView(x, y, 200 * scale + 20)) continue; const w = Math.max(2, Math.min(16, 9 * scale)); line([...P, P[0]], w + 3, '#fff'); line([...P, P[0]], w, LC.tracks); if (w > 6) line([...P, P[0]], 1.2, '#fff', .8); if (xsel?.trk === i) line([...P, P[0]], 2.5, C.ink); }
   for (const p of layPts()) {
@@ -1250,9 +1280,11 @@ function drawLayers(C, T, U) {
     if (p.k === 'tracks') { const o = p.v.t[4], t = o && scale > .03 ? lapLen(p.v.t).replace('About ', '~') : ''; cx.font = '700 12px Barlow,sans-serif'; const w = 30 + (t ? cx.measureText(t).width + 5 : 0); cx.beginPath(); cx.roundRect(X - w / 2, Y - 10, w, 20, 10); cx.fillStyle = LC.tracks; cx.fill(); cx.stroke(); cx.beginPath(); cx.roundRect(X - w / 2 + 7, Y - 4.5, 16, 9, 4.5); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.stroke(); if (t) { cx.fillStyle = '#fff'; cx.fillText(t, X + 12, Y + .5); } continue; }
     cx.beginPath(); p.k === 'parking' ? cx.roundRect(X - 9, Y - 9, 18, 18, 4) : cx.arc(X, Y, 9, 0, 7); cx.fillStyle = p.k === 'toilets' && shut(p.v) ? '#8b938f' : LC[p.k]; cx.fill(); cx.stroke(); cx.fillStyle = '#fff'; cx.font = '700 11.5px Barlow,sans-serif'; cx.fillText({ parking: 'P', toilets: 'B', water: 'W' }[p.k], X, Y + .5);
   }
+  if (layOn('trails')) drawTrailNames(C); else trailTags = [];
 }
 // Switched on with none in sight: while planning, move out to the nearest few. On a route the view stays put.
 function showNear(k) {
+  if (k === 'trails') { const { T } = trailSet(); if (!T.length) return tip('No named trails on this map.'); if (screen === 'plan' && !T.some(t => t.pts.some(p => inView(...p, -24)))) fitTrails(); return; }
   if (k === 'hills') { if (!steep().lv.size) return tip('No steep streets on this map.'); if (screen === 'plan' && scale < .04) { off = [...S.start]; zoom(.07); draw(); } return; }
   const L = layItems(k); if (!L.length) return tip({ tracks: 'No tracks on this map.', water: 'No water fountains recorded on this map.', toilets: 'No bathrooms recorded on this map.', parking: 'No trail parking recorded on this map.' }[k]);
   if (L.some(z => inView(z[0], z[1], -24))) return; const d = z => Math.hypot(z[0] - S.start[0], z[1] - S.start[1]), N = [...L].sort((a, b) => d(a) - d(b));
@@ -1276,6 +1308,7 @@ function layTap(x, y) {
   let b = null, bd = 20; for (const p of layPts()) { const d = Math.max(0, Math.hypot(p.x - x, p.y - y) * scale - (p.k === 'tracks' ? 12 : 0)); if (d < bd) { bd = d; b = p; } }
   if (!b && layOn('tracks')) { const z = layItems('tracks').find(z => z[2].P && inside(z[2].P, x, y)); if (z) b = { k: 'tracks', v: z[2] }; }
   if (b) { if (b.k === 'tracks') trackCard(b.v.i); else if (b.k === 'parking') { pkcard(b.v.z, b.v.n, screen === 'plan'); Object.assign(xsel, { lay: 'parking', x: b.x, y: b.y }); clearCard(b.x, b.y); draw(); } else { scard({ ...b.v, lay: b.k }); clearCard(b.x, b.y); } return true; }
+  if (layOn('trails') && trailTap(x, y)) return true;
   if (layOn('hills') && scale > .025) { let hit = -1, h = 13; for (const c of steep().box.values()) if (x > c.x - 600 && x < c.x + CELL + 600 && y > c.y - 600 && y < c.y + CELL + 600) for (const i of c.e) { const d = onRoute({ P: edgeLine(i) }, x, y).h; if (d < h) { h = d; hit = i; } } if (hit >= 0) { hillCard(hit, x, y); return true; } }
   return false;
 }
@@ -1283,7 +1316,7 @@ $('#xc').addEventListener('click', e => {
   const a = e.target.dataset.l, z = xsel; if (!a || !z || z.x == null) return; if (busy) return tip('Still looking for routes.'); xcard(null);
   if (a === 'start') { S.drive = false; off = [z.x, z.y]; setStart(z.x, z.y, z.n); tip('Start set.'); }
   if (a === 'work') { icu.track = z.trk; icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
-  if (a === 'run') { const d = Math.hypot(z.x - S.start[0], z.y - S.start[1]) * 2.6 / MI; S.include = [{ x: z.x, y: z.y, n: z.n }]; S.miles = Math.max(3, S.miles, Math.min(20, Math.round(d))); S.drive = false; keep(); draw(); runThere(); }
+  if (a === 'run') { const v = z.via || z, d = fromStart([v.x, v.y]) * 2.6 / MI; S.include = [{ x: v.x, y: v.y, n: v.n }]; S.miles = Math.max(3, S.miles, Math.min(20, Math.round(d))); S.drive = false; keep(); draw(); runThere(); }
 });
 // Roads can make it farther than it looks, so the run grows to reach the place. If that doesn't help, the distance goes back.
 async function runThere() {

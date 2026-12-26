@@ -1,19 +1,4 @@
-// ---- website only: where to run around here, and trips saved before leaving
-let spotsNear = [];
-// The named, marked routes and trails on this map, nearest first.
-function whereTo() {
-  const seen = new Set(), key = n => n.toLowerCase().replace(/^the /, ''), d = z => Math.hypot(z.x - S.start[0], z.y - S.start[1]) * 1.3;
-  const marked = (M.runs || []).map(z => ({ ...z, on: 1 })).sort((a, b) => b.run - a.run), trails = (M.trails || []).filter(t => !(t.mi < .9)).map(t => { let x = t.x, y = t.y; for (const z of t.starts) if (x == null || Math.hypot(z[1] - S.start[0], z[2] - S.start[1]) < Math.hypot(x - S.start[0], y - S.start[1])) [, x, y] = z; return { ...t, x, y }; }).filter(t => t.x != null);
-  for (const z of marked) { const t = trails.find(t => key(t.n) === key(z.n)); if (t) for (const k of ['s', 'w', 'lit', 'rough']) z[k] = t[k]; }
-  return [...marked, ...trails].filter(z => !seen.has(key(z.n)) && seen.add(key(z.n))).map(z => ({ ...z, d: d(z) })).sort((a, b) => a.d - b.d).slice(0, 12);
-}
-function whereView() {
-  spotsNear = whereTo(); const [la, lo] = ll(...S.start);
-  view.innerHTML = `<div class="row sp"><h1>Where to run</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Near ${esc(S.startName)}</p>
-  <h2>See where runners go</h2><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(3)}/${lo.toFixed(3)}" target="_blank" rel="noopener">Strava’s heat map here</a><br><span class="dim">Opens outside the app. Brighter lines have more runs.</span></p>
-  <h2>Marked routes and long trails</h2>${spotsNear.length ? `<ul class="list">${spotsNear.map((z, i) => `<li><b>${esc(z.n)}</b>, ${mi(z.d)} away<br>${[z.on ? z.run ? 'Marked running route' : 'Marked walking route' : '', z.mi ? `${z.mi} mi on this map` : '', kind(z)].filter(Boolean).join(', ')}<br>${z.d < S.miles * MI * .42 ? `<button class="txt" data-w="via" data-i="${i}">Run it from my start</button>` : ''}<button class="txt" data-w="at" data-i="${i}">Start there</button></li>`).join('')}</ul>` : '<p class="dim">None on this map.</p>'}`;
-}
-// ---- trips
+// ---- website only: trips saved before leaving
 const trip = { n: '', mi: [5, 8], hits: null, at: null, q: '', busy: '' };
 function tripView() {
   view.innerHTML = `<div class="row sp"><h1>Plan a trip</h1><button class="txt" data-a="saved">Back</button></div>${trip.busy ? `<p id="tripbusy">${esc(trip.busy)}</p>` : `<p class="dim">Saves the map and good routes on this phone, so they work without signal.</p>
@@ -46,10 +31,8 @@ const byTrip = L => { const t = {}; for (const [, r] of L) if (r.trip) t[r.trip]
 const tripHead = (L, i) => { const t = L[i][1].trip; return t && (!i || L[i - 1][1].trip !== t) ? `<li><h2 style="margin:12px 0 0">${esc(t)}</h2></li>` : ''; };
 view.addEventListener('input', e => { if (e.target.id === 'tq' && trip.at) { trip.at = null; trip.q = e.target.value; const b = view.querySelector('[data-w=tgo]'); if (b) b.disabled = true; } });
 view.addEventListener('click', e => {
-  const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return; const z = spotsNear[d.i];
-  if (d.w === 'where') go('where'); if (d.w === 'trip') go('trip');
-  if (d.w === 'at' && z) { off = [z.x, z.y]; scale = Math.max(scale, .06); S.drive = false; screen = 'plan'; setStart(z.x, z.y, z.n); go('plan'); }
-  if (d.w === 'via' && z) { S.include = [{ x: z.x, y: z.y, n: z.n }]; S.drive = false; keep(); go('plan'); findLoops(); }
+  const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return;
+  if (d.w === 'trip') go('trip');
   if (d.w === 'tfind') tripFind(); if (d.w === 'tpick') { tripKeep(); trip.at = trip.hits[d.i]; trip.n ||= trip.at.n; trip.hits = null; tripView(); }
   if (d.w === 'tmi') { tripKeep(); const m = +d.m; trip.mi = trip.mi.includes(m) ? trip.mi.filter(q => q !== m) : [...trip.mi, m]; tripView(); }
   if (d.w === 'tgo') tripSave();
