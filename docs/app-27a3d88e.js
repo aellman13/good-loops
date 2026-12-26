@@ -245,7 +245,7 @@ function render() { if (!G || making) return; document.body.dataset.s = screen; 
 const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${openSec.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length + badCount(), tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
-  const on = (S.hills !== 'rolling') + night() + !!S.water + !!S.toilet + !!S.coffee + !!S.simple + !S.trails;
+  const on = (S.hills !== 'rolling') + night() + !!S.water + !!S.toilet + !!S.coffee + !S.trails;
   view.innerHTML = `<div class="row sp"><h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">${bi('tree')}Trails</button><button class="txt" data-a="saved">${bi('save')}Saved${Object.keys(saved.routes).length ? ' (' + Object.keys(saved.routes).length + ')' : ''}</button></div>
   <div class="grp">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${workRow()}</div>
   ${naming ? `<div class="row"><input class="in" id="pn" style="flex:1" placeholder="Name, like Home" aria-label="Name for this start"><button class="alt" data-a="place" style="flex:none">${bi('save')}Save</button></div>` : ''}
@@ -255,7 +255,7 @@ function plan() {
   ${litNote() ? `<p class="lit">${litNote()} <button class="txt" data-w="litoff">Turn off</button></p>` : ''}
   ${msg ? `<p class="w" role="alert">${esc(msg)}</p>` : ''}
   <div class="row" style="flex-wrap:nowrap"><button class="go" data-a="find" style="flex:1;width:auto" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : findWord()}</button></div>
-  ${det('more', `More options${on ? ` (${on} on)` : ''}`, `<label>Hills</label><div class="seg">${['flat', 'rolling', 'hilly'].map(h => `<button data-k="hills" data-v="${h}" ${pr('hills', h)}>${h[0].toUpperCase() + h.slice(1)}</button>`).join('')}</div>
+  ${det('more', 'More options', `<label>Hills</label><div class="seg">${['flat', 'rolling', 'hilly'].map(h => `<button data-k="hills" data-v="${h}" ${pr('hills', h)}>${h[0].toUpperCase() + h.slice(1)}</button>`).join('')}</div>
   <label>I need</label><div class="chips">${[['trails', 'Prefer trails'], ['night', 'Lit streets'], ['water', 'Water'], ['toilet', 'Bathroom'], ['coffee', 'Coffee at the end'], ['simple', 'Fewer turns']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === 'night' ? night() : !!S[k]}">${t}</button>`).join('')}</div>
   ${icu.key ? '' : `<label>Planned workouts</label><button class="alt" data-w="work" style="width:100%">${bi('watch')}Workouts</button><p class="dim">For people who plan in intervals.icu.</p>`}
   ${nb || na ? `<p>${nb} blocked area${nb === 1 ? '' : 's'}, ${na} avoided stretch${na === 1 ? '' : 'es'}. ${nb ? '<button class="txt" data-a="clrb">Unblock</button> ' : ''}${na ? '<button class="txt" data-a="clrv">Forget</button>' : ''}</p>` : ''}`)}
@@ -335,7 +335,7 @@ view.addEventListener('click', async e => {
   if (d.pl) { const p = saved.places[d.pl]; off = [p.x, p.y]; naming = false; return setStart(p.x, p.y, p.n); }
   if (d.a === 'name') { naming = true; plan(); return $('#pn')?.focus(); }
   if (d.a === 'key') return;
-  if (d.a === 'place') { const n = $('#pn').value.trim(); if (!n) return tip('Give it a name first.'); store.put('places', uid(), { n, x: S.start[0], y: S.start[1], region: S.region }); S.startName = n; keep(); naming = false; plan(); return tip('Saved. It’s one tap from now on.'); }
+  if (d.a === 'place') { const n = $('#pn').value.trim(); if (!n) return tip('Give it a name first.'); store.put('places', uid(), { n, x: S.start[0], y: S.start[1], region: S.region }); S.startName = n; keep(); naming = false; plan(); return tip('Saved. It’s in the search box and the Start menu.'); }
   if (d.a === 'unplace') { const z = myPlaces().find(([, p]) => same(p)); if (z) store.del('places', z[0]); return plan(); }
   if (d.a === 'hint') { routes = routes.concat(hint.map(q => take(q, q))); sel = routes.length - hint.length; hint = null; render(); return fitAll(); }
   if (d.dr) { S.drive = d.dr !== '0'; if (S.drive) S.mins = +d.dr; keep(); msg = ''; return plan(); }
@@ -655,10 +655,10 @@ async function mapAt(la, lo) {
   return maps.filter(m => fits(m, la, lo) && ((m.v || 1) >= MV || !navigator.onLine || usedMap(m.id))).sort((a, b) => b.t - a.t)[0]?.id;
 }
 const showMaking = (p, t) => { if (!making) return; const el = $('#mk'); if (el) { el.querySelector('.num').textContent = Math.round(p * 100) + '%'; el.querySelector('i b').style.width = p * 100 + '%'; el.querySelector('span').textContent = t; } };
-function makeMap(la, lo, name, least = 0) {
+function makeMap(la, lo, name, least = 0, more = false) {
   // The map server only sees this area's rounded centre, never the exact spot.
   const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
-  view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
+  view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">${more ? 'A run this long reaches past the map on this phone, so the app is collecting a wider area. Usually about a minute.' : 'First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.'}</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
     const w = new Worker('builder-fc91d596.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
     w.onerror = () => end(() => no(new Error('builder')));
@@ -675,12 +675,12 @@ function makeMap(la, lo, name, least = 0) {
 }
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
-async function arrive(la, lo, name, auto) { // put the start here, fetching a map if there isn't one
-  const tok = ++going, was = opening; S.auto = !!auto; opening = false; LS.set('been', 1); document.body.removeAttribute('data-new'); placeWait();
+async function arrive(la, lo, name, auto, more) { // put the start here, fetching a map if there isn't one
+  const tok = ++going, was = opening; S.auto = !!auto; opening = false; placeWait();
   try {
-    let id = await mapAt(la, lo); if (tok !== going) return false; id ||= await makeMap(la, lo, auto ? 'around you' : name); if (tok !== going) return false;
+    let id = await mapAt(la, lo); if (tok !== going) return false; id ||= await makeMap(la, lo, auto ? 'around you' : name, 0, more); if (tok !== going) return false;
     if (id !== S.region || !G) await load(id); const [x, y] = toXY(la, lo); let b = 1e9; for (let i = 0; i < G.nodes.x.length; i++) { const d = Math.hypot(G.nodes.x[i] / 2 - x, G.nodes.y[i] / 2 - y); if (d < b) b = d; }
-    off = [x, y]; zoom(Math.max(scale, .09)); setStart(x, y, name); if (b > 500) tip(`The nearest mapped street is ${metres(b)} away.`); return true;
+    LS.set('been', 1); document.body.removeAttribute('data-new'); off = [x, y]; zoom(Math.max(scale, .09)); setStart(x, y, name); if (b > 500) tip(`The nearest mapped street is ${metres(b)} away.`); return true;
   } catch (e) { if (tok !== going) return false; opening = was; const t = mapErr(e); if (!G) { await load(BUILT[S.region] ? S.region : 'kingston'); } else render(); if (t) tip(t, 'Try again', () => { tip(''); arrive(la, lo, name, auto); }, true); return false; }
   finally { placeDone(); }
 }
@@ -708,7 +708,7 @@ function pinGo(k) {
 function pinSet(k, id) { for (const [i, p] of Object.entries(saved.places)) if (p.pin === k && i !== id) { const { pin, ...r } = p; store.put('places', i, r); } if (id) store.put('places', id, { ...saved.places[id], pin: k }); }
 { const base = setStart; setStart = function (x, y, n) { // the start chosen while pinning becomes that place
     if (!pinning) return base(x, y, n); const k = pinning, name = k === 'home' ? 'Home' : n && !/^your /.test(n) ? n : 'Second place', [la, lo] = ll(x, y), id = uid(); pinEnd();
-    store.put('places', id, { n: name, x, y, region: S.region, la, lo }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Saved, Settings.`); }; }
+    store.put('places', id, { n: name, x, y, region: S.region, la, lo, town: townIn(M, x, y, REG[S.region].n), ...(n && !/^your /.test(n) && n !== name ? { addr: n } : {}) }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Saved, Settings.`); }; }
 view.addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (b) pinGo(b.dataset.pin); });
 function openView() {
   const t = pinOf('two'); document.body.toggleAttribute('data-new', !been());
@@ -722,20 +722,21 @@ async function enough() { const ok = await enoughMap(); if (ok && S.start) await
 async function enoughMap() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
   const n = S.startName, au = S.auto, old = S.region, oldO = M.origin, keepInc = S.include.map(p => [...ll(p.x, p.y), p.n]), area = S.area?.map(p => ll(...p)), bl = Object.values(saved['blocks_' + old] || {}).map(r => r.map(p => ll(...p))), av = Object.values(saved['avoid_' + old] || {}).map(a => ({ ...a, pts: a.pts.map(p => ll(...p)) }));
-  if (!await arrive(la, lo, n, au) || S.region === old) return false;
+  if (!await arrive(la, lo, n, au, true) || S.region === old) return false;
   S.include = keepInc.map(([a, b, t]) => { const [x, y] = toXY(a, b); return { x, y, n: t }; }); S.area = area ? area.map(p => toXY(...p)) : null; if (!BUILT[S.region]) { for (const r of bl) store.put('blocks', uid(), r.map(p => toXY(...p))); for (const a of av) store.put('avoid', uid(), { ...a, pts: a.pts.map(p => toXY(...p)) }); }
   for (const [id, p] of Object.entries(saved.places)) if (p.region === old) { const k = oldO; if (k) { const q = toXY(p.y / k[3] + k[1], p.x / k[2] + k[0]); store.put('places', id, { ...p, x: q[0], y: q[1], region: S.region }); } }
   keep(); if (!usedMap(old)) dropMap(old); return true;
 }
 // Saved places and maps share one menu, so a long list never pushes the screen down. Near me always stays beside it.
+const placeTown = p => p.town || (p.region === S.region && M ? townIn(M, p.x, p.y, REG[p.region].n) : REG[p.region]?.n || '');
 const spotsKept = () => Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null).sort((a, b) => (b[1].region === S.region) - (a[1].region === S.region) || a[1].n.localeCompare(b[1].n));
 const startRow = () => `<div class="strt"><span class="rl">Start</span><button class="near" data-w="here" aria-pressed="${!!S.auto}">${bi('gps')}Near me</button><button class="near hm" data-pin="home" aria-label="Home" aria-pressed="${!!(pinOf('home') && same(pinOf('home')[1]) && pinOf('home')[1].region === S.region)}">${bi('home')}</button><button class="rowb" id="where" aria-haspopup="dialog" aria-label="Start: ${esc(S.startName)}. Saved places and maps"><b>${esc(S.startName === 'your location' ? 'Your location' : S.startName)}</b>${bi('down')}</button></div>`;
-const mapIds = () => [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT));
+const mapIds = () => [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT).filter(k => { const a = REG[k].at, b = REG[S.region].at; return k === S.region || usedMap(k) || Math.hypot(a[0] - b[0], (a[1] - b[1]) * .75) < .6; }));
 let whereRid = null; // the place whose bin was tapped once
 function whereMenu() {
   const here = screen === 'plan' && !opening, P = spotsKept(), now = p => here && p.region === S.region && same(p), T = mapIds(), kept = P.some(([, p]) => now(p));
   const go = (v, icon, t, sub, on) => `<button class="wgo" data-wh="${esc(v)}" ${on ? 'aria-current="true"' : ''}>${bi(icon)}<span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${on ? bi('tick') : ''}</button>`;
-  $('#wmenu').innerHTML = `<div class="row sp"><h1 id="wmt">Start from</h1><button class="bk x" data-wx aria-label="Close">${bi('x')}</button></div><div class="wscr"><h2>Saved places</h2>${P.length ? `<ul>${P.map(([id, p]) => `<li>${go('p:' + id, p.pin === 'home' ? 'home' : 'save', p.n, REG[p.region]?.n, now(p))}<button class="wbin" data-wr="${esc(id)}" aria-label="Remove ${esc(p.n)}">${whereRid === id ? 'Remove' : bi('bin')}</button></li>`).join('')}</ul>` : '<p class="dim">None yet. Save a start and it shows up here.</p>'}${here && !kept ? `<button class="alt" data-wh="x:name">${bi('plus')}Save ${esc(S.startName)}</button>` : ''}
+  $('#wmenu').innerHTML = `<div class="row sp"><h1 id="wmt">Start from</h1><button class="bk x" data-wx aria-label="Close">${bi('x')}</button></div><div class="wscr"><h2>Saved places</h2>${P.length ? `<ul>${P.map(([id, p]) => `<li>${go('p:' + id, p.pin === 'home' ? 'home' : 'save', p.n, placeTown(p), now(p))}<button class="wbin" data-wr="${esc(id)}" aria-label="Remove ${esc(p.n)}">${whereRid === id ? 'Remove' : bi('bin')}</button></li>`).join('')}</ul>` : '<p class="dim">None yet. Save a start and it shows up here.</p>'}${here && !kept ? `<button class="alt" data-wh="x:name">${bi('plus')}Save ${esc(S.startName)}</button>` : ''}
   <h2>Maps on this phone</h2><ul>${T.map(k => `<li>${go('t:' + k, 'map', REG[k].n, '', here && k === S.region && !kept)}</li>`).join('')}</ul></div>`;
 }
 { const d = document.createElement('dialog'); d.id = 'wmenu'; d.setAttribute('aria-labelledby', 'wmt'); document.body.append(d);
@@ -988,15 +989,16 @@ const byTime = () => S.by === 'min', maxMin = () => Math.min(360, Math.floor(HI_
 function setMin(m) { S.time = Math.max(LO_MIN, Math.min(maxMin(), m)); S.miles = Math.max(LO_MI, Math.min(HI_MI, Math.round(S.time / S.pace * 10) / 10)); S.tp = S.pace; S.tm = S.miles; keep(); }
 // The pace or the distance can change elsewhere. A new pace keeps the minutes, a new distance changes them.
 function minNow() { if (S.tp !== S.pace || S.tm == null) setMin(S.time); else if (S.tm !== S.miles) { S.time = Math.max(LO_MIN, Math.min(maxMin(), Math.round(S.miles * S.pace / 5) * 5)); S.tm = S.miles; } return S.time; }
+const minText = m => m < 60 ? [m, 'min'] : [`${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, 'h'];
 function distRow() {
   const t = byTime(), v = t ? minNow() : S.miles, what = t ? 'Minutes' : 'Miles';
   const step = (d, w, c) => `<button class="step" data-d="${d}" aria-label="${t ? 'Five minutes' : 'Half a mile'} ${w}">${c}</button>`;
-  const num = `${step(-1, 'less', '−')}<span class="num"><span id="mi">${v}</span><small>${t ? 'min' : 'mi'}</small></span>${step(1, 'more', '+')}`, open = rowOpen === 'dist', [a, z] = t ? [LO_MIN, maxMin()] : [LO_MI, HI_MI];
+  const num = `${step(-1, 'less', '−')}<span class="num"><span id="mi">${t ? minText(v)[0] : v}</span><small id="miu">${t ? minText(v)[1] : 'mi'}</small></span>${step(1, 'more', '+')}`, open = rowOpen === 'dist', [a, z] = t ? [LO_MIN, maxMin()] : [LO_MI, HI_MI];
   const unit = `<button class="unit" data-w="unit" aria-label="Plan by ${t ? 'miles' : 'minutes'} instead"><b class="${t ? '' : 'on'}">Miles</b><b class="${t ? 'on' : ''}">Time</b></button>`;
-  return `<div class="dist">${rowBtn(t ? 'Time' : 'Distance', '', 'dist', `${what}: ${v}. Slider, and miles or time`)}<span class="stp">${open ? unit : num}</span>${open ? `<div class="dopen"><div class="big">${num}</div><input type="range" id="${t ? 'mins' : 'miles'}" min="${a}" max="${z}" step="${t ? 5 : .5}" value="${v}" style="--v:${(v - a) / (z - a)}" aria-label="${what}"><div class="ends"><span>${a}</span><span>${z} ${t ? 'min' : 'mi'}</span></div>${t ? `<div class="atp"><span>Your easy pace</span><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></div>` : ''}</div>` : ''}</div>`;
+  return `<div class="dist">${rowBtn(t ? 'Time' : 'Distance', '', 'dist', `${what}: ${v}. Slider, and miles or time`)}<span class="stp">${open ? unit : num}</span>${open ? `<div class="dopen"><div class="big">${num}</div><input type="range" id="${t ? 'mins' : 'miles'}" min="${a}" max="${z}" step="${t ? 5 : .5}" value="${v}" style="--v:${(v - a) / (z - a)}" aria-label="${what}"><div class="ends"><span>${t ? a + ' min' : a}</span><span>${t ? minText(z).join(' ') : z + ' mi'}</span></div>${t ? `<div class="atp"><span>Your easy pace</span><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></div>` : ''}</div>` : ''}</div>`;
 }
 const findWord = () => byTime() ? `Find routes<small>, about ${S.miles.toFixed(1)} mi</small>` : 'Find routes';
-function distShow() { const b = view.querySelector('[data-a=find]'); const g = $(byTime() ? '#mins' : '#miles'); $('#mi').textContent = byTime() ? S.time : S.miles; if (g) fillBar(g); if (b && !busy) b.innerHTML = findWord(); }
+function distShow() { const b = view.querySelector('[data-a=find]'); const g = $(byTime() ? '#mins' : '#miles'); $('#mi').textContent = byTime() ? minText(S.time)[0] : S.miles; if ($('#miu')) $('#miu').textContent = byTime() ? minText(S.time)[1] : 'mi'; if (g) fillBar(g); if (b && !busy) b.innerHTML = findWord(); }
 function stepDist(d) { // in place, so a fast tap never lands on a button being redrawn
   if (byTime()) setMin(minNow() + d * 5); else { S.miles = Math.max(LO_MI, Math.min(HI_MI, Math.round(S.miles * 2 + d) / 2)); keep(); }
   if (msg) { msg = ''; return plan(); } const g = $(byTime() ? '#mins' : '#miles'); if (g) g.value = byTime() ? S.time : S.miles; distShow();
@@ -1697,11 +1699,12 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
     keepRecent({ n, sub: sub || '', la, lo }); if (screen !== 'plan') go('plan'); arrive(la, lo, n);
   }
   const onMap = (n, x, y) => ({ k: 'pin', n, sub: townIn(M, x, y, REG[S.region].n), d: gap(...ll(x, y)), run() { const [la, lo] = ll(x, y); hide(); q.value = ''; q.blur(); if (mode === 'place') return addPlace(x, y, n); keepRecent({ n, sub: this.sub, la, lo }); going++; opening = false; S.auto = false; off = [x, y]; scale = Math.max(scale, .15); if (screen !== 'plan') go('plan'); setStart(x, y, n); } });
-  function local(t) { if (!G) return []; let r = find(t); if (!r.length && /^\d+\s+\D/.test(t)) r = find(t.replace(/^\d+\s+/, '')); return r.map(z => onMap(...z)); }
-  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).sort((a, b) => !!b[1].pin - !!a[1].pin).map(([id, p]) => ({ k: p.pin === 'home' ? 'home' : 'save', n: p.n, sub: p.town || REG[p.region]?.n || '', run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
+  const isCorner = t => /\S\s+(and|at|&|@)\s+\S/i.test(t);
+  function local(t) { if (!G) return []; let r = find(t); if (!r.length && /^\d+\s+\D/.test(t)) r = find(t.replace(/^\d+\s+/, '')); for (let w = t.split(/\s+/), i = 0; !r.length && isCorner(t) && i < 4 && w.length > 2; i++) { const [x, y] = corner(w.join(' ')).split('&').map(z => z.trim()); r = find(x + ' & ' + y); for (const d of ['north ', 'south ', 'east ', 'west ']) if (!r.length && y) r = [...find(x + ' & ' + d + y), ...find(d + x + ' & ' + y)]; w.pop(); } return r.map(z => onMap(...z)); } // a corner typed with its town still matches the streets on this map
+  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).sort((a, b) => !!b[1].pin - !!a[1].pin).map(([id, p]) => ({ k: p.pin === 'home' ? 'home' : 'save', n: p.n, sub: placeTown(p), run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
   function empty() {
     if (mode === 'place') return hide(); const P = pinning ? [] : kept(''), R = recent().filter(r => !P.some(p => p.n === r.n));
-    show([{ k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length && !pinning ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
+    show([...(pinning ? [{ head: pinning === 'home' ? 'Set Home: type the address, or pick Near me' : 'Second place: type its address, or pick Near me' }] : []), { k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length && !pinning ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
   }
   // Google's suggestions. One session covers the typing and the pick, which is how Google counts a search.
   const gAsk = (u, o = {}) => fetch('https://places.googleapis.com/v1/' + u, { ...o, headers: { 'X-Goog-Api-Key': SVKEY, 'Content-Type': 'application/json', ...o.headers } });
@@ -1724,7 +1727,7 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
   function typed() {
     const t = q.value.trim(), my = ++seq; clearTimeout(wait); if (!t) return document.activeElement === q ? empty() : hide(); if (t.length < 2) return hide();
     const K = pinning ? [] : kept(t), loc = local(t), off = gOff || !navigator.onLine; show([...K, ...loc], off ? (loc.length || K.length ? '' : 'Nothing on this map.') + (navigator.onLine && t.length > 2 ? ' Press search on the keyboard to look everywhere.' : '') : '');
-    if (!off && t.length > 2) wait = setTimeout(async () => { try { const g = await google(t); if (my !== seq) return; show([...K, ...(g.length ? g : loc)], g.length ? 'Powered by Google' : 'Nothing found. Try adding the town.'); } catch { if (my === seq) typed(); } }, 220);
+    if (!off && t.length > 2) wait = setTimeout(async () => { try { const g = await google(t); if (my !== seq) return; const near = g.filter(r => r.d != null && r.d < 80000), G2 = bias() ? [...near, ...g.filter(r => !near.includes(r))] : g; const C = isCorner(t) ? loc.slice(0, 2) : []; show([...K, ...C, ...(g.length ? G2.filter(r => !C.some(c => c.n.toLowerCase() === r.n.toLowerCase())) : C.length ? [] : loc)], g.length ? 'Powered by Google' : 'Nothing found. Try adding the town.'); } catch { if (my === seq) typed(); } }, 220);
   }
   q.oninput = typed; q.addEventListener('focus', typed);
   q.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (gOff || !gUsed) return world(); L[0]?.run(); });
@@ -1732,7 +1735,7 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
 }
 // ---- website only: things set once. Home and a second place, the easy pace, the maps kept on this phone, and moving saved routes between phones.
 function settingsView() {
-  const P = spotsKept(), row = (k, word) => { const z = pinOf(k); return pickRow(word, z ? esc(z[1].n) : 'Not set', 'pin' + k, word, [...(z ? [['p:' + z[0], z[1].n, true]] : [['', 'Not set', true]]), ...P.filter(([id]) => id !== z?.[0]).map(([id, p]) => ['p:' + id, p.n]), ['new', 'Search for an address…'], ...(z ? [['none', 'Remove']] : [])]); };
+  const P = spotsKept(), row = (k, word) => { const z = pinOf(k); return pickRow(word, z ? esc(z[1].addr || z[1].n) : 'Not set', 'pin' + k, word, [...(z ? [['p:' + z[0], z[1].n, true]] : [['', 'Not set', true]]), ...P.filter(([id]) => id !== z?.[0]).map(([id, p]) => ['p:' + id, p.n]), ['new', 'Search for an address…'], ...(z ? [['none', 'Remove']] : [])]); };
   view.innerHTML = `<div class="row sp"><h1>Settings</h1><button class="bk" data-a="saved" aria-label="Back">${bi('back')}</button></div>
   <div class="grp setg">${row('home', 'Home')}${row('two', 'Second place')}</div><p class="dim">One tap from the opening screen. Home is also beside Near me.</p>
   ${paceRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim">Everything is saved on this phone only.</p>`;
@@ -2174,7 +2177,7 @@ $('#key').addEventListener('click', e => { if (e.target.closest('.kx')) keyShut(
 layEl.addEventListener('click', e => { if (e.target.closest('[data-key]')) { layOpen(false); if ($('#key').hidden) $('#keyb').click(); } });
 // Go through, stay inside and block sit behind one button, where they can change the search.
 const adjMenu = on => { $('#adjm').hidden = !on; $('#adj').setAttribute('aria-expanded', on); };
-function railH() { $('#rail').hidden = !(screen === 'plan' && !opening || screen === 'results' && !R()?.wk); adjMenu(false); keyShut(); }
+function railH() { document.body.toggleAttribute('data-open', opening && screen === 'plan'); $('#rail').hidden = !(screen === 'plan' && !opening || screen === 'results' && !R()?.wk); adjMenu(false); keyShut(); }
 $('#adj').onclick = () => { layOpen(false); adjMenu($('#adjm').hidden); }; $('#adjm').addEventListener('click', () => adjMenu(false)); cv.addEventListener('pointerdown', () => adjMenu(false)); mapBtn.addEventListener('click', () => adjMenu(false));
 // ---- darkness. The first and last 20 minutes around the sun still have light. Skipped for a place in another time zone, where "now" isn't when you'd run.
 function darkness(m, at = new Date()) {
@@ -2201,7 +2204,7 @@ function darkRow(r) {
 if (!S.paceSet && S.pace === 8.5) { S.pace = 9.5; keep(); } // 8:30 was the old default, stored without anyone choosing it
 const paceText = () => { const s = Math.round(S.pace * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class="dim">For run times and sunset</small></span><span class="row"><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></span></div>`;
-view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
+view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); plan(); } });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
 // A map menu that reaches over the panel closes when the panel is touched.
@@ -2556,7 +2559,7 @@ const enc5 = L => { let o = '', a = 0, b = 0; const put = v => { v = v < 0 ? ~(v
 function dec5(s) { const o = []; let i = 0, a = 0, b = 0; const get = () => { let r = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; if (!(c >= 0) || k > 30) throw new Error('line'); r |= (c & 31) << k; k += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { a += get(); b += get(); o.push([a / 1e5, b / 1e5]); } return o; }
 const lineOf = r => enc5(r.P.map(p => ll(...p))), lineSave = r => ({ line: lineOf(r), town: townIn(M, ...r.P[0], REG[S.region].n), tk: 1 });
 // The town a saved route says it is in: the nearest city or town on its map, not the map's own name (the Kingston map reaches New Paltz and Rhinebeck).
-function townIn(m, x, y, fb) { const T = m.towns || [], near = k => T.filter(t => t[3] < k).map(t => [Math.hypot(t[1] - x, t[2] - y), t[0]]).sort((a, b) => a[0] - b[0])[0]; return (near(2) || near(3) || [0, fb])[1]; }
+function townIn(m, x, y, fb) { const T = m.towns || [], near = k => T.filter(t => t[3] < k).map(t => [Math.hypot(t[1] - x, t[2] - y), t[0]]).sort((a, b) => a[0] - b[0])[0], big = T.filter(t => t[3] < 2); return big.length === 1 && big[0][3] === 0 ? big[0][0] : (near(3) || [0, fb])[1]; } // a map of one city says the city; elsewhere the nearest town or village
 // The line of a saved route from its street numbers, or null when they don't fit this map.
 function chainOf(g, m, E, s) {
   const n = g.nodes, e = g.edges, o = [], put = (x, y) => o.push([y / m.origin[3] + m.origin[1], x / m.origin[2] + m.origin[0]]); let v = s; if (!E?.length || n.x[s] == null) return null; put(n.x[s] / 2, n.y[s] / 2);
@@ -2566,7 +2569,7 @@ function chainOf(g, m, E, s) {
 // Routes and places saved before this had no line or position. Add them while the map they fit is at hand.
 function lineFill(id, g = G, m = M) {
   for (const [k, r] of Object.entries(saved.routes)) if ((r.region || 'brooklyn') === id && (!r.line || !r.tk)) { try { const L = r.line ? dec5(r.line) : chainOf(g, m, JSON.parse(r.E), r.s); if (L) store.put('routes', k, { ...r, line: r.line || enc5(L), town: townIn(m, (L[0][1] - m.origin[0]) * m.origin[2], (L[0][0] - m.origin[1]) * m.origin[3], REG[id].n), tk: 1 }); } catch {} }
-  for (const [k, p] of Object.entries(saved.places)) if (p.la == null && p.region === id) store.put('places', k, { ...p, la: p.y / m.origin[3] + m.origin[1], lo: p.x / m.origin[2] + m.origin[0] });
+  for (const [k, p] of Object.entries(saved.places)) if ((p.la == null || !p.town) && p.region === id) store.put('places', k, { ...p, la: p.y / m.origin[3] + m.origin[1], lo: p.x / m.origin[2] + m.origin[0], town: townIn(m, p.x, p.y, REG[id].n) });
 }
 async function lineAll() { const ids = new Set([...Object.values(saved.routes).filter(r => !r.line).map(r => r.region || 'brooklyn'), ...Object.values(saved.places).filter(p => p.la == null).map(p => p.region)]); for (const id of ids) { const r = REG[id]; if (!r) continue; try { lineFill(id, ...(have[id] || (r.dyn ? await getMap(id) : await Promise.all([r.g, r.m].map(f => fetch(f).then(q => q.json())))))); } catch {} } }
 const gapTo = (P, x, y) => { let b = 1e9; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], dx = P[i][0] - ax, dy = P[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); b = Math.min(b, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return b; };
