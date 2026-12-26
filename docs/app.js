@@ -253,7 +253,7 @@ function plan() {
   <div class="chips one"><span class="from">From <b>${esc(S.startName)}</b></span>${myPlaces().filter(([, p]) => !same(p)).map(([id, p]) => `<button data-pl="${esc(id)}">${esc(p.n)}</button>`).join('')}${naming ? '' : myPlaces().some(([, p]) => same(p)) ? '<button data-a="unplace">Remove</button>' : '<button data-a="name">Save start</button>'}</div>
   ${naming ? `<div class="row"><input class="in" id="pn" style="flex:1" placeholder="Name, like Home" aria-label="Name for this start"><button class="alt" data-a="place" style="flex:none">Save</button></div>` : ''}
   ${driveSeg()}
-  <div class="dist"><button class="step" data-d="-1" aria-label="Half a mile less">−</button><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="1" aria-label="Half a mile more">+</button></div>
+  <div class="dist"><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="-1" aria-label="Half a mile less">−</button><input type="range" id="miles" min="3" max="20" step="0.5" value="${S.miles}" aria-label="Miles"><button class="step" data-d="1" aria-label="Half a mile more">+</button></div>
   ${S.include.length ? `<p>Via ${S.include.map((p, i) => esc(p.n || 'place ' + (i + 1))).join(', ')}. <button class="txt" data-a="clrp">Clear</button></p>` : ''}${S.area ? `<p>Staying in your circled area. <button class="txt" data-a="clra">Clear</button></p>` : ''}
   ${msg ? `<p class="w" role="alert">${esc(msg)}</p>` : ''}
   <div class="row" style="flex-wrap:nowrap"><button class="go" data-a="find" style="flex:1;width:auto" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button><button class="alt" data-w="work" style="flex:none;min-height:54px">Workouts</button></div>
@@ -354,7 +354,7 @@ view.addEventListener('click', async e => {
   if (d.dr) { S.drive = d.dr !== '0'; if (S.drive) S.mins = +d.dr; keep(); msg = ''; return plan(); }
   if (d.tv) { const t = M.tracks[d.tv]; S.include = [{ x: t[1], y: t[2], n: t[0] }]; S.miles = Math.max(3, Math.min(20, Math.round(Math.hypot(t[1] - S.start[0], t[2] - S.start[1]) * 2.6 / MI))); S.drive = false; keep(); draw(); tip(`Warm up there, cool down back: about ${S.miles} mi. The track stays as a via point until you clear it.`); return findLoops(); }
   if (d.tg) { const t = M.tracks[d.tg]; off = [t[1], t[2]]; scale = Math.max(scale, .15); return setStart(t[1], t[2], t[0]); }
-  if (d.d) { S.miles = Math.max(3, Math.min(20, S.miles + d.d / 2)); keep(); msg = ''; return plan(); }
+  if (d.d) { S.miles = Math.max(3, Math.min(20, S.miles + d.d / 2)); keep(); if (msg) { msg = ''; return plan(); } $('#mi').textContent = $('#miles').value = S.miles; return; }
   if (d.k) { S[d.k] = d.v; keep(); return plan(); } if (d.t) { S[d.t] = !S[d.t]; keep(); return plan(); }
   if (d.r) return pick(+d.r); if (d.av) { const f = R().flags[d.av]; return avoid(f.from, f.to); }
   if (d.o) { const q = saved.routes[d.o]; try { if ((q.region || 'brooklyn') !== S.region) await load(q.region || 'brooklyn'); const r = await ask('describe', { E: JSON.parse(q.E), s: q.s, o: prefs() }); routes = [take(r, { name: q.name, note: q.note, id: d.o, laps: q.laps })]; if (q.wk) routes[0].wk = { ...q.wk }; sel = 0; undo = []; go('detail'); requestAnimationFrame(() => fit(R().P)); } catch { tip('That loop couldn’t be opened.'); } return; }
