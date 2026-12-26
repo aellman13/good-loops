@@ -2305,7 +2305,7 @@ function fbShow() {
   askEl.hidden = !fb; if (!fb) return askShow(); const y = askEl.scrollTop, any = Object.keys(fb.was).length, chip = ([k, t]) => { const g = fb.was.why?.includes(k) && !fb.off.includes(k), m = fb.why.includes(k); return `<button data-why="${k}" aria-pressed="${g || m}"${g && !m ? ' class="gs"' : ''}>${t}</button>`; };
   askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b>${segRow('up', 'Overall', [[-1, 'Bad'], [0, 'OK'], [1, 'Great']], [fb.up], 1)}
   ${any ? '<p class="gkey"><i></i>Outlined is the app’s guess. Tap only what’s wrong.</p>' : ''}${Object.entries(ROWS).map(([k, [n, L]]) => segRow(k, n, L, [fb.say[k] ?? fb.was[k] ?? []].flat(), fb.say[k] != null)).join('')}
-  <p class="whyh">Small things that matter</p><div class="chips whyc" role="group" aria-label="Small things that matter">${[...(fb.up > 0 ? NICE : []), ...SMALL].map(chip).join('')}</div>
+  <p class="whyh">Small things that matter</p><div class="chips whyc" role="group" aria-label="Small things that matter">${[...SMALL, ...(fb.up > 0 ? NICE : [])].map(chip).join('')}</div>
   ${SHARE && fb.share ? '<p class="dim shn">Shared with other runners, without your name.</p>' : ''}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : fb.up == null ? '<button class="alt" data-fu="x">Not now</button>' : ''}<button class="go" data-fu="done"${fb.up == null && !fb.touched ? ' disabled' : ''}>Done</button></div>`; askEl.scrollTop = y;
 }
 function fbTap(d) {
