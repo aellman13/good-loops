@@ -2,7 +2,7 @@
 // A Cloudflare Pages worker with a D1 database (binding DB). Runs inside the free plan, which stops at its limit instead of charging.
 const SITES = ['https://aellman13.github.io'], PER_DAY = 40, PER_CELL = 600;
 const ROWS = { wet: ['dry', 'damp', 'muddy'], foot: ['smooth', 'uneven', 'rough'], hill: ['flat', 'rolling', 'hilly', 'steep'], cars: ['none', 'few', 'close'], ppl: ['quiet', 'some', 'crowded'] };
-const SURF = ['paved', 'gravel', 'dirt', 'grass'], WHY = ['rock', 'slip', 'loose', 'narrow', 'stops', 'lost', 'dogs', 'dark', 'unsafe', 'closed', 'nolot', 'dull', 'pretty', 'shade', 'soft', 'fast', 'lot'];
+const SURF = ['paved', 'gravel', 'dirt', 'grass'], WHY = ['rock', 'slip', 'loose', 'narrow', 'stops', 'lost', 'dogs', 'dark', 'unsafe', 'closed', 'nolot', 'dull', 'pretty', 'shade', 'soft', 'fast', 'lot', 'safe', 'lit', 'dist'];
 const pick = (v, L) => Array.isArray(v) ? L.filter(k => v.includes(k)) : [], num = (v, m) => typeof v === 'number' && Math.abs(v) <= m;
 const row = z => { const o = {}; for (const k in ROWS) if (ROWS[k].includes(z?.[k])) o[k] = z[k]; const s = pick(z?.surf, SURF); if (s.length) o.surf = s; return o; };
 // Only known words get through, so nothing anyone sends can show up as text in the app.

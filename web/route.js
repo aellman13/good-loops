@@ -33,7 +33,6 @@ function xFacts(r) {
 const withRep = (t, rep) => rep ? `${t}, ${rep}` : t, plur = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const busyCell = r => { const f = xFacts(r); return f.busy ? withRep(f.busy + ' busy', f.busyRep) : 'None busy'; }; // under the word Crossings
 const busySay = r => { const f = xFacts(r); return f.busy ? withRep(plur(f.busy, 'busy crossing'), f.busyRep) : ''; }; // standing alone
-const busyBrief = r => { const f = xFacts(r), k = f.busyTimes / f.busy; return f.busy ? plur(f.busy, 'busy crossing') + (k > 1 && k % 1 === 0 ? '\u00a0×' + k : '') : ''; }; // for the narrow column of the route list
 const lightCell = r => { const f = xFacts(r); return f.lights ? withRep(String(f.lights), f.lightRep) : 'None'; };
 const stopsPer = r => { const f = xFacts(r); return (f.lightTimes + f.busyTimes) / r.miles; }; // waits for a light or for traffic; quiet corners aren't stops
 const noLight = r => xFacts(r).busy;
@@ -66,9 +65,9 @@ function ground(r) {
 const crossCell = busyCell;
 function crossings(r) {
   const f = xFacts(r), P = xPlaces(r);
-  const sum = [f.busy ? `${cap(busySay(r))}: ${f.busy > 1 ? 'busy streets' : 'a busy street'} with no light.` : 'No busy crossings.', f.lights ? `${withRep(plur(f.lights, 'traffic light'), f.lightRep)}.` : 'No traffic lights.', f.quiet ? `Quiet side streets aren’t counted.` : ''].filter(Boolean).join(' ');
+  const sum = [f.busy ? `${cap(busySay(r))}: ${f.busy > 1 ? 'busy streets' : 'a busy street'} with no traffic light.` : 'No busy crossings.', f.lights ? `${withRep(plur(f.lights, 'traffic light'), f.lightRep)}.` : 'No traffic lights.', f.quiet ? `Quiet side streets aren’t counted.` : ''].filter(Boolean).join(' ');
   const xs = [...P.busy, ...P.lit].sort((a, b) => a.at[0] - b.at[0]), miles = L => L.map(d => (d / MI).toFixed(1)).join(' and ');
-  return `<p>${sum}</p>${xs.length || r.flags.length ? `<ul class="list">${xs.map(({ z, at }) => `<li><span class="xm x${z.risk}">${z.light ? '' : '!'}</span><b>Mile ${miles(at)}: ${esc(z.name)}</b><br>${xwhy(z)}${z.cars ? ` ${z.cars.toLocaleString()} a day.` : ''} <a href="${sv(z.x, z.y)}">Photo</a></li>`).join('')}${r.flags.map((f, i) => `<li><b>Mile ${(f.d / MI).toFixed(1)}: ${f.why}</b>, ${mi(f.len)}${f.on === 'Unnamed path' ? '' : ' on ' + esc(f.on)}<br><a href="${sv(f.x, f.y)}">Photo</a><button class="txt" data-av="${i}">Avoid this</button></li>`).join('')}</ul>` : ''}`;
+  return `<p>${sum}</p>${xs.length || r.flags.length ? `<ul class="list">${xs.map(({ z, at }) => `<li><span class="xm x${z.risk}">${z.light ? '' : '!'}</span><b>Mile ${miles(at)}: ${esc(z.name)}</b><br>${xwhy(z)}${z.cars ? ` ${z.cars.toLocaleString()} cars a day.` : ''} <a href="${sv(z.x, z.y)}">Photo</a></li>`).join('')}${r.flags.map((f, i) => `<li><b>Mile ${(f.d / MI).toFixed(1)}: ${f.why}</b>, ${mi(f.len)}${f.on === 'Unnamed path' ? '' : ' on ' + esc(f.on)}<br><a href="${sv(f.x, f.y)}">Photo</a><button class="txt" data-av="${i}">Avoid this</button></li>`).join('')}</ul>` : ''}`;
 }
 function mileList(r) {
   const notes = r.ob ? r.mileNotes.slice(0, Math.ceil(r.mileNotes.length / 2)) : r.mileNotes;

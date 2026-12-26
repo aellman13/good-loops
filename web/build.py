@@ -80,6 +80,7 @@ patch('app.js', [
   # the route screen: single numbers move to the comparison table, one sentence instead of the verdict box
   (", ['Climb', r => Math.round(r.climb) + ' ft'], ['On trail'", ", ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ['On trail'"),
   (" ['Busy crossings', r => nx(r) || 'None'],", ""),
+  ("'Red: no light, and '", "'Red: no traffic light, and '"), ("'Orange: no light on a busy street'", "'Orange: no traffic light on a busy street'"),
   ("['Stops per mile', r => ((r.lights + r.crossings) / r.miles).toFixed(1)],", "['Stops per mile', r => stopsPer(r).toFixed(1)],"),
   # likely crowds glow under the route, and while comparing it shows path, sidewalk or street
   ("line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]);", "{ const w = screen === 'results' && !r.wk && WAYS[wayOf(z)]; line(slice(r, a, b), 6, w ? w[1] : UNDER[z][1], 1, w ? [] : UNDER[z][2]); }"),
