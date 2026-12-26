@@ -377,7 +377,7 @@ async function loadMap(id) {
 }
 window.__set = (x, y, s) => { off = [x, y]; scale = s; draw(); };
 // ---- website only: small shared pieces for the look in controls.css
-const BI = { pin: 'M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0c0 5.4 6.5 11 6.5 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5', clock: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4.5l3 2', again: 'M19 12a7 7 0 1 1-2-5M19.5 3.5V8H15', copy: 'M9 9h10.5v10.5H9zM15 9V4.5H4.5V15H9', file: 'M12 4v11M8 11.5l4 4l4-4M5 19.5h14', ban: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M6.5 6.5l11 11', cross: 'M5 4v16M10 4v16M14.5 4v16M19 4v16', dirs: 'M6 20v-7a4 4 0 0 1 4-4h8M14 5l4 4-4 4', photos: 'M4 5h16v14H4zM4 16l5-5l4 4l2.5-2.5L20 17', more: 'M5 12h.01M12 12h.01M19 12h.01', next: 'M9 5l7 7-7 7', tick: 'M5 12.5l4.5 4.5L19 7.5', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', gps: 'M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22', save: 'M7 4h10v16l-5-4-5 4z', tree: 'M12 3l6 9h-3l4 6H5l4-6H6zM12 18v3', watch: 'M12 7a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 10.5v3.5M9.5 3.5h5M18 7l1.3-1.3', find: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M15 15l5 5', trip: 'M5 8.5h14v11H5zM9 8.5V5h6v3.5', link: 'M12 15V4M8 7.5L12 3.5l4 4M6 12v8h12v-8', swap: 'M4 8.5h15M15.5 5L19 8.5L15.5 12M20 15.5H5M8.5 12L5 15.5L8.5 19', bin: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13', map: 'M4 6.5l5-2l6 2l5-2v13l-5 2l-6-2l-5 2zM9 4.5v13M15 6.5v13', tune: 'M4 8h8M17.5 8H20M4 16h2.5M12 16h8M14.7 5.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M9.2 13.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4', down: 'M6 9l6 6 6-6', edit: 'M4 20l1-4L16 5l3 3L8 19z' };
+const BI = { home: 'M4 11.5l8-7l8 7M6.5 9.5V20h11V9.5', pin: 'M12 21s6.5-5.6 6.5-11a6.5 6.5 0 1 0-13 0c0 5.4 6.5 11 6.5 11M12 7.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 0 0 0-5', clock: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M12 8v4.5l3 2', again: 'M19 12a7 7 0 1 1-2-5M19.5 3.5V8H15', copy: 'M9 9h10.5v10.5H9zM15 9V4.5H4.5V15H9', file: 'M12 4v11M8 11.5l4 4l4-4M5 19.5h14', ban: 'M12 4a8 8 0 1 0 0 16a8 8 0 0 0 0-16M6.5 6.5l11 11', cross: 'M5 4v16M10 4v16M14.5 4v16M19 4v16', dirs: 'M6 20v-7a4 4 0 0 1 4-4h8M14 5l4 4-4 4', photos: 'M4 5h16v14H4zM4 16l5-5l4 4l2.5-2.5L20 17', more: 'M5 12h.01M12 12h.01M19 12h.01', next: 'M9 5l7 7-7 7', tick: 'M5 12.5l4.5 4.5L19 7.5', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', gps: 'M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22', save: 'M7 4h10v16l-5-4-5 4z', tree: 'M12 3l6 9h-3l4 6H5l4-6H6zM12 18v3', watch: 'M12 7a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 10.5v3.5M9.5 3.5h5M18 7l1.3-1.3', find: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M15 15l5 5', trip: 'M5 8.5h14v11H5zM9 8.5V5h6v3.5', link: 'M12 15V4M8 7.5L12 3.5l4 4M6 12v8h12v-8', swap: 'M4 8.5h15M15.5 5L19 8.5L15.5 12M20 15.5H5M8.5 12L5 15.5L8.5 19', bin: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13', map: 'M4 6.5l5-2l6 2l5-2v13l-5 2l-6-2l-5 2zM9 4.5v13M15 6.5v13', tune: 'M4 8h8M17.5 8H20M4 16h2.5M12 16h8M14.7 5.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M9.2 13.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4', down: 'M6 9l6 6 6-6', edit: 'M4 20l1-4L16 5l3 3L8 19z' };
 const bi = n => `<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="${BI[n]}"/></svg>`;
 // the colored part of a slider follows the thumb
 const fillBar = e => e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min));
@@ -676,7 +676,7 @@ function makeMap(la, lo, name, least = 0) {
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
 async function arrive(la, lo, name, auto) { // put the start here, fetching a map if there isn't one
-  const tok = ++going, was = opening; S.auto = !!auto; opening = false; placeWait();
+  const tok = ++going, was = opening; S.auto = !!auto; opening = false; LS.set('been', 1); document.body.removeAttribute('data-new'); placeWait();
   try {
     let id = await mapAt(la, lo); if (tok !== going) return false; id ||= await makeMap(la, lo, auto ? 'around you' : name); if (tok !== going) return false;
     if (id !== S.region || !G) await load(id); const [x, y] = toXY(la, lo); let b = 1e9; for (let i = 0; i < G.nodes.x.length; i++) { const d = Math.hypot(G.nodes.x[i] / 2 - x, G.nodes.y[i] / 2 - y); if (d < b) b = d; }
@@ -684,21 +684,37 @@ async function arrive(la, lo, name, auto) { // put the start here, fetching a ma
   } catch (e) { if (tok !== going) return false; opening = was; const t = mapErr(e); if (!G) { await load(BUILT[S.region] ? S.region : 'kingston'); } else render(); if (t) tip(t, 'Try again', () => { tip(''); arrive(la, lo, name, auto); }, true); return false; }
   finally { placeDone(); }
 }
-const locate = ms => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, maximumAge: 3000, timeout: ms }) : no({ code: 0 }));
+// Near me asks for an exact fix first. Indoors that can time out, so a second try takes a rough or recent position.
+const locate = async ms => { const get = (hi, t, age) => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: hi, maximumAge: age, timeout: t }) : no({ code: 0 })); try { return await get(true, ms, 3000); } catch (e) { if (e.code === 1 || e.code === 0) throw e; return get(false, 8000, 300000); } };
 async function nearMe() {
   const tok = ++going; tip('Finding you…', '', null, true); placeWait();
-  try { const c = await locate(15000); if (tok !== going) return; tip(''); me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: null }; await arrive(me.la, me.lo, 'your location', true); }
+  try { const c = await locate(10000); if (tok !== going) return; tip(''); me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: null }; await arrive(me.la, me.lo, 'your location', true); }
   catch (e) { if (tok === going) tip(e.code === 1 ? 'Location is off for this site. Turn it on in your browser settings, or search for a place.' : 'Couldn’t find you. Try again, or search for a place.'); }
   finally { placeDone(); }
 }
 // Opening the app asks where to run. Nothing is located or downloaded until you choose.
 async function boot() {
   const m = REG[S.region]; if (m.dyn) try { have[S.region] = await getMap(S.region); } catch { maps = maps.filter(z => z.id !== S.region); LS.set('maps', maps); S.region = 'kingston'; S.start = null; }
-  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; const q = linkIn(); if (!q) placeOld = LS.get('place', null); await load(S.region); if (q) openRoute(q);
+  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; const q = linkIn(); if (!q) placeOld = LS.get('place', null); await load(S.region); if (q) openRoute(q); const t = /^#t:(\w+)$/.exec(location.hash)?.[1]; if (t && BUILT[t]) toTown(t);
 }
+// Home and one more place are pinned: one tap from the opening screen and the Start row. The first tap on an empty one asks where it is.
+const pinOf = k => Object.entries(saved.places).find(([, p]) => p.pin === k), wasHere = !!(LS.get('plan', {}).start || maps.length || Object.keys(saved.places).length || Object.keys(saved.routes).length), been = () => wasHere || !!LS.get('been', 0); // read before the first map loads and gives a start of its own
+let pinning = '';
+function pinEnd() { pinning = ''; $('#q').placeholder = 'Start: any address or park'; tip(''); }
+function pinGo(k) {
+  const z = pinOf(k); if (z) { if (screen !== 'plan') go('plan'); return toSpot(z[0]); }
+  pinning = k; const q = $('#q'); q.value = ''; q.placeholder = k === 'home' ? 'Home: your address' : 'Second place: its address'; q.focus(); tip(`Search for ${k === 'home' ? 'your home' : 'the place'}, or pick Near me if you’re there.`, 'Cancel', pinEnd, true);
+}
+function pinSet(k, id) { for (const [i, p] of Object.entries(saved.places)) if (p.pin === k && i !== id) { const { pin, ...r } = p; store.put('places', i, r); } if (id) store.put('places', id, { ...saved.places[id], pin: k }); }
+{ const base = setStart; setStart = function (x, y, n) { // the start chosen while pinning becomes that place
+    if (!pinning) return base(x, y, n); const k = pinning, name = k === 'home' ? 'Home' : n && !/^your /.test(n) ? n : 'Second place', [la, lo] = ll(x, y), id = uid(); pinEnd();
+    store.put('places', id, { n: name, x, y, region: S.region, la, lo }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Saved.`); }; }
+view.addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (b) pinGo(b.dataset.pin); });
 function openView() {
-  view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">${bi('trip')}Plan a trip</button><button class="txt" data-a="saved">${bi('save')}Saved</button></div>
-  <p class="dim what">Running routes on paths and quiet streets</p><button class="go" data-w="here">${bi('gps')}Near me</button><div class="grp opn">${goRow('find', 'Search a town or address', '', 'data-w="else"')}${spotsKept().length ? goRow('save', 'Saved places', spotsKept().length, 'id="where" aria-haspopup="dialog"') : goRow('map', esc(mapIds().map(k => REG[k].n).join(', ')), '', 'id="where" aria-haspopup="dialog"')}</div>`;
+  const t = pinOf('two'); document.body.toggleAttribute('data-new', !been());
+  view.innerHTML = `<div class="row sp"><h1>Good Loops</h1><button class="txt" data-a="saved">${bi('save')}Saved</button></div><p class="dim what">Running routes on paths and quiet streets</p>
+  <button class="whereto" data-w="else">${bi('find')}<b>Where to?</b><span>Town, address or park</span></button>
+  <div class="openb${t ? ' four' : ''}"><button class="alt" data-w="here">${bi('gps')}Near me</button><button class="alt" data-pin="home">${bi('home')}Home</button>${t ? `<button class="alt" data-pin="two">${bi('save')}<span>${esc(t[1].n)}</span></button>` : ''}<button class="alt" data-w="where">${bi('tree')}Trails</button></div>`;
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
@@ -713,13 +729,13 @@ async function enoughMap() {
 }
 // Saved places and maps share one menu, so a long list never pushes the screen down. Near me always stays beside it.
 const spotsKept = () => Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null).sort((a, b) => (b[1].region === S.region) - (a[1].region === S.region) || a[1].n.localeCompare(b[1].n));
-const startRow = () => `<div class="strt"><span class="rl">Start</span><button class="near" data-w="here" aria-pressed="${!!S.auto}">${bi('gps')}Near me</button><button class="rowb" id="where" aria-haspopup="dialog" aria-label="Start: ${esc(S.startName)}. Saved places and maps"><b>${esc(S.startName === 'your location' ? 'Your location' : S.startName)}</b>${bi('down')}</button></div>`;
+const startRow = () => `<div class="strt"><span class="rl">Start</span><button class="near" data-w="here" aria-pressed="${!!S.auto}">${bi('gps')}Near me</button><button class="near hm" data-pin="home" aria-label="Home" aria-pressed="${!!(pinOf('home') && same(pinOf('home')[1]) && pinOf('home')[1].region === S.region)}">${bi('home')}</button><button class="rowb" id="where" aria-haspopup="dialog" aria-label="Start: ${esc(S.startName)}. Saved places and maps"><b>${esc(S.startName === 'your location' ? 'Your location' : S.startName)}</b>${bi('down')}</button></div>`;
 const mapIds = () => [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT));
 let whereRid = null; // the place whose bin was tapped once
 function whereMenu() {
   const here = screen === 'plan' && !opening, P = spotsKept(), now = p => here && p.region === S.region && same(p), T = mapIds(), kept = P.some(([, p]) => now(p));
   const go = (v, icon, t, sub, on) => `<button class="wgo" data-wh="${esc(v)}" ${on ? 'aria-current="true"' : ''}>${bi(icon)}<span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${on ? bi('tick') : ''}</button>`;
-  $('#wmenu').innerHTML = `<div class="row sp"><h1 id="wmt">Start from</h1><button class="bk x" data-wx aria-label="Close">${bi('x')}</button></div><div class="wscr"><h2>Saved places</h2>${P.length ? `<ul>${P.map(([id, p]) => `<li>${go('p:' + id, 'save', p.n, REG[p.region]?.n, now(p))}<button class="wbin" data-wr="${esc(id)}" aria-label="Remove ${esc(p.n)}">${whereRid === id ? 'Remove' : bi('bin')}</button></li>`).join('')}</ul>` : '<p class="dim">None yet. Save a start and it shows up here.</p>'}${here && !kept ? `<button class="alt" data-wh="x:name">${bi('plus')}Save ${esc(S.startName)}</button>` : ''}
+  $('#wmenu').innerHTML = `<div class="row sp"><h1 id="wmt">Start from</h1><button class="bk x" data-wx aria-label="Close">${bi('x')}</button></div><div class="wscr"><h2>Saved places</h2>${P.length ? `<ul>${P.map(([id, p]) => `<li>${go('p:' + id, p.pin === 'home' ? 'home' : 'save', p.n, REG[p.region]?.n, now(p))}<button class="wbin" data-wr="${esc(id)}" aria-label="Remove ${esc(p.n)}">${whereRid === id ? 'Remove' : bi('bin')}</button></li>`).join('')}</ul>` : '<p class="dim">None yet. Save a start and it shows up here.</p>'}${here && !kept ? `<button class="alt" data-wh="x:name">${bi('plus')}Save ${esc(S.startName)}</button>` : ''}
   <h2>Maps on this phone</h2><ul>${T.map(k => `<li>${go('t:' + k, 'map', REG[k].n, '', here && k === S.region && !kept)}</li>`).join('')}</ul></div>`;
 }
 { const d = document.createElement('dialog'); d.id = 'wmenu'; d.setAttribute('aria-labelledby', 'wmt'); document.body.append(d);
@@ -731,7 +747,7 @@ function whereMenu() {
     if (!q.wh) return; d.close(); if (b.getAttribute('aria-current')) return; const [, k, id] = q.wh.match(/^(.):(.*)$/); naming = false; if (k === 'x') { naming = true; plan(); return $('#pn')?.focus(); } k === 'p' ? toSpot(id) : toTown(id);
   });
 }
-function toTown(id) { going++; opening = false; S.auto = false; keep(); id === S.region ? render() : load(id); }
+function toTown(id) { going++; opening = false; LS.set('been', 1); document.body.removeAttribute('data-new'); S.auto = false; keep(); id === S.region ? render() : load(id); }
 const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}${m.cars ? `, with ${m.cars} federal traffic counts` : ''}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">${bi('bin')}Delete</button>`}</li>`).join('')}</ul>` : '';
 view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'else') $('#q').focus(); if (a === 'delmap') dropMap(b.dataset.id).then(render); });
 // ---- website only: the route screen. The essentials fit one phone screen; each part opens in the same panel when tapped.
@@ -1278,7 +1294,7 @@ async function tripFind() {
   try { const r = await fetch('https://nominatim.openstreetmap.org/search?' + new URLSearchParams({ format: 'jsonv2', limit: 5, q: trip.q })); if (!r.ok) throw 0; tripKeep(); trip.hits = (await r.json()).map(x => ({ la: +x.lat, lo: +x.lon, n: x.name || x.display_name.split(',').slice(0, 2).join(' ').trim(), full: x.display_name.split(', ').slice(0, 5).join(', ') })); if (screen === 'trip') tripView(); } catch { tip('Search needs a signal. Try again.'); }
 }
 async function tripSave() {
-  tripKeep(); const { at } = trip, L = [...trip.mi].sort((a, b) => a - b), n = trip.n || at.n, was = { miles: S.miles, drive: S.drive }, none = []; let count = 0;
+  tripKeep(); const from = S.start && { region: S.region, start: S.start, name: S.startName, auto: S.auto, opening }; const { at } = trip, L = [...trip.mi].sort((a, b) => a - b), n = trip.n || at.n, was = { miles: S.miles, drive: S.drive }, none = []; let count = 0;
   S.drive = false; S.miles = L.at(-1); const there = await arrive(at.la, at.lo, at.n); S.drive = was.drive; S.miles = was.miles; keep(); if (!there) return;
   const tok = going, home = S.region; S.include = []; S.area = null; if (!myPlaces().some(([, p]) => same(p))) store.put('places', uid(), { n: at.n, x: S.start[0], y: S.start[1], region: home });
   screen = 'trip'; busy = true;
@@ -1288,7 +1304,10 @@ async function tripSave() {
     if (r.error || r.risky) { none.push(m); continue; }
     r.routes.slice(0, 2).forEach((q, i) => { take(q, q); store.put('routes', uid(), { name: label(q, i), note: '', miles: q.miles, E: JSON.stringify(q.E), s: q.s, laps: q.laps || 1, region: home, t: Date.now() + count, map: M.date, trip: n, ...(q.P ? lineSave(q) : { town: townIn(M, ...S.start, REG[home].n), tk: 1 }) }); count++; });
   } } catch { none.push('some'); } finally { trip.busy = ''; busy = false; if (screen === 'trip') tripView(); }
-  Object.assign(trip, { n: '', at: null, hits: null, q: '' }); go('saved'); tip(count ? `${n} is saved: ${count} route${count === 1 ? '' : 's'}.${none.length ? ` No good route for ${none.join(' or ')} mi.` : ''}` : 'No good routes from there. Try a different start or distance.');
+  Object.assign(trip, { n: '', at: null, hits: null, q: '' });
+  // Saving a trip doesn't move you: the start goes back to where it was.
+  if (from && REG[from.region] && tok === going) try { if (S.region !== from.region) await load(from.region); S.start = from.start; S.startName = from.name; S.auto = from.auto; opening = from.opening; off = [...from.start]; keep(); } catch {}
+  go('saved'); tip(count ? `${n} is saved: ${count} route${count === 1 ? '' : 's'}.${none.length ? ` No good route for ${none.join(' or ')} mi.` : ''}` : 'No good routes from there. Try a different start or distance.');
 }
 // Saved loops, grouped by trip
 const byTrip = L => { const t = {}; for (const [, r] of L) if (r.trip) t[r.trip] = Math.max(t[r.trip] || 0, r.t); return L.sort(([, a], [, b]) => (a.trip ? 1 : 0) - (b.trip ? 1 : 0) || (a.trip !== b.trip ? t[b.trip] - t[a.trip] || (a.trip < b.trip ? -1 : 1) : a.trip ? a.t - b.t : b.t - a.t)); };
@@ -1679,10 +1698,10 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
   }
   const onMap = (n, x, y) => ({ k: 'pin', n, sub: townIn(M, x, y, REG[S.region].n), d: gap(...ll(x, y)), run() { const [la, lo] = ll(x, y); hide(); q.value = ''; q.blur(); if (mode === 'place') return addPlace(x, y, n); keepRecent({ n, sub: this.sub, la, lo }); going++; opening = false; S.auto = false; off = [x, y]; scale = Math.max(scale, .15); if (screen !== 'plan') go('plan'); setStart(x, y, n); } });
   function local(t) { if (!G) return []; let r = find(t); if (!r.length && /^\d+\s+\D/.test(t)) r = find(t.replace(/^\d+\s+/, '')); return r.map(z => onMap(...z)); }
-  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).map(([id, p]) => ({ k: 'save', n: p.n, sub: p.town || REG[p.region]?.n || '', run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
+  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).sort((a, b) => !!b[1].pin - !!a[1].pin).map(([id, p]) => ({ k: p.pin === 'home' ? 'home' : 'save', n: p.n, sub: p.town || REG[p.region]?.n || '', run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
   function empty() {
-    if (mode === 'place') return hide(); const P = kept(''), R = recent().filter(r => !P.some(p => p.n === r.n));
-    show([{ k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
+    if (mode === 'place') return hide(); const P = pinning ? [] : kept(''), R = recent().filter(r => !P.some(p => p.n === r.n));
+    show([{ k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length && !pinning ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
   }
   // Google's suggestions. One session covers the typing and the pick, which is how Google counts a search.
   const gAsk = (u, o = {}) => fetch('https://places.googleapis.com/v1/' + u, { ...o, headers: { 'X-Goog-Api-Key': SVKEY, 'Content-Type': 'application/json', ...o.headers } });
@@ -1704,7 +1723,7 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
   }
   function typed() {
     const t = q.value.trim(), my = ++seq; clearTimeout(wait); if (!t) return document.activeElement === q ? empty() : hide(); if (t.length < 2) return hide();
-    const K = kept(t), loc = local(t), off = gOff || !navigator.onLine; show([...K, ...loc], off ? (loc.length || K.length ? '' : 'Nothing on this map.') + (navigator.onLine && t.length > 2 ? ' Press search on the keyboard to look everywhere.' : '') : '');
+    const K = pinning ? [] : kept(t), loc = local(t), off = gOff || !navigator.onLine; show([...K, ...loc], off ? (loc.length || K.length ? '' : 'Nothing on this map.') + (navigator.onLine && t.length > 2 ? ' Press search on the keyboard to look everywhere.' : '') : '');
     if (!off && t.length > 2) wait = setTimeout(async () => { try { const g = await google(t); if (my !== seq) return; show([...K, ...(g.length ? g : loc)], g.length ? 'Powered by Google' : 'Nothing found. Try adding the town.'); } catch { if (my === seq) typed(); } }, 220);
   }
   q.oninput = typed; q.addEventListener('focus', typed);

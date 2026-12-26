@@ -107,6 +107,11 @@ details{border-top:1px solid var(--line);padding:2px 0}summary{min-height:46px;d
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:600;white-space:normal;min-width:6.5em;vertical-align:bottom}td.name{position:sticky;inset-inline-start:0;background:var(--bg);font-weight:600;white-space:normal;min-width:7em}
 @media(min-width:860px){#app{flex-direction:row-reverse}#sheet,#sheet.min{width:400px;max-height:none;height:100dvh;overflow-y:auto;padding-top:16px;box-shadow:2px 0 12px #0003}.grab{display:none}}
 /* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
+/* opening screen: the name, one Where to? box, then the one-tap starts. A first-time visitor sees a plain backdrop, not a town they aren't in */
+.whereto{width:100%;min-height:56px;display:flex;gap:10px;align-items:center;border:2px solid var(--ac);border-radius:var(--r);background:var(--ctl);padding:0 14px;margin:8px 0 10px;text-align:start}.whereto b{font-size:18px;flex:1}.whereto span{color:var(--dim)}.whereto .bi{flex:none}
+.openb{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap)}.openb.four{grid-template-columns:1fr 1fr}.openb .alt{padding:0 6px;overflow:hidden}.openb .alt span{overflow:hidden;text-overflow:ellipsis}
+[data-new] #cv,[data-new] #gl,[data-new] #credit,[data-new] #rail{visibility:hidden}[data-new] #mapsel{visibility:hidden}[data-new] #map{background:var(--ctl)}[data-new] #map::before{content:"";position:absolute;left:50%;top:46%;width:96px;height:96px;margin:-48px;border-radius:22px;background:url(icon-192.png) center/cover}
+.strt .hm{padding:0;width:40px;justify-content:center}
 /* map menus float over the bottom panel instead of being cut off behind it */
 #lay{position:fixed;max-height:calc(100dvh - 86px)}[data-s=detail] #lay{max-height:calc(100dvh - 24px)}#adjm{position:fixed;top:112px;right:12px}
 @media(max-width:859px){#key{position:fixed;max-height:calc(100dvh - 90px)}}
@@ -208,4 +213,4 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 .tfresh{position:sticky;bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;display:block;width:100%;margin:10px 0 0;background:var(--ink);color:var(--bg);box-shadow:0 2px 14px #0005}
 </style>
 <div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet"><button class="grab" id="grab" aria-label="Expand or shrink panel"></button><div id="view"></div></main></div>
-<script src="shim-65543e66.js"></script><script src="app-a571e470.js"></script></body></html>
+<script src="shim-65543e66.js"></script><script src="app-cb345df6.js"></script></body></html>
