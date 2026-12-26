@@ -25,6 +25,13 @@ function label(r, i) {
   const way = q => { let x = 0, y = 0; for (const p of q.P) { x += p[0] - q.P[0][0]; y += p[1] - q.P[0][1]; } return ['east', 'north', 'west', 'south'][Math.round(Math.atan2(y, x) / Math.PI * 2 + 4) % 4]; }, w = way(r);
   return twins.every(q => way(q) !== w) ? `${n}, ${w} side` : `${n}, ${r.miles.toFixed(1)} mi${twins.some(q => q.miles.toFixed(1) === r.miles.toFixed(1)) ? ` (${i + 1})` : ''}`;
 }
+// The same trail listed twice, once driven to and once run to from the start: the title says which is which.
+// Only for titles on screen, so the name saved or sent to the watch stays plain.
+const trailBase = r => nameOf(r).replace(/^The /, '').replace(/,? (out and back|((upper|lower|east|west) )?loop|\d+ (outside )?laps?)\b.*$/, '');
+function wayTag(r) {
+  if (!routes.includes(r)) return ''; const a = trailBase(r), same = (p, q) => p === q || p.startsWith(q + ' to ');
+  return routes.some(q => !q.mins !== !r.mins && (same(a, trailBase(q)) || same(trailBase(q), a))) ? r.mins ? ' (drive)' : ' (run)' : '';
+}
 // Why a route that runners recommend still scores low here.
 function lowWhy(r) {
   if (!PICK[r.pick] || (match(r) ?? 99) >= 50) return ''; const s = stopsPer(r), t = r.turns.length / r.miles, up = r.climb / r.miles;
