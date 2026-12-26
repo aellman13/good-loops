@@ -47,7 +47,7 @@ const badge = (p, i) => { const on = i === sel, C = COL(); dot(p[0], p[1], on ? 
 function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(/(?<!\+),? out and back$/, ''), n = cut(r); return (routes.some(q => q !== r && !q.mins === !r.mins && cut(q) === n) ? label(r, i) : n) + wayTag(r); }
 const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}${hillSay() ? `<p class="top1 miss">${hillSay()}</p>` : ''}${litNone() ? `<p class="top1 miss">${litNone()}</p>` : ''}`; };
 // One line saying what the bar colors mean, with only the colors that are on screen.
-const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street', 3], ['Unknown', 2]].filter(([, i]) => L.some(r => i === 2 ? unk(r) : wayLen(r, i) > 25)).map(([n, i]) => `<span>${sq(i === 2 ? PALE : WAYS[i][1])}${n}</span>`).join('')}</p>`;
+const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street', 3], ['No sidewalk data', 2]].filter(([, i]) => L.some(r => i === 2 ? unk(r) : wayLen(r, i) > 25)).map(([n, i]) => `<span>${sq(i === 2 ? PALE : WAYS[i][1])}${n}</span>`).join('')}</p>`;
 // ---- one score for every place: a word and a number out of 10, from the same parts of the map everywhere.
 // How close a route is to the distance asked for, extras asked for and any drive change its place in the list, not its score.
 const qual = r => r.score == null ? null : r.score - (r.parts ? r.parts.ask + r.parts.dist : 0), tenOf = q => Math.max(1, Math.min(10, Math.round(10 - (q - .4) * 4.5)));
@@ -69,7 +69,7 @@ const lossOf = r => { const q = r.parts; return q ? [[wayLen(r, 0) < .25 * r.cum
 function whyRank(i) {
   const r = routes[i], q = r.parts; if (!q || ten(r) == null) return ''; const L = lossOf(r).filter((z, j) => z[1] >= .5 && (!j || z[1] >= .6)).slice(0, 2).map(z => z[0]), m = missOf(r);
   const down = [q.dist >= .03 && m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : ''].filter(Boolean);
-  return [L.length ? `Loses most for ${L.join(' and ')}` : ten(r) >= 9 ? 'Loses almost nothing' : '', down.length ? `Moved down the list: ${down.join(', ')}` : ''].filter(Boolean).join('. ');
+  return [L.length ? `Loses most for ${L.join(' and ')}` : ten(r) >= 9 ? 'Loses almost nothing' : '', i && down.length ? `Moved down the list: ${down.join(', ')}` : ''].filter(Boolean).join('. ');
 }
 // What a route's score lost, in points, for the runner who taps the score.
 let tenOpen = -1;
