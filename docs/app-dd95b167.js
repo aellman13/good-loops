@@ -147,7 +147,7 @@ function paint() {
   if (r?.spot && screen !== 'plan') dot(r.P[0][0], r.P[0][1], 10, C.red, C.bg, 'P');
   if (S.start && !opening && !(r && screen === 'detail')) dot(S.start[0], S.start[1], 10, C.ink, C.bg, 'S');
   if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }
-  ranMarks(); finMarks(C); drawMe(); if (stepping()) stepTop(r, C); else { drawPics(); if (r) runTop(r); }
+  ranMarks(); finMarks(C); litDraw(r); drawMe(); if (stepping()) stepTop(r, C); else { drawPics(); if (r) runTop(r); }
 }
 const cumul = P => { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return c; };
 const at = (r, d) => { const c = r.cum ||= cumul(r.P); let i = c.findIndex(v => v >= d); if (i < 1) i = i === 0 ? 1 : c.length - 1; const q = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1), a = r.P[i - 1], b = r.P[i]; return [a[0] + q * (b[0] - a[0]), a[1] + q * (b[1] - a[1])]; };
@@ -277,7 +277,7 @@ function results() {
   ${shortTable()}${reachBox()}${det("allnum", "Compare side by side", `<div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}${PICK[r.pick] ? ', recommended by runners' : ''}">${recIcon(r)}${i + 1}. ${esc(label(r, i).replace(/ inside loop/, ' in').replace(/ outside sidewalk/, ' out').replace(/^Prospect Park: (\d)/, 'Prospect Park $1'))} ›</button></th>`).join('')}</tr></thead><tbody>${col.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r)}</td>`).join('')}</tr>`).join('')}${rate(r0).map(([n], k) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}
   ${recNote()}
   ${hint === null && !S.drive && M.trails ? '<p class="dim">Checking drive-to trails…</p>' : hint && hint.length ? `<div class="box"><b>Worth the drive</b><ul class="list">${hint.map(q => `<li>${recIcon(q)}<b>${esc(label(q, 0))}</b>, ${q.mins} min away, ${match({ sc: q.score })} match</li>`).join('')}</ul><button class="alt" data-a="hint" style="width:100%">Add to the table</button></div>` : ''}
-  ${lost.length ? det('lost', `${lost.length} route${lost.length > 1 ? 's' : ''} left out, and why`, `<ul class="list">${lost.map(l => `<li><b>${l.name ? esc(l.name) : l.miles.toFixed(1) + ' mi' + (l.ob ? ' out and back' : ' loop') + (l.top?.length ? ', ' + esc(l.top.slice(0, 2).join(' and ').replace(/^The /, '')) : '')}</b><br>${esc(l.why)}${l.r ? ` <button class="txt" data-lost="${lost.indexOf(l)}">Open it</button>` : ''}</li>`).join('')}</ul>`) : ''}`;
+  ${lost.length ? det('lost', `${lost.length} route${lost.length > 1 ? 's' : ''} left out, and why`, `<ul class="list">${lost.map(l => `<li><b>${l.name ? esc(l.name) : l.miles.toFixed(1) + ' mi' + (l.ob ? ' out and back' : ' loop') + (l.top?.length ? ', ' + esc(l.top.slice(0, 2).join(' and ').replace(/^The /, '')) : '')}</b>${l.r ? ` <span class="dim">${Math.round(l.r.climb)} ft climb, ${l.r.turns.length} turns</span>` : ''}<br>${esc(l.why)}${l.r ? ` <button class="txt" data-lost="${lost.indexOf(l)}">Open it</button>` : ''}</li>`).join('')}</ul>`) : ''}`;
 }
 // Street photos that face the way you'll be running.
 const onStreet = (r, d) => { const z = r.under.find(u => d >= u[1] && d <= u[2]) || r.under.at(-1); return [1, 4, 5].includes(z[0]); };
@@ -847,7 +847,7 @@ function detail() {
   else {
     const k = r.wk, tg = tags(r);
     view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel) + wayTag(r)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel) + wayTag(r))}</h1><button class="alt rate1" data-w="rran">${ranOf(r) || routeSaid(r) && !routeSaid(r).crowd ? 'Rated' : 'Rate it'}</button><button class="bk" data-a="${placeFrom(r)}" aria-label="Back">${bi('back')}</button></div>
-  <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>
+  <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">${bi('map')}On the map</button></div>` : ''}
   ${facts(r)}
   ${ranLine(r) || saidLine(routeSaid(r))}
@@ -1109,14 +1109,14 @@ const fitAll = () => { const w = weakShut(); fit(routes.filter((_, i) => !w.incl
 const LINES = [['#5b3fc4', '#a893ff'], ['#d97706', '#ffab40'], ['#c7168c', '#ff74cb'], ['#0e8a86', '#43cfc9'], ['#7d4a26', '#d09a72'], ['#3558d6', '#86a2ff'], ['#6b7a00', '#c3d23c'], ['#a3123a', '#ff7f9d']], lineCol = i => LINES[i % LINES.length][+dark()];
 const badge = (p, i) => { const on = i === sel, C = COL(); dot(p[0], p[1], on ? 12 : 11, on ? C.ink : C.bg, on ? C.bg : lineCol(i)); cx.fillStyle = on ? C.bg : C.ink; cx.font = '700 12px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(String(i + 1), sx(p[0]), sy(p[1]) + .5); };
 // "out and back" is left off a name unless two routes would then read the same. One you drive to and one on foot are told apart by wayTag.
-function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(/,? out and back/, ''), n = cut(r); return (routes.some(q => q !== r && !q.mins === !r.mins && cut(q) === n) ? label(r, i) : n) + wayTag(r); }
-const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}${hillSay() ? `<p class="top1 miss">${hillSay()}</p>` : ''}`; };
+function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(/(?<!\+),? out and back$/, ''), n = cut(r); return (routes.some(q => q !== r && !q.mins === !r.mins && cut(q) === n) ? label(r, i) : n) + wayTag(r); }
+const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}${hillSay() ? `<p class="top1 miss">${hillSay()}</p>` : ''}${litNone() ? `<p class="top1 miss">${litNone()}</p>` : ''}`; };
 // One line saying what the bar colors mean, with only the colors that are on screen.
 const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street', 3], ['Unknown', 2]].filter(([, i]) => L.some(r => i === 2 ? unk(r) : wayLen(r, i) > 25)).map(([n, i]) => `<span>${sq(i === 2 ? PALE : WAYS[i][1])}${n}</span>`).join('')}</p>`;
 function shortTable() {
   const n1 = v => v < .05 ? '0' : v.toFixed(1), C = [byTime() ? ['Time', r => dur(r.miles * S.pace) + missTag(r)] : ['Miles', r => r.miles.toFixed(1) + missTag(r)], ...(routes.some(r => r.mins) ? [['Drive min', r => r.mins || '–']] : []), ['Climb ft', r => Math.round(r.climb)], ['Stops/mi', r => n1(stopsPer(r))]], weak = weakOf(), open = weak.length && !weakShut().length;
   const cols = `<colgroup><col style="width:38px">${C.map(() => `<col style="width:${C.length > 3 ? 15 : 18}%">`).join('')}<col></colgroup>`, row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i);
-    return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td colspan="${C.length + 2}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}, ${match(r) ?? 'no'} match${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span><em class="${low ? 'bad' : 'ok'}"><small>match</small>${match(r) ?? '–'}</em></button></td></tr><tr class="nums"><td data-r="${i}"></td>${C.map(c => `<td data-r="${i}">${c[1](r)}</td>`).join('')}<td data-r="${i}" class="watch"><span>${esc(w)}</span></td></tr><tr><td data-r="${i}"></td><td colspan="${C.length + 1}" data-r="${i}">${bar(r)}</td></tr></tbody>`; };
+    return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td colspan="${C.length + 2}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}, ${match(r) ?? 'no'} match${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${litBadge(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span><em class="${low ? 'bad' : 'ok'}"><small>match</small>${match(r) ?? '–'}</em></button></td></tr><tr class="nums"><td data-r="${i}"></td>${C.map(c => `<td data-r="${i}">${c[1](r)}</td>`).join('')}<td data-r="${i}" class="watch"><span>${esc(w)}</span></td></tr><tr><td data-r="${i}"></td><td colspan="${C.length + 1}" data-r="${i}">${bar(r)}</td></tr></tbody>`; };
   const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), hi = Math.max(...weak.map(i => match(routes[i]) ?? 0)), n = weak.length;
   return `${barKey(routes.filter((_, i) => open || !weak.includes(i)))}<table class="cmp">${cols}<thead><tr><th></th>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}<th scope="col" class="watch">Watch for</th></tr></thead>${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, match ${hi}${n > 1 ? ' and under' : ''}</span><span class="open1">${n} weaker match${n > 1 ? 'es' : ''}</span></summary><table class="cmp">${cols}${weak.map(row).join('')}</table></details>` : ''}`;
 }
@@ -2675,6 +2675,33 @@ cv.addEventListener('pointermove', () => { if (edit && dragPt) { ghostNext = [dr
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ghostTok++; ghostNext = null; if (ghost) { ghost = null; ebarShow(); } }, true);
 // ---- asked for hills where there are none: say so, with the most climbing found.
 function hillSay() { if (S.hills !== 'hilly' || !routes.length || routes.some(r => r.wk)) return ''; const b = routes.reduce((a, r) => r.climb / r.miles > a.climb / a.miles ? r : a); return b.climb / b.miles < 35 ? `No real hills within reach. The hilliest route here climbs ${Math.round(b.climb)} ft in ${b.miles.toFixed(1)} miles.` : ''; }
+// ---- how lit a route is. Each street carries lit, not lit, or nothing recorded. Where most of a route has nothing recorded, no share is given.
+// Shown when the run would be in the dark, or lit streets are switched on.
+function litOf(r) {
+  if (r.litOf === r.E) return r.lit_; const f = G.edges.f, c = r.cum, T = c.at(-1), dark = []; let lit = 0, no = 0;
+  r.E.forEach((e, i) => { const a = c[r.at[i]], b = c[r.at[i + 1]], z = f[e] >> 2 & 3; if (z === 1) lit += b - a; else { if (z === 2) no += b - a; const q = dark.at(-1); q && a - q[1] < 40 ? q[1] = b : dark.push([a, b]); } });
+  const D = dark.filter(z => z[1] - z[0] > 60), un = D.reduce((a, z) => a + z[1] - z[0], 0); r.litOf = r.E; return r.lit_ = { lit: lit / T, known: (lit + no) / T, dark: D, un, long: [...D].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] };
+}
+const litOn = r => night() || !!darkRun(r), litKnown = r => litOf(r).known >= .5;
+// One line for the route page, and a few words for the list.
+function litSay(r) {
+  if (!litOn(r)) return ''; const l = litOf(r); if (!litKnown(r)) return LITGUESS ? litGuess(r) : 'Lighting isn’t on the map here, so don’t count on it.';
+  if (!l.dark.length) return '<b class="lit1">Lit all the way</b>'; return `<b class="${l.un / r.cum.at(-1) > .25 ? 'miss' : 'lit1'}">Lit ${pc(1 - l.un / r.cum.at(-1))}</b> · ${mi(l.un)} unlit${l.dark.length > 1 ? `, longest at mile ${(l.long[0] / MI).toFixed(1)}` : ` at mile ${(l.long[0] / MI).toFixed(1)}`}`;
+}
+const litShort = r => !litOn(r) || !litKnown(r) ? '' : litOf(r).dark.length ? `Lit ${pc(1 - litOf(r).un / r.cum.at(-1))}` : 'Lit';
+const litBadge = r => { const t = litShort(r); return t ? `<small class="litb${litOf(r).un / r.cum.at(-1) > .25 ? ' miss' : ''}">${t}</small>` : ''; };
+// Where nothing is recorded: streets with houses are probably lit, paths and trails probably not. Said in words, never as a share.
+const LITGUESS = true;
+function litGuess(r) { const T = r.cum.at(-1), path = (wayLen(r, 0)) / T; return `${path > .85 ? 'Probably dark: it’s nearly all path' : path < .15 ? 'Streets are probably lit' : 'Streets probably lit, the path probably dark'}. Lighting isn’t on the map here.`; }
+// When lit streets were asked for and no route is mostly lit, say so above the list.
+function litNone() { if (!night() || !routes.length || routes.some(r => r.wk)) return ''; const K = routes.filter(litKnown); if (!K.length) return ''; const b = Math.max(...K.map(r => 1 - litOf(r).un / r.cum.at(-1))); return b < .6 ? `No well-lit route of this length from here. The best is lit ${pc(b)}.` : ''; }
+// On the map: unlit stretches of the open route are dotted dark over the line, with a moon tag on the longest.
+function litDraw(r) {
+  if (!r || screen !== 'detail' || edit || !litOn(r) || !litKnown(r)) return; const l = litOf(r); if (!l.dark.length) return; const ink = dark() ? '#0b0b1c' : '#1b1b3a';
+  for (const [a, b] of l.dark) { const P = []; for (let d = a; d < b; d += Math.max(8, 4 / scale)) P.push(at(r, d)); P.push(at(r, b)); cx.lineCap = 'round'; line(P, 10, '#fff'); line(P, 6, ink, 1, [1, 10]); cx.lineCap = 'butt'; }
+  const m = at(r, (l.long[0] + l.long[1]) / 2), t = `☾ Unlit ${mi(l.long[1] - l.long[0])}`; cx.font = '700 12.5px Barlow,sans-serif'; const w = cx.measureText(t).width + 16, X = sx(m[0]) + 12, Y = sy(m[1]) - 11;
+  cx.fillStyle = ink; cx.beginPath(); cx.roundRect(X, Y, w, 22, 11); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, X + 8, Y + 11.5);
+}
 // ---- start
 (async () => {
   try {

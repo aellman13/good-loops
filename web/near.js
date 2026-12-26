@@ -26,3 +26,30 @@ cv.addEventListener('pointermove', () => { if (edit && dragPt) { ghostNext = [dr
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ghostTok++; ghostNext = null; if (ghost) { ghost = null; ebarShow(); } }, true);
 // ---- asked for hills where there are none: say so, with the most climbing found.
 function hillSay() { if (S.hills !== 'hilly' || !routes.length || routes.some(r => r.wk)) return ''; const b = routes.reduce((a, r) => r.climb / r.miles > a.climb / a.miles ? r : a); return b.climb / b.miles < 35 ? `No real hills within reach. The hilliest route here climbs ${Math.round(b.climb)} ft in ${b.miles.toFixed(1)} miles.` : ''; }
+// ---- how lit a route is. Each street carries lit, not lit, or nothing recorded. Where most of a route has nothing recorded, no share is given.
+// Shown when the run would be in the dark, or lit streets are switched on.
+function litOf(r) {
+  if (r.litOf === r.E) return r.lit_; const f = G.edges.f, c = r.cum, T = c.at(-1), dark = []; let lit = 0, no = 0;
+  r.E.forEach((e, i) => { const a = c[r.at[i]], b = c[r.at[i + 1]], z = f[e] >> 2 & 3; if (z === 1) lit += b - a; else { if (z === 2) no += b - a; const q = dark.at(-1); q && a - q[1] < 40 ? q[1] = b : dark.push([a, b]); } });
+  const D = dark.filter(z => z[1] - z[0] > 60), un = D.reduce((a, z) => a + z[1] - z[0], 0); r.litOf = r.E; return r.lit_ = { lit: lit / T, known: (lit + no) / T, dark: D, un, long: [...D].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0]))[0] };
+}
+const litOn = r => night() || !!darkRun(r), litKnown = r => litOf(r).known >= .5;
+// One line for the route page, and a few words for the list.
+function litSay(r) {
+  if (!litOn(r)) return ''; const l = litOf(r); if (!litKnown(r)) return LITGUESS ? litGuess(r) : 'Lighting isn’t on the map here, so don’t count on it.';
+  if (!l.dark.length) return '<b class="lit1">Lit all the way</b>'; return `<b class="${l.un / r.cum.at(-1) > .25 ? 'miss' : 'lit1'}">Lit ${pc(1 - l.un / r.cum.at(-1))}</b> · ${mi(l.un)} unlit${l.dark.length > 1 ? `, longest at mile ${(l.long[0] / MI).toFixed(1)}` : ` at mile ${(l.long[0] / MI).toFixed(1)}`}`;
+}
+const litShort = r => !litOn(r) || !litKnown(r) ? '' : litOf(r).dark.length ? `Lit ${pc(1 - litOf(r).un / r.cum.at(-1))}` : 'Lit';
+const litBadge = r => { const t = litShort(r); return t ? `<small class="litb${litOf(r).un / r.cum.at(-1) > .25 ? ' miss' : ''}">${t}</small>` : ''; };
+// Where nothing is recorded: streets with houses are probably lit, paths and trails probably not. Said in words, never as a share.
+const LITGUESS = true;
+function litGuess(r) { const T = r.cum.at(-1), path = (wayLen(r, 0)) / T; return `${path > .85 ? 'Probably dark: it’s nearly all path' : path < .15 ? 'Streets are probably lit' : 'Streets probably lit, the path probably dark'}. Lighting isn’t on the map here.`; }
+// When lit streets were asked for and no route is mostly lit, say so above the list.
+function litNone() { if (!night() || !routes.length || routes.some(r => r.wk)) return ''; const K = routes.filter(litKnown); if (!K.length) return ''; const b = Math.max(...K.map(r => 1 - litOf(r).un / r.cum.at(-1))); return b < .6 ? `No well-lit route of this length from here. The best is lit ${pc(b)}.` : ''; }
+// On the map: unlit stretches of the open route are dotted dark over the line, with a moon tag on the longest.
+function litDraw(r) {
+  if (!r || screen !== 'detail' || edit || !litOn(r) || !litKnown(r)) return; const l = litOf(r); if (!l.dark.length) return; const ink = dark() ? '#0b0b1c' : '#1b1b3a';
+  for (const [a, b] of l.dark) { const P = []; for (let d = a; d < b; d += Math.max(8, 4 / scale)) P.push(at(r, d)); P.push(at(r, b)); cx.lineCap = 'round'; line(P, 10, '#fff'); line(P, 6, ink, 1, [1, 10]); cx.lineCap = 'butt'; }
+  const m = at(r, (l.long[0] + l.long[1]) / 2), t = `☾ Unlit ${mi(l.long[1] - l.long[0])}`; cx.font = '700 12.5px Barlow,sans-serif'; const w = cx.measureText(t).width + 16, X = sx(m[0]) + 12, Y = sy(m[1]) - 11;
+  cx.fillStyle = ink; cx.beginPath(); cx.roundRect(X, Y, w, 22, 11); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, X + 8, Y + 11.5);
+}
