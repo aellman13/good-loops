@@ -171,7 +171,7 @@ function scard(p) { const q = p.q, src = M.stopsrc || {}, at = p.d != null ? `Mi
   if (p.t === 1) return mcard(at + esc(p.n || 'Bathroom'), q ? `${q.st !== 'Operational' ? `<b class="w">${esc(q.st)}.</b> ` : q.op === 'Seasonal' ? `<b class="w">Seasonal${winter() ? ': likely closed now' : ''}.</b> ` : 'Listed as open year round. '}${q.h ? esc(q.h) + '. ' : ''}${q.ac ? esc(q.ac) + '. ' : ''}${q.nt ? esc(q.nt) + '. ' : ''}${esc(q.by)}. ${src.b}.` : 'From OpenStreetMap. Hours and status not recorded.', lk(gmap(p.x, p.y, p.n), 'Reviews on Google Maps') + lk(sv(p.x, p.y), 'Street photo'), p);
   mcard(at + esc(p.n || ['', '', 'Coffee', 'Viewpoint', 'Parking'][p.t]), p.t === 2 ? 'Coffee near your route.' : p.t === 3 ? 'Viewpoint on your route.' : 'Parking.', lk(gmap(p.x, p.y, p.n), 'Reviews and photos') + lk(sv(p.x, p.y), 'Street photo'), p); }
 function pkcard(z, t, canStart) { mcard(esc(z[0]), `Parking${t ? ' for ' + esc(t) : ''}. Lot size and fees aren’t in the map data.`, lk(gdir(z[1], z[2]), 'Directions') + lk(gmap(z[1], z[2], z[0]), 'Photos') + (canStart ? '<button data-x="start">Start here</button>' : ''), { card: 1, pk: z }); }
-function focus(x, y, s = .45) { off = [x, y]; zoom(Math.max(scale, s)); $('#sheet').classList.add('min'); draw(); }
+function focus(x, y, s = .45) { off = [x, y]; zoom(Math.max(scale, s)); draw(); }
 $('#xc').onclick = e => { const a = e.target.dataset.x, z = xsel; if (!a) return; xcard(null); if (a === 'start' && z?.pk) { S.trails = true; S.drive = false; setStart(z.pk[1], z.pk[2], z.pk[0]); return tip('Start set. Choose your distance, then find routes.'); } if (a === 'around' && z) { tip('Looking for a way around…'); avoid(Math.max(0, z.i - 1), Math.min(R().E.length, z.i + 1)); } };
 const onRoute = (r, x, y) => { let b = 1e9, d = 0; const c = r.cum ||= cumul(r.P); for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], q = r.P[i], dx = q[0] - a[0], dy = q[1] - a[1], L = Math.hypot(dx, dy), t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (L * L))) : 0, h = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (h < b) { b = h; d = c[i - 1] + t * L; } } return { h: b * scale, d }; };
 function size() { const r = $('#map').getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height), d = Math.min(3, devicePixelRatio || 1); if (w === vw && h === vh && d === dpr) return; vw = w; vh = h; dpr = d; cv.width = w * d; cv.height = h * d; draw(); }
@@ -1753,8 +1753,9 @@ function panelAuto() {
 }
 let pdrag = null, pdragged = 0;
 sheetEl.addEventListener('pointerdown', e => {
-  if (!phoneLay.matches || !e.isPrimary || e.button || !e.target.closest('#grab,#view h1,#view .sub') || e.target.closest('a,#view button')) return;
-  pdrag = { id: e.pointerId, y: e.clientY, h: sheetEl.offsetHeight, on: false };
+  const folded = sheetEl.classList.contains('min'); // folded, the whole panel is the handle
+  if (!phoneLay.matches || !e.isPrimary || e.button || !folded && (!e.target.closest('#grab,#view h1,#view .sub') || e.target.closest('a,#view button'))) return;
+  pdrag = { id: e.pointerId, y: e.clientY, h: sheetEl.offsetHeight, on: false, folded };
 });
 addEventListener('pointermove', e => {
   if (!pdrag || e.pointerId !== pdrag.id) return; const dy = pdrag.y - e.clientY;
@@ -1763,6 +1764,7 @@ addEventListener('pointermove', e => {
 });
 function panelDrop(e) {
   if (!pdrag || e.pointerId !== pdrag.id) return; const p = pdrag; pdrag = null; if (!p.on) return; pdragged = Date.now(); if (p.px == null) return panelH();
+  if (p.folded && p.px > p.h + 12 && p.px < p.h + 120) { panelH(); size(); if (p.auto) panelFit(); return; } // a short swipe up opens it to its usual height
   if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else if (screen === 'detail' || screen === 'results') { panelAt[screen] = p.px / $('#app').clientHeight; LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
   size(); if (p.auto) panelFit();
 }

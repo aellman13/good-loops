@@ -198,6 +198,7 @@ patch('app.js', [
   ("have[id] ||= await Promise.all([r.g, r.m]", "have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m]"),
   ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);"),
   ("    await load(S.region);\n", "    await boot();\n"),
+  ("zoom(Math.max(scale, s)); $('#sheet').classList.add('min'); draw();", "zoom(Math.max(scale, s)); draw();"),
   ("function render() { if (!G) return;", "function render() { if (!G || making) return; document.body.dataset.s = screen; panelH(); railH(); if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
   ("async function findLoops() {\n", "async function findLoops() {\n  if (oneWay()) return oneLoops();\n  if (S.drive) return mixLoops();\n  if (!await enough()) return;\n"),
   ("REG[r.region || 'brooklyn'].n}${r.note", "(REG[r.region || 'brooklyn'] || { n: r.town || 'map not on this phone' }).n}${r.note"),

@@ -12,8 +12,9 @@ function panelAuto() {
 }
 let pdrag = null, pdragged = 0;
 sheetEl.addEventListener('pointerdown', e => {
-  if (!phoneLay.matches || !e.isPrimary || e.button || !e.target.closest('#grab,#view h1,#view .sub') || e.target.closest('a,#view button')) return;
-  pdrag = { id: e.pointerId, y: e.clientY, h: sheetEl.offsetHeight, on: false };
+  const folded = sheetEl.classList.contains('min'); // folded, the whole panel is the handle
+  if (!phoneLay.matches || !e.isPrimary || e.button || !folded && (!e.target.closest('#grab,#view h1,#view .sub') || e.target.closest('a,#view button'))) return;
+  pdrag = { id: e.pointerId, y: e.clientY, h: sheetEl.offsetHeight, on: false, folded };
 });
 addEventListener('pointermove', e => {
   if (!pdrag || e.pointerId !== pdrag.id) return; const dy = pdrag.y - e.clientY;
@@ -22,6 +23,7 @@ addEventListener('pointermove', e => {
 });
 function panelDrop(e) {
   if (!pdrag || e.pointerId !== pdrag.id) return; const p = pdrag; pdrag = null; if (!p.on) return; pdragged = Date.now(); if (p.px == null) return panelH();
+  if (p.folded && p.px > p.h + 12 && p.px < p.h + 120) { panelH(); size(); if (p.auto) panelFit(); return; } // a short swipe up opens it to its usual height
   if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else if (screen === 'detail' || screen === 'results') { panelAt[screen] = p.px / $('#app').clientHeight; LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
   size(); if (p.auto) panelFit();
 }
