@@ -3,7 +3,7 @@
 Running route planner for Brooklyn, Kingston and Tarrytown, New York.
 
 - `app/`: the app as it runs inside Claude. Don't edit it here; copy new versions in.
-- `web/`: what the website adds. `builder.js` makes a map for any place on the phone; `places.js` picks or fetches the map for where you are; `photos.js` is Street View; `mapillary-key.txt` is the Mapillary client token (public by design); `route.js` is the route screen; `directions.js` makes the Google Maps links; `drive.js` finds trails within a drive; `trips.js` is Where to run and trips; `workouts.js` reads planned workouts from intervals.icu with a key kept on the phone, and `spots.js` adds the hill, fast-path and track finder to the route engine, with long runs that have fast miles in `long.js`; `layers.js` is the layers button: tracks, water, bathrooms, parking and hills drawn on the map; `tracks.js` puts running track laps on the map, with `tracks.json` for the three built towns; `extra.js` is location, following a route, map styles and Commons photos.
+- `web/`: what the website adds. `builder.js` makes a map for any place on the phone; `places.js` picks or fetches the map for where you are; `photos.js` is Street View; `mapillary-key.txt` is the Mapillary client token (public by design); `route.js` is the route screen; `directions.js` makes the Google Maps links; `drive.js` finds trails within a drive; `trips.js` is Where to run and trips; `workouts.js` reads planned workouts from intervals.icu with a key kept on the phone, and `spots.js` adds the hill, fast-path and track finder to the route engine, with long runs that have fast miles in `long.js`; `layers.js` is the layers button: tracks, water, bathrooms, parking and hills drawn on the map; `tracks.js` puts running track laps on the map, with `tracks.json` for the three built towns; `picks.json` holds routes that runners recommend (who, why, sources, and points along the way), `picked.js` traces them onto the map and `picks.js` mixes them into the results; `extra.js` is location, following a route, map styles and Commons photos.
 - `web/streetview-key.txt`: Google Maps Embed key. Public by design, and only works on this site's address.
 - `docs/`: the built site that GitHub Pages serves. Never edit by hand.
 
@@ -11,6 +11,8 @@ Rebuild after changing `app/` or `web/`:
 
     npm pack maplibre-gl@6.23.1 && tar xf maplibre-gl-6.23.1.tgz
     python3 web/build.py app package/dist docs
+
+To add a recommended route, add an entry to `web/picks.json` with points in order as [lat, lon]. `kind` is `ob` (out and back, cut to any distance), `laps` or `loop`; `mi` is one way for `ob`, one lap for `laps`. If the traced line is more than about 10% off `mi`, the app leaves it out. Write notes in your own words and don't copy route files.
 
 Map data © OpenStreetMap contributors (ODbL).
 

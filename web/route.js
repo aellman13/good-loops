@@ -51,6 +51,7 @@ function mileList(r) {
 }
 const SECS = {
   work: ['Workout', r => workBox(r)],
+  pick: ['Why this route', r => recBox(r)],
   hills: ['Terrain and hills', r => `<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg><ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', r => dl2(company(r))],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
@@ -68,7 +69,7 @@ function detail() {
   else {
     const k = r.wk, tg = tags(r);
     view.innerHTML = `<div class="rt"><div class="row sp"><h1>${r.name ? esc(r.name) : esc(label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
-  <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb</p>
+  <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b><span>${wkey(FAST)}${k.kind === 'hill' ? 'Uphill' : 'Fast'}, miles ${(k.d0 / MI).toFixed(1)} to ${(Math.min(k.d1, T) / MI).toFixed(1)}</span></button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>
   ${r.spot ? `<p class="park"><b>P</b><a href="https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Park at ${esc(r.spot)}</a><span>, ${r.mins} min drive</span></p>` : ''}

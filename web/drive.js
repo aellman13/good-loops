@@ -29,7 +29,7 @@ function farView() {
 function reachBox() {
   if (!S.drive || !REG[S.region].dyn || R()?.wk) return ''; if (far.err) return `<p class="dim">${far.err} <button class="txt" data-w="faragain">Try again</button></p>`; if (!far.L) return '<p class="dim" id="farwait">Looking for trails farther out…</p>';
   const F = farList().slice(0, 6); if (!F.length) return ''; const L = [...routes.map((r, i) => ({ r, i, g: match(r) ?? 0 })), ...F.map(t => ({ t, g: t.g }))].sort((a, b) => b.g - a.g); while (L.length > 8) L.splice(L.findLastIndex(z => z.t || z.r.mins), 1); // routes on foot stay
-  return `<div class="box"><b>Best first</b><ul class="list">${L.map(({ r, i, t, g }) => r ? `<li><button class="txt" data-ro="${i}">${i + 1}. ${esc(label(r, i))}</button><br>${g} match, ${r.mins ? r.mins + ' min drive' : 'on foot'}</li>` : `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${g} match, ${t.m} min drive, ${[t.mi + ' mi', t.s?.join(' and ')].filter(Boolean).join(', ')}</li>`).join('')}</ul><p class="dim">“About” means not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>`;
+  return `<div class="box"><b>Best first</b><ul class="list">${L.map(({ r, i, t, g }) => r ? `<li><button class="txt" data-ro="${i}">${recIcon(r)}${i + 1}. ${esc(label(r, i))}</button><br>${g} match, ${r.mins ? r.mins + ' min drive' : 'on foot'}</li>` : `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${g} match, ${t.m} min drive, ${[t.mi + ' mi', t.s?.join(' and ')].filter(Boolean).join(', ')}</li>`).join('')}</ul><p class="dim">“About” means not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>`;
 }
 async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
@@ -37,11 +37,11 @@ async function mixLoops() {
   const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();
   try {
-    const foot = await ask('loops', { o }, say('Comparing routes on foot…', 0, cut)), car = spots.length ? await ask('drive', { o: { ...o, spots, mix: 1 } }, say('Checking trailheads…', cut, 1)) : { error: 1 }; busy = false; if (tok !== hintTok) return;
+    const foot = await ask('loops', { o }, say('Comparing routes on foot…', 0, cut)), car = spots.length ? await ask('drive', { o: { ...o, spots, mix: 1 } }, say('Checking trailheads…', cut, 1)) : { error: 1 }, rec = await recs(o, S.mins); busy = false; if (tok !== hintTok) return;
     const A = foot.error ? [] : foot.routes, C = (car.routes || []).filter(q => !A.some(r => r.trail > .5 && trailKey(r.trailName) === trailKey(q.trailOf) && r.score <= q.score + q.mins * COST)), cost = q => q.score + (q.mins || 0) * COST, by = (a, b) => cost(a) - cost(b);
     const must = [...[...A].sort(by).slice(0, 2), ...[...C].sort(by).slice(0, 1)], L = [...must, ...[...A, ...C].sort(by).filter(q => !must.includes(q)).slice(0, 5 - must.length)].sort(by); // always the best two on foot and the best drive
-    if (!L.length) { msg = foot.error; go('plan'); return; }
-    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
+    if (!L.length && !rec.length) { msg = foot.error; go('plan'); return; }
+    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); mixRecs(rec); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }

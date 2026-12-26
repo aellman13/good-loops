@@ -1,5 +1,4 @@
 // ---- website only: where to run around here, and trips saved before leaving
-const GO = (t, q) => `<a href="https://www.google.com/search?${esc(new URLSearchParams({ q }))}" target="_blank" rel="noopener">${t}</a>`;
 let spotsNear = [];
 // The named, marked routes and trails on this map, nearest first.
 function whereTo() {
@@ -9,9 +8,9 @@ function whereTo() {
   return [...marked, ...trails].filter(z => !seen.has(key(z.n)) && seen.add(key(z.n))).map(z => ({ ...z, d: d(z) })).sort((a, b) => a.d - b.d).slice(0, 12);
 }
 function whereView() {
-  spotsNear = whereTo(); const [la, lo] = ll(...S.start), here = REG[S.region].n, city = REG[S.region].dyn ? M.towns.find(t => t[3] === 0)?.[0] || '' : 'NY', town = here + (city && city !== here ? ' ' + city : '');
+  spotsNear = whereTo(); const [la, lo] = ll(...S.start);
   view.innerHTML = `<div class="row sp"><h1>Where to run</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Near ${esc(S.startName)}</p>
-  <h2>See where runners go</h2><p>No free source lets the app show runners’ own tracks, so these open outside it.</p><ul class="list"><li><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(3)}/${lo.toFixed(3)}" target="_blank" rel="noopener">Strava’s heat map here</a><br><span class="dim">Brighter lines have more runs</span></li><li>${GO('Routes local runners recommend', `best running routes ${town} reddit`)}</li><li>${GO('Running clubs and group runs', `running club group run ${town}`)}</li></ul>
+  <h2>See where runners go</h2><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(3)}/${lo.toFixed(3)}" target="_blank" rel="noopener">Strava’s heat map here</a><br><span class="dim">Opens outside the app. Brighter lines have more runs.</span></p>
   <h2>Marked routes and long trails</h2>${spotsNear.length ? `<ul class="list">${spotsNear.map((z, i) => `<li><b>${esc(z.n)}</b>, ${mi(z.d)} away<br>${[z.on ? z.run ? 'Marked running route' : 'Marked walking route' : '', z.mi ? `${z.mi} mi on this map` : '', kind(z)].filter(Boolean).join(', ')}<br>${z.d < S.miles * MI * .42 ? `<button class="txt" data-w="via" data-i="${i}">Run it from my start</button>` : ''}<button class="txt" data-w="at" data-i="${i}">Start there</button></li>`).join('')}</ul>` : '<p class="dim">None on this map.</p>'}`;
 }
 // ---- trips
