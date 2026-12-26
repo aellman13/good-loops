@@ -1216,7 +1216,7 @@ function stepOpen(d) {
 }
 let stepT = 0;
 function stepTick(t) {
-  if (!wst.play) return; if (!stepping()) { wst.play = false; return; } const L = steps(R()), T = R().cum.at(-1), s = L[wst.i], len = s.b - s.a, dt = Math.min(80, t - (stepT || t)); stepT = t; wst.d += len * dt / (Math.max(1.6, Math.min(8, len / T * 30)) * 1000);
+  if (!wst.play) return; if (!stepping()) { wst.play = false; return; } const L = steps(R()), T = R().cum.at(-1), s = L[wst.i], len = s.b - s.a, dt = Math.min(80, t - (stepT || t)); stepT = t; wst.d += len * dt / (Math.max(.9, Math.min(5, len / T * 18)) * 1000);
   if (wst.d >= s.b) { if (wst.i < L.length - 1) stepGo(wst.i + 1); else { wst.d = s.b; wst.play = false; } } stepHead(); draw(); requestAnimationFrame(stepTick);
 }
 const barAt = (el, x) => { const c = [...el.children]; let i = c.findIndex(z => x < z.getBoundingClientRect().right); if (i < 0) i = c.length - 1; const b = c[i].getBoundingClientRect(); return [i, Math.max(0, Math.min(1, (x - b.left) / b.width))]; };
