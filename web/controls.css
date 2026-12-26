@@ -42,7 +42,7 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}input[type=
 /* the rest: more options, layers, route buttons */
 summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-content:space-between}details>summary::-webkit-details-marker{display:none}details:not(.weak)>summary::after{content:"";width:9px;height:9px;margin-inline-end:5px;border:solid var(--dim);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open]:not(.weak)>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}#allnum summary{text-decoration:none}
 .lays{gap:6px}.lays button{border-radius:12px;min-height:44px;border-color:#0000;background:var(--ctl)}.lays [aria-pressed=true]{background:var(--bg);border-color:var(--ac)}.keyrow{border-radius:12px;min-height:44px;background:var(--ctl)}
-.secs{gap:6px}.secs button{height:var(--ch);padding:0 4px}.acts .go{min-height:52px}.acts .alt{min-height:52px}.acts .alt:has(.bi){gap:5px;padding:0 11px}.colb{border-radius:12px}#say{background:var(--ctl)}.tags span,.tag1,.wks{border-radius:10px}
+.secs{gap:6px}.secs button{height:var(--ch);padding:0 4px}.acts .go{min-height:52px}.acts .alt{min-height:52px}.acts .alt:has(.bi){gap:5px;padding:0 11px}.colb{border-radius:12px}.tags span,.tag1,.wks{border-radius:10px}
 [data-s=plan] #sheet .row:has(>.go){gap:var(--gap)}[data-s=plan] .row>.alt[data-w=work]{min-height:52px!important}
 @media(max-width:859px){[data-s=plan] #sheet:not(.min){max-height:72dvh}}
 @media(max-height:700px){.grp>.drv{padding:5px 0 7px}.drv .seg button{min-height:36px}:root{--ch:44px}.grp>div{min-height:46px}.grp{margin-bottom:8px}.grp>.dist{padding:3px 0 0}input[type=range]{height:32px}.go,.acts .alt,.acts .go{min-height:50px}}

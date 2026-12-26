@@ -43,5 +43,5 @@ function spoken(r) {
 }
 function spokenRow(r) {
   const { L, kept } = spoken(r), a = (z, t) => `<a href="${esc(z.u)}" target="_blank" rel="noopener">${t}</a>`;
-  return `<p id="spoken">${L.length === 1 ? a(L[0], 'Spoken directions in Google Maps') : `Spoken directions in Google Maps: ${L.map(z => a(z, `mile ${(z.a / MI).toFixed(1)} to ${(z.b / MI).toFixed(1)}`)).join(' ')}`}${r.trail > .5 || kept < .9 ? '<br><span class="dim">Google may leave this route in places. The COROS file follows it exactly.</span>' : ''}</p>`;
+  return `<p id="spoken">${L.length === 1 ? a(L[0], 'Follow it in Google Maps') : `Follow it in Google Maps: ${L.map(z => a(z, `mile ${(z.a / MI).toFixed(1)} to ${(z.b / MI).toFixed(1)}`)).join(' ')}`}${r.trail > .5 || kept < .9 ? '<br><span class="dim">Google may leave this route in places. The watch file follows it exactly.</span>' : ''}</p>`;
 }
