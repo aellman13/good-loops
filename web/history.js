@@ -33,7 +33,7 @@ async function placeShow(s) {
     if (s.region !== S.region && REG[s.region]) await load(s.region);
     ({ screen, sel, opening, lost, hint, searched } = s); routes = s.routes; undo = s.undo; if ((screen === 'results' || screen === 'detail') && !R()) { screen = 'plan'; opening = !S.start; }
     sec = screen === 'detail' ? s.sec : ''; $('#sheet').classList.remove('min'); render(); if (sec === 'work') stepShow(); $('#sheet').scrollTop = 0; draw();
-    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fit(routes.flatMap(q => q.P)); });
+    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fitAll(); });
   } finally { pathMove = false; }
 }
 // What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.

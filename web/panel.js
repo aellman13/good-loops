@@ -4,7 +4,7 @@ function panelSet(px) { sheetEl.classList.toggle('sized', px != null); if (px !=
 const panelMax = () => $('#app').clientHeight - 150;
 function panelH() { const f = panelAt[screen]; panelSet(f ? Math.max(PMIN, Math.min(panelMax(), f * $('#app').clientHeight)) : null); }
 // Frame whatever this screen is about: the whole route, the part of a workout, or every route in the list.
-function panelFit() { if (stepping()) return stepFit(R(), true); if (screen === 'detail') return fit(pop ? slice(R(), pop.d0, pop.d1) : R().P); if (screen === 'results') return fit(routes.flatMap(q => q.P)); }
+function panelFit() { if (stepping()) return stepFit(R(), true); if (screen === 'detail') return fit(pop ? slice(R(), pop.d0, pop.d1) : R().P); if (screen === 'results') return fitAll(); }
 // True when the map still shows its own framing. A map someone has moved by hand stays where they put it.
 function panelAuto() {
   if (edit || !routes.length || screen !== 'detail' && screen !== 'results') return false; const o = [...off], s = scale; panelFit(); if (Math.abs(scale / s - 1) < .03 && Math.hypot(off[0] - o[0], off[1] - o[1]) * s < 12) return true;

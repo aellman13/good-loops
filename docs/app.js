@@ -124,7 +124,7 @@ function paint() {
   const shape = (P, c, d) => { if (P.length < 2) return; cx.beginPath(); P.forEach((p, i) => i ? cx.lineTo(sx(p[0]), sy(p[1])) : cx.moveTo(sx(p[0]), sy(p[1]))); cx.closePath(); cx.globalAlpha = .16; cx.fillStyle = c; cx.fill(); cx.globalAlpha = 1; cx.strokeStyle = c; cx.lineWidth = 2; cx.setLineDash(d); cx.stroke(); cx.setLineDash([]); };
   if (S.area) shape(S.area, C.alt, []); for (const b of Object.values(saved[rk('blocks')])) shape(b, C.ink, [6, 5]); if (draft.length) line(draft, 3, C.ink);
   // routes
-  if (screen === 'results') routes.forEach((r, i) => { if (i !== sel) { line(r.P, 5, C.bg, .9); line(r.P, 3, C.alt, .8); } });
+  if (screen === 'results') { const w = weakShut(); routes.forEach((r, i) => { if (i !== sel && !w.includes(i)) { line(r.P, 6.5, C.bg, .9); line(r.P, 4, lineCol(i)); } }); }
   const r = R();
   if (stepping()) stepPaint(r, C); else if (r && screen !== 'plan') {
     if (!r.wk) for (const [a, b] of crowds(r)) line(slice(r, a, b), 20, CROWD, .5);
@@ -141,7 +141,7 @@ function paint() {
     }
   }
   S.include.forEach((p, i) => dot(p.x, p.y, 12, C.alt, C.bg, String(i + 1)));
-  if (screen === 'results' && routes.length > 1) { const put = []; routes.forEach((q, i) => { const c = q.cum ||= cumul(q.P), on = i === sel; let b = null; for (const f of [.5, .35, .65, .25, .75, .15, .85]) { const d = c[c.length - 1] * f; let k = 0; while (k < c.length - 1 && c[k] < d) k++; const p = q.P[k]; if (!put.some(z => Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 30) && routes.every((o, j) => j === i || !o.P.some((z, n) => n % 4 === 0 && Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 12))) { b = p; break; } b ||= p; } put.push(b); q.badge = b; dot(b[0], b[1], on ? 12 : 11, on ? C.ink : C.bg, on ? C.bg : C.ink, String(i + 1)); }); }
+  if (screen === 'results' && routes.length > 1) { const put = [], w = weakShut(); routes.forEach((q, i) => { q.badge = null; if (w.includes(i)) return; const c = q.cum ||= cumul(q.P); let b = null; for (const f of [.5, .35, .65, .25, .75, .15, .85]) { const d = c[c.length - 1] * f; let k = 0; while (k < c.length - 1 && c[k] < d) k++; const p = q.P[k]; if (!put.some(z => Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 30) && routes.every((o, j) => j === i || !o.P.some((z, n) => n % 4 === 0 && Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 12))) { b = p; break; } b ||= p; } put.push(b); q.badge = b; badge(b, i); }); }
   if (r?.wk && screen !== 'plan' && !(stepping() && wst.i != null)) workMarks(r, C);
   if (r?.spot && screen !== 'plan') dot(r.P[0][0], r.P[0][1], 10, C.red, C.bg, 'P');
   if (S.start && !(r?.spot && screen === 'detail')) dot(S.start[0], S.start[1], 10, C.ink, C.bg, 'S');
@@ -209,7 +209,7 @@ function tap(x, y) {
     if (!edit && layTap(x, y)) return; if (xsel) return xcard(null); }
   if (screen === 'plan' && !mode) { if (layTap(x, y)) return; if (xsel) return xcard(null); }
   if (screen === 'results') { const bi = routes.findIndex(q => q.badge && Math.hypot(q.badge[0] - x, q.badge[1] - y) * scale < 20); if (bi >= 0) return pick(bi); }
-  if (screen === 'results') { let b = -1, bh = 24; routes.forEach((r, i) => { const h = onRoute(r, x, y).h; if (h < bh) { bh = h; b = i; } }); if (b >= 0) pick(b); return; }
+  if (screen === 'results') { let b = -1, bh = 24; const w = weakShut(); routes.forEach((r, i) => { if (w.includes(i)) return; const h = onRoute(r, x, y).h; if (h < bh) { bh = h; b = i; } }); if (b >= 0) pick(b); return; }
   if (screen === 'detail') { const h = onRoute(R(), x, y); if (h.h < 24) R().wk && !edit && !pop ? stepOpen(h.d) : stretch(h.d); else if (pop) { pop = null; render(); draw(); } return; }
   for (const id in saved[rk('blocks')]) if (inside(saved[rk('blocks')][id], x, y)) return tip('This area is blocked.', 'Unblock', () => { store.del('blocks', id); tip(''); render(); draw(); }, true);
   setStart(x, y, 'the spot you tapped');
@@ -273,8 +273,8 @@ function rate(r) { const m = r.miles; return [['Away from cars', share(r, [1, .6
 function results() {
   if (R()?.wk) return workResults();
   const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Miles', r => r.miles.toFixed(1)], ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', r => r.lights || 'None'], ['Crossings', crossCell], ['On trail', r => pc(r.trail)], ['Stops per mile', r => ((r.lights + r.crossings) / r.miles).toFixed(1)], ['No sidewalk', r => r.nosw > 25 ? mi(r.nosw) : 'None'], ['Loud', r => r.loud > .05 ? pc(r.loud) : 'No']], r0 = R();
-  view.innerHTML = `<div class="row sp"><h1>${routes.length} route${routes.length === 1 ? '' : 's'}</h1><button class="txt" data-a="plan">Change</button></div><p class="dim">${esc(searched)}${litNoted()}</p>${reachBox()}
-  ${shortTable()}${det("allnum", "All the numbers", `<div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}${PICK[r.pick] ? ', recommended by runners' : ''}">${recIcon(r)}${i + 1}. ${esc(label(r, i).replace(/ inside loop/, ' in').replace(/ outside sidewalk/, ' out').replace(/^Prospect Park: (\d)/, 'Prospect Park $1'))} ›</button></th>`).join('')}</tr></thead><tbody>${col.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r)}</td>`).join('')}</tr>`).join('')}${rate(r0).map(([n], k) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}
+  view.innerHTML = `<div class="row sp"><h1>${routes.length} route${routes.length === 1 ? '' : 's'}</h1><button class="txt" data-a="plan">Change</button></div>${topLine()}
+  ${shortTable()}${reachBox()}${det("allnum", "All the numbers", `<div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}${PICK[r.pick] ? ', recommended by runners' : ''}">${recIcon(r)}${i + 1}. ${esc(label(r, i).replace(/ inside loop/, ' in').replace(/ outside sidewalk/, ' out').replace(/^Prospect Park: (\d)/, 'Prospect Park $1'))} ›</button></th>`).join('')}</tr></thead><tbody>${col.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r)}</td>`).join('')}</tr>`).join('')}${rate(r0).map(([n], k) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}
   ${recNote()}
   ${hint === null && !S.drive && M.trails ? '<p class="dim">Checking drive-to trails…</p>' : hint && hint.length ? `<div class="box"><b>Worth the drive</b><ul class="list">${hint.map(q => `<li>${recIcon(q)}<b>${esc(label(q, 0))}</b>, ${q.mins} min away, ${match({ sc: q.score })} match</li>`).join('')}</ul><button class="alt" data-a="hint" style="width:100%">Add to the table</button></div>` : ''}
   ${lost.length ? det('lost', `What lost (${lost.length})`, `<ul class="list">${lost.map(l => `<li><b>${l.name ? esc(l.name) : l.miles.toFixed(1) + ' mi' + (l.ob ? ' out and back' : ' loop') + (l.top?.length ? ', ' + esc(l.top.slice(0, 2).join(' and ').replace(/^The /, '')) : '')}</b><br>${esc(l.why)}</li>`).join('')}</ul>`) : ''}`;
@@ -316,13 +316,13 @@ async function findLoops() {
   if (oneWay()) return oneLoops();
   if (S.drive) return mixLoops();
   if (!await enough()) return;
-  busy = true; msg = ''; render(); litSaid = litNote(); const o = prefs(); o.places = undefined;
+  busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(); o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
   const spots = (lim, n) => (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, n > 8 ? 3 : 1)).filter(z => z.m <= lim).sort((a, b) => a.m - b.m).slice(0, n);
   hint = null; const tok = ++hintTok;
   if (S.drive) { o.spots = spots(S.mins, 14); if (!o.spots.length) { busy = false; msg = 'No trailheads that close. Try a longer trip.'; return plan(); } }
   try { const r = await ask(S.drive ? 'drive' : 'loops', { o }, p => { const b = view.querySelector('.go'); if (b) b.textContent = (S.drive ? 'Checking trailheads… ' : 'Comparing loops… ') + Math.round(p * 100) + '%'; }), rec = await recs(o, 30), liked = await likedBack(o, 0), near = rec.filter(q => !q.mins), away = rec.filter(q => q.mins && drivenCost(q) < 1.65 && !near.some(n => n.pick === q.pick && n.score < q.score + .25)).sort((a, b) => drivenCost(a) - drivenCost(b)).slice(0, 2); busy = false; if (tok !== hintTok) return; if (r.error && near.length + liked.length) Object.assign(r, { routes: [], error: null }); if (r.error) { msg = r.error; go('plan'); return; } routes = r.routes.map(q => take(q, q)); mixRecs(near); mixRan(liked); lost = r.lost || []; searched = S.drive ? `Driving up to ${S.mins} min from ${S.startName}` : `On foot from ${S.startName}`; sel = 0; undo = []; go('results');
-    if (!S.drive && !r.risky) { const sp = spots(Math.max(30, S.mins), 7); if (sp.length) ask('drive', { o: { ...o, spots: sp } }).then(d => { if (tok !== hintTok) return; hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away]; if (!hint.length) hint = []; if (screen === 'results') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }).catch(() => {}); } if (r.risky) tip('No clean route from here. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); else if (routes.length < 3 && !S.drive) tip(routes.length === 1 ? 'Only one route here is worth running.' : 'Only two routes here are worth running.'); requestAnimationFrame(() => fit(routes.flatMap(q => q.P))); } catch (e) { busy = false; msg = 'Something broke while comparing loops. Try again.'; render(); }
+    if (!S.drive && !r.risky) { const sp = spots(Math.max(30, S.mins), 7); if (sp.length) ask('drive', { o: { ...o, spots: sp } }).then(d => { if (tok !== hintTok) return; hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away]; if (!hint.length) hint = []; if (screen === 'results') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }).catch(() => {}); } if (r.risky) tip('No clean route from here. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); else if (routes.length < 3 && !S.drive) tip(routes.length === 1 ? 'Only one route here is worth running.' : 'Only two routes here are worth running.'); requestAnimationFrame(fitAll); } catch (e) { busy = false; msg = 'Something broke while comparing loops. Try again.'; render(); }
 }
 function gpx(r) { const c = r.cum, T = c.at(-1), pts = []; let last = null; r.P.forEach((p, i) => { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5 && i < r.P.length - 1) return; last = p; const [a, b] = ll(p[0], p[1]), z = r.prof[Math.round(c[i] / T * (r.prof.length - 1))] / 3.281; pts.push(`<trkpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><ele>${z.toFixed(1)}</ele></trkpt>`); }); const n = esc(r.name || `${r.top[0] || REG[S.region].n} ${r.miles.toFixed(1)} mi`); return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Good Loops" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${n}</name></metadata><trk><name>${n}</name><type>running</type><trkseg>${pts.join('')}</trkseg></trk></gpx>`; }
 async function send() { const r = R(), x = gpx(r), f = `${(r.name || r.top[0] || 'loop').replace(/[^\w]+/g, '-')}-${r.miles.toFixed(1)}mi.gpx`; if (dl) { try { const how = await dl.save({ filename: f, data: x, share: !iPhone || LS.get('coros', '') === 'share' }); if (how !== 'closed') tip(how === 'shared' ? 'In COROS: tap Save, then open the route and tap Sync with Your Device.' : iPhone ? 'Tap Download, open the file from your downloads, then share it to COROS.' : 'Open the file with the COROS app, save it, then sync it to your watch.', 'OK', () => tip(''), true); return; } catch { } } try { await navigator.clipboard.writeText(x); tip('Couldn’t save a file here, so the GPX is copied. Paste it into a file ending in .gpx.', 'OK', () => tip(''), true); } catch { tip('This app blocked the file. Open the page in your phone’s browser and try again.', 'OK', () => tip(''), true); } }
@@ -337,7 +337,7 @@ view.addEventListener('click', async e => {
   if (d.a === 'key') return;
   if (d.a === 'place') { const n = $('#pn').value.trim(); if (!n) return tip('Give it a name first.'); store.put('places', uid(), { n, x: S.start[0], y: S.start[1], region: S.region }); S.startName = n; keep(); naming = false; plan(); return tip('Saved. It’s one tap from now on.'); }
   if (d.a === 'unplace') { const z = myPlaces().find(([, p]) => same(p)); if (z) store.del('places', z[0]); return plan(); }
-  if (d.a === 'hint') { routes = routes.concat(hint.map(q => take(q, q))); sel = routes.length - hint.length; hint = null; render(); return fit(routes.flatMap(q => q.P)); }
+  if (d.a === 'hint') { routes = routes.concat(hint.map(q => take(q, q))); sel = routes.length - hint.length; hint = null; render(); return fitAll(); }
   if (d.dr) { S.drive = d.dr !== '0'; if (S.drive) S.mins = +d.dr; keep(); msg = ''; return plan(); }
   if (d.tv) { const t = M.tracks[d.tv]; S.include = [{ x: t[1], y: t[2], n: t[0] }]; S.miles = Math.max(3, Math.min(20, Math.round(Math.hypot(t[1] - S.start[0], t[2] - S.start[1]) * 2.6 / MI))); S.drive = false; keep(); draw(); tip(`Warm up there, cool down back: about ${S.miles} mi. The track stays as a via point until you clear it.`); return findLoops(); }
   if (d.tg) { const t = M.tracks[d.tg]; off = [t[1], t[2]]; scale = Math.max(scale, .15); return setStart(t[1], t[2], t[0]); }
@@ -820,14 +820,14 @@ async function finEnds() {
 }
 async function oneLoops() {
   if (S.fk === 'spot' && !S.fspot) return pickFin(); if (!await enough()) return;
-  busy = true; msg = ''; lost = []; render(); litSaid = litNote(); const tok = ++hintTok, o = prefs(), say = t => { const b = view.querySelector('.go'); if (b && busy) b.textContent = t; }; hint = []; o.places = undefined;
+  busy = true; msg = ''; lost = []; render(); litSaid = litTag(); const tok = ++hintTok, o = prefs(), say = t => { const b = view.querySelector('.go'); if (b && busy) b.textContent = t; }; hint = []; o.places = undefined;
   const fail = t => { busy = false; msg = t; go('plan'); }, kind = FINS.find(f => f[0] === S.fk); let ends;
   try { if (S.fk === 'station' && !M.stations && !RIDES[S.region]) say('Looking up stations…'); ends = await finEnds(); } catch { return tok === hintTok && fail(navigator.onLine ? 'The free map server is busy, so stations didn’t load. Try again in a minute, or pick another finish.' : 'Finding stations here needs a signal the first time.'); }
   if (tok !== hintTok) return; if (!ends.length) return fail({ station: 'No stations on this map. Try a café or pick a place.', cafe: 'No cafés recorded on this map. Try another finish.', trail: 'No trail parking recorded on this map. Try another finish.' }[S.fk]);
   try {
     const r = await ask('oneway', { o: { ...o, ends, fixed: S.fk === 'spot' } }, p => say(`Comparing routes… ${Math.round(p * 100)}%`)); busy = false; if (tok !== hintTok) return; if (r.error) return fail(r.error);
-    routes = r.routes.map(q => take(q, q)); mixRan([]); sel = 0; undo = []; searched = `One way from ${S.startName} to ${S.fk === 'spot' ? S.fspot.n : kind[2]}.${r.need ? ` The shortest good way there is ${r.need.toFixed(1)} mi, so these are longer than you asked.` : ''}`; go('results');
-    if (r.risky) tip('No clean route there. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
+    routes = r.routes.map(q => take(q, q)); mixRan([]); sel = 0; undo = []; searched = `${r.need ? `The shortest good way there is ${r.need.toFixed(1)} mi, so these are longer than you asked.` : ''}`; go('results');
+    if (r.risky) tip('No clean route there. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { fail('Something broke while comparing routes. Try again.'); }
 }
 // ---- on a route
@@ -870,28 +870,47 @@ function crowds(r) {
 const crowdLen = r => crowds(r).reduce((a, z) => a + z[1] - z[0], 0);
 const strip = r => { const T = r.cum.at(-1), at = d => (d / T * 100).toFixed(2); return `<svg class="strip" viewBox="0 0 100 14" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${waysIn(r).map(([i, l]) => `${WAYS[i][0]} ${wayPct(r, l)}`).join(', ')}">${r.under.map(z => `<rect x="${at(z[1])}" width="${at(z[2] - z[1])}" height="10" fill="${WAYS[wayOf(z[0])][1]}"/>`).join('')}${crowds(r).map(([a, b]) => `<rect x="${at(a)}" y="11.5" width="${at(b - a)}" height="2.5" fill="${CROWD}"/>`).join('')}</svg>`; };
 const CROWD = '#e09a00', sq = c => `<i class="sq" style="background:${c}"></i>`;
-// Street running and crossings of big roads with no light are one kind of trouble, so they share one note.
-function carNote(r) {
-  const o = [], road = und(r, 4), X = [...new Map(r.xings.filter(z => z.risk === 2).map(z => [Math.round(z.x / 30) + ',' + Math.round(z.y / 30), z])).values()];
-  if (road > 25) o.push(mi(road) + ' in the street'); if (X.length) o.push(X.length > 1 ? `${X.length} risky crossings` : `crosses ${X[0].name.replace(/^The /, 'the ')}, no light`); return cap(o.join(', ') || ' ').trim();
-}
-// v: the number, t: how far from the middle of the group stands out, g: which way is better, hi and lo: how to say it.
+// The thin bar in the list: no crowd marks, rounded ends, and stretches with nothing recorded left out unless they add up.
+const bar = r => { const T = r.cum.at(-1), un = wayLen(r, 2) / T > .03, main = WAYS[waysIn(r).filter(z => z[0] !== 2).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 2][1], at = d => (d / T * 100).toFixed(2); return `<svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${waysIn(r).map(([i, l]) => `${WAYS[i][0]} ${wayPct(r, l)}`).join(', ')}">${r.under.map(z => { const w = wayOf(z[0]); return `<rect x="${at(z[1])}" width="${at(z[2] - z[1])}" height="10" fill="${w === 2 ? un ? '#b9a6dc' : main : WAYS[w][1]}"/>`; }).join('')}</svg>`; };
+// What to watch for, worst first, in a few words. One per route; the route's own page has the rest.
+const BRIEF = { 'Busy on nice weekends': 'Busy weekends', 'Popular with walkers': 'Many walkers', 'Steady local use': 'Some walkers' };
 const NOTES = [
-  { v: r => outOf10(r, 'Scenery'), t: 2.5, g: 1, hi: () => 'Best scenery', lo: () => 'Plain views' },
-  { v: r => r.loud * 100, t: 20, g: -1, hi: r => pc(r.loud) + ' beside a highway' },
-  { v: r => outOf10(r, 'Good footing'), t: 2, g: 1, lo: () => 'Rougher footing' },
-  { v: r => r.turns.length, t: 12, g: -1, hi: r => r.turns.length + ' turns' }
+  { v: r => r.loud * 100, t: 20, say: r => pc(r.loud) + ' by a highway' },
+  { v: r => 10 - outOf10(r, 'Good footing'), t: 2, say: () => 'Rougher footing' },
+  { v: r => r.turns.length, t: 12, say: r => r.turns.length + ' turns' }
 ];
 const middle = L => { const a = [...L].sort((x, y) => x - y), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
-function standout(r) {
-  let b = null; for (const f of NOTES) { const V = routes.map(f.v), v = f.v(r), d = (v - middle(V)) / f.t, say = d > 0 ? f.hi : f.lo; if (!say || Math.abs(d) < 1 || say === NOTES[0].hi && V.some((z, i) => routes[i] !== r && z >= v)) continue; if (!b || Math.abs(d) > b[0]) b = [Math.abs(d), say(r), d * f.g > 0 ? 'ok' : 'bad']; } return b;
+function watchFor(r) {
+  const rv = ranTag(r), road = und(r, 4), X = new Set(r.xings.filter(z => z.risk === 2).map(z => Math.round(z.x / 30) + ',' + Math.round(z.y / 30))).size, w = crowdLen(r), known = r.trail > .3 && short(r.trailName)?.[3];
+  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (road > 25) return mi(road) + ' in the street'; if (X) return X > 1 ? X + ' risky crossings' : 'Risky crossing';
+  const low = lowWhy(r).replace('beside', 'by'); if (low) return low; if (w > 250) return `Crowds for ${mi(w)}`; if (known && known !== 'Crowds unknown') return BRIEF[known] || known;
+  const far = NOTES.map(f => [(f.v(r) - middle(routes.map(f.v))) / f.t, f]).sort((a, b) => b[0] - a[0])[0]; return far[0] >= 1 ? far[1].say(r) : stopsPer(r) >= 4 ? `${Math.round(stopsPer(r))} stops a mile` : '';
 }
+// ---- weak matches fold away, on the map too: 30 or more below the best. Two routes always show, with any that score close to the second, and so does one you liked.
+function weakOf() {
+  if (screen !== 'results' && screen !== 'detail' || R()?.wk || routes.length < 3) return []; const m = r => match(r) ?? 0, by = routes.map((r, i) => i).sort((a, b) => m(routes[b]) - m(routes[a]) || a - b), top = m(routes[by[0]]);
+  let n = 2; while (n < by.length && (top - m(routes[by[n]]) < 30 || m(routes[by[n - 1]]) - m(routes[by[n]]) < 8 && top - m(routes[by[n - 1]]) >= 30)) n++; // no fold between near equals
+  return by.slice(n).filter(i => ranTag(routes[i])?.[2] !== 'ok').sort((a, b) => a - b);
+}
+const weakShut = () => { const w = weakOf(); return w.length && !openSec.has('weak') && !w.includes(sel) ? w : []; };
+const fitAll = () => { const w = weakShut(); fit(routes.filter((_, i) => !w.includes(i)).flatMap(q => q.P)); };
+// Each route has its own color on the map and around its number. The picked one is black, over its path, sidewalk and street colors.
+const LINES = [['#5b3fc4', '#a893ff'], ['#d97706', '#ffab40'], ['#c7168c', '#ff74cb'], ['#0e8a86', '#43cfc9'], ['#7d4a26', '#d09a72'], ['#3558d6', '#86a2ff'], ['#6b7a00', '#c3d23c'], ['#a3123a', '#ff7f9d']], lineCol = i => LINES[i % LINES.length][+dark()];
+const badge = (p, i) => { const on = i === sel, C = COL(); dot(p[0], p[1], on ? 12 : 11, on ? C.ink : C.bg, on ? C.bg : lineCol(i)); cx.fillStyle = on ? C.bg : C.ink; cx.font = '700 12px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(String(i + 1), sx(p[0]), sy(p[1]) + .5); };
+// "out and back" is left off a name unless two routes would then read the same. One you drive to and one on foot are told apart by the drive column.
+function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(/,? out and back/, ''), n = cut(r); return routes.some(q => q !== r && !q.mins === !r.mins && cut(q) === n) ? label(r, i) : n; }
+const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}`; };
 function shortTable() {
-  const C = [['Match', r => match(r) ?? 0, 1, 5, r => match(r) ?? '–'], byTime() ? ['Time', r => r.miles, 0, 0, r => dur(r.miles * S.pace)] : ['Miles', r => r.miles, 0, 0, r => r.miles.toFixed(1)], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins || 0, 0, 0, r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Climb', r => r.climb, 0, 0, r => Math.round(r.climb) + ' ft'], ['Stops a mile', stopsPer, -1, 1, r => stopsPer(r) < .05 ? '0' : stopsPer(r).toFixed(1)]];
-  // green and amber only where the routes really differ
-  const tone = ([n, v, g, t], r) => { const V = routes.map(v), hi = Math.max(...V), lo = Math.min(...V), d = (g > 0 ? hi - v(r) : v(r) - lo) / (hi - lo); return !g || hi - lo < t ? '' : d <= .12 ? 'ok' : d >= .88 ? 'bad' : ''; };
-  const seen = WAYS.filter((_, i) => routes.some(r => wayLen(r, i) > 25)); return `<p class="wkey">${seen.map(w => `<span>${sq(w[1])}${{ 'Sidewalk unknown': 'Unknown', 'In the street': 'Street' }[w[0]] || w[0]}</span>`).join('')}${routes.some(r => crowds(r).length) ? `<span><i class="sq thin" style="background:${CROWD}"></i>Likely crowded</span>` : ''}</p><table class="cmp"><thead><tr>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}</tr></thead>${routes.map((r, i) => { const c = carNote(r), w = crowdLen(r), rv = ranTag(r), s = [...(rv ? [rv] : []), ...(shutDark(r) ? [[0, 'Closes at sunset', 'bad']] : []), ...(c ? [[0, c, 'bad']] : []), ...(w > 250 ? [[0, `Likely crowded for ${mi(w)}`, 'bad']] : [])]; const known = r.trail > .3 && short(r.trailName)?.[3]; if (w <= 250 && known && known !== 'Crowds unknown') s.push([0, known, 'bad']); const low = lowWhy(r); if (low) s.splice((shutDark(r) ? 1 : 0) + (rv ? 1 : 0), 0, [0, low, 'bad']); if (s.length < 2 && !low) { const z = standout(r); if (z) s.push(z); } s.length = Math.min(2, s.length); const on = i === sel ? 'on' : ''; return `<tbody class="${on}"><tr><td colspan="${C.length}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(label(r, i))}${PICK[r.pick] ? ', recommended by runners' : ''}${s.map(z => ', ' + esc(z[1])).join('')}"><i>${i + 1}</i><span><b>${esc(label(r, i))}</b>${recIcon(r)}${s.map(z => `<small class="${z[2]}">${esc(z[1])}</small>`).join('')}</span></button></td></tr><tr>${C.map(c => `<td data-r="${i}" class="${tone(c, r)}">${c[4](r)}</td>`).join('')}</tr><tr><td colspan="${C.length}" data-r="${i}"><div class="ways">${strip(r)}<span>${waysIn(r).map(([k, l]) => `<span>${sq(WAYS[k][1])}${wayPct(r, l)}</span>`).join('')}</span></div></td></tr></tbody>`; }).join('')}</table>`;
+  const n1 = v => v < .05 ? '0' : v.toFixed(1), C = [byTime() ? ['Time', r => dur(r.miles * S.pace)] : ['Miles', r => r.miles.toFixed(1)], ...(routes.some(r => r.mins) ? [['Drive min', r => r.mins || '–']] : []), ['Climb ft', r => Math.round(r.climb)], ['Stops/mi', r => n1(stopsPer(r))]], weak = weakOf(), open = weak.length && !weakShut().length;
+  const cols = `<colgroup><col style="width:38px">${C.map(() => `<col style="width:${C.length > 3 ? 15 : 18}%">`).join('')}<col></colgroup>`, row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i);
+    return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td colspan="${C.length + 2}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}, ${match(r) ?? 'no'} match${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span><em class="${low ? 'bad' : 'ok'}">${match(r) ?? '–'}</em></button></td></tr><tr class="nums"><td data-r="${i}"></td>${C.map(c => `<td data-r="${i}">${c[1](r)}</td>`).join('')}<td data-r="${i}" class="watch"><span>${esc(w)}</span></td></tr><tr><td data-r="${i}"></td><td colspan="${C.length + 1}" data-r="${i}">${bar(r)}</td></tr></tbody>`; };
+  const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), hi = Math.max(...weak.map(i => match(routes[i]) ?? 0)), n = weak.length;
+  return `<table class="cmp">${cols}<thead><tr><th></th>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}<th scope="col" class="watch">Watch for</th></tr></thead>${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, match ${hi}${n > 1 ? ' and under' : ''}</span><span class="open1">${n} weaker match${n > 1 ? 'es' : ''}</span></summary><table class="cmp">${cols}${weak.map(row).join('')}</table></details>` : ''}`;
 }
+view.addEventListener('click', e => {
+  if (!e.target.closest('.weak>summary')) return; e.preventDefault(); const auto = panelAuto(), w = weakOf(); if (weakShut().length) openSec.add('weak'); else { openSec.delete('weak'); if (w.includes(sel)) sel = routes.findIndex((_, i) => !w.includes(i)); }
+  const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y; if (auto) panelFit(); draw();
+});
 // ---- website only: names that say where a route goes and what shape it is, and never the same name twice in one list.
 // What the route runs through, longest first: parks, then named trails outside them, then neighborhoods.
 function areasOf(r) {
@@ -998,14 +1017,13 @@ function farView() {
   const L = farList().slice(0, 12);
   view.innerHTML = `<div class="row sp"><h1>Trails to drive to</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Within about ${S.mins} min of ${esc(S.startName)}, best first. Drive times are estimates.</p>${far.err ? `<p class="w" role="alert">${far.err}</p><button class="alt" data-w="faragain" style="width:100%">Try again</button>` : !far.L ? '<p>Searching for trails…</p>' : L.length ? `<ul class="list">${L.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>${[t.m + ' min drive', t.mi + ' mi', kind(t)].filter(Boolean).join(', ')}</li>`).join('')}</ul>` : '<p>No long trails recorded that close.</p>'}`;
 }
-// Everything in reach, best first: finished routes with their match, and farther trails with an estimate.
+// Farther trails that aren't mapped yet, under the routes, with an estimated match.
 function reachBox() {
   if (!S.drive || !REG[S.region].dyn || R()?.wk) return ''; if (far.err) return `<p class="dim">${far.err} <button class="txt" data-w="faragain">Try again</button></p>`; if (!far.L) return '<p class="dim" id="farwait">Looking for trails farther out…</p>';
-  const F = farList().slice(0, 6); if (!F.length) return ''; const L = [...routes.map((r, i) => ({ r, i, g: match(r) ?? 0 })), ...F.map(t => ({ t, g: t.g }))].sort((a, b) => b.g - a.g); while (L.length > 8) L.splice(L.findLastIndex(z => z.t || z.r.mins), 1); // routes on foot stay
-  return `<div class="box"><b>Best first</b><ul class="list">${L.map(({ r, i, t, g }) => r ? `<li><button class="txt" data-ro="${i}">${recIcon(r)}${i + 1}. ${esc(label(r, i))}</button><br>${g} match, ${r.mins ? r.mins + ' min drive' : 'on foot'}</li>` : `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${g} match, ${t.m} min drive, ${[t.mi + ' mi', t.s?.join(' and ')].filter(Boolean).join(', ')}</li>`).join('')}</ul><p class="dim">“About” means not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>`;
+  const F = farList().slice(0, 5); return F.length ? `<div class="box"><b>Trails farther out</b><ul class="list">${F.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${t.g} match, ${t.m} min drive, ${[t.mi + ' mi', t.s?.join(' and ')].filter(Boolean).join(', ')}</li>`).join('')}</ul><p class="dim">Not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>` : '';
 }
 async function mixLoops() {
-  if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litNote(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
+  if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
   const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();
@@ -1015,7 +1033,7 @@ async function mixLoops() {
     const must = [...[...A].sort(by).slice(0, 2), ...[...C].sort(by).slice(0, 1)], L = [...must, ...[...A, ...C].sort(by).filter(q => !must.includes(q)).slice(0, 5 - must.length)].sort(by); // always the best two on foot and the best drive
     if (!L.length && !rec.length && !liked.length) { msg = foot.error; go('plan'); return; }
     routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
-    if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
+    if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }
 async function farPick(t) {
@@ -1570,7 +1588,7 @@ function panelSet(px) { sheetEl.classList.toggle('sized', px != null); if (px !=
 const panelMax = () => $('#app').clientHeight - 150;
 function panelH() { const f = panelAt[screen]; panelSet(f ? Math.max(PMIN, Math.min(panelMax(), f * $('#app').clientHeight)) : null); }
 // Frame whatever this screen is about: the whole route, the part of a workout, or every route in the list.
-function panelFit() { if (stepping()) return stepFit(R(), true); if (screen === 'detail') return fit(pop ? slice(R(), pop.d0, pop.d1) : R().P); if (screen === 'results') return fit(routes.flatMap(q => q.P)); }
+function panelFit() { if (stepping()) return stepFit(R(), true); if (screen === 'detail') return fit(pop ? slice(R(), pop.d0, pop.d1) : R().P); if (screen === 'results') return fitAll(); }
 // True when the map still shows its own framing. A map someone has moved by hand stays where they put it.
 function panelAuto() {
   if (edit || !routes.length || screen !== 'detail' && screen !== 'results') return false; const o = [...off], s = scale; panelFit(); if (Math.abs(scale / s - 1) < .03 && Math.hypot(off[0] - o[0], off[1] - o[1]) * s < 12) return true;
@@ -1615,7 +1633,7 @@ let litOff = 0, litSaid = '';
 const autoLit = () => !S.night && Date.now() - litOff > 216e5 && darkness(S.miles), night = () => S.night || !!autoLit();
 const hm = d => clock(d).replace(/ [AP]M$/, '');
 function litNote() { const d = autoLit(); return d ? `${d.until ? `It’s dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
-const litNoted = () => litSaid ? (/\.$/.test(searched) ? ' ' : '. ') + litSaid : '';
+const litTag = () => { const d = autoLit(); return d ? `${d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`} · lit streets on` : ''; };
 function litFlip() { if (night()) { S.night = false; litOff = Date.now(); } else { S.night = true; litOff = 0; } keep(); }
 view.addEventListener('click', e => { if (e.target.closest('[data-w=litoff]')) { litFlip(); plan(); } });
 // When a route is run: at its workout's own time if it has one, or now.
@@ -1847,7 +1865,7 @@ async function placeShow(s) {
     if (s.region !== S.region && REG[s.region]) await load(s.region);
     ({ screen, sel, opening, lost, hint, searched } = s); routes = s.routes; undo = s.undo; if ((screen === 'results' || screen === 'detail') && !R()) { screen = 'plan'; opening = !S.start; }
     sec = screen === 'detail' ? s.sec : ''; $('#sheet').classList.remove('min'); render(); if (sec === 'work') stepShow(); $('#sheet').scrollTop = 0; draw();
-    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fit(routes.flatMap(q => q.P)); });
+    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fitAll(); });
   } finally { pathMove = false; }
 }
 // What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.

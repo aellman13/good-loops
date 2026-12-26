@@ -23,14 +23,14 @@ async function finEnds() {
 }
 async function oneLoops() {
   if (S.fk === 'spot' && !S.fspot) return pickFin(); if (!await enough()) return;
-  busy = true; msg = ''; lost = []; render(); litSaid = litNote(); const tok = ++hintTok, o = prefs(), say = t => { const b = view.querySelector('.go'); if (b && busy) b.textContent = t; }; hint = []; o.places = undefined;
+  busy = true; msg = ''; lost = []; render(); litSaid = litTag(); const tok = ++hintTok, o = prefs(), say = t => { const b = view.querySelector('.go'); if (b && busy) b.textContent = t; }; hint = []; o.places = undefined;
   const fail = t => { busy = false; msg = t; go('plan'); }, kind = FINS.find(f => f[0] === S.fk); let ends;
   try { if (S.fk === 'station' && !M.stations && !RIDES[S.region]) say('Looking up stations…'); ends = await finEnds(); } catch { return tok === hintTok && fail(navigator.onLine ? 'The free map server is busy, so stations didn’t load. Try again in a minute, or pick another finish.' : 'Finding stations here needs a signal the first time.'); }
   if (tok !== hintTok) return; if (!ends.length) return fail({ station: 'No stations on this map. Try a café or pick a place.', cafe: 'No cafés recorded on this map. Try another finish.', trail: 'No trail parking recorded on this map. Try another finish.' }[S.fk]);
   try {
     const r = await ask('oneway', { o: { ...o, ends, fixed: S.fk === 'spot' } }, p => say(`Comparing routes… ${Math.round(p * 100)}%`)); busy = false; if (tok !== hintTok) return; if (r.error) return fail(r.error);
-    routes = r.routes.map(q => take(q, q)); mixRan([]); sel = 0; undo = []; searched = `One way from ${S.startName} to ${S.fk === 'spot' ? S.fspot.n : kind[2]}.${r.need ? ` The shortest good way there is ${r.need.toFixed(1)} mi, so these are longer than you asked.` : ''}`; go('results');
-    if (r.risky) tip('No clean route there. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
+    routes = r.routes.map(q => take(q, q)); mixRan([]); sel = 0; undo = []; searched = `${r.need ? `The shortest good way there is ${r.need.toFixed(1)} mi, so these are longer than you asked.` : ''}`; go('results');
+    if (r.risky) tip('No clean route there. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { fail('Something broke while comparing routes. Try again.'); }
 }
 // ---- on a route

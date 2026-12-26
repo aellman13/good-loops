@@ -18,7 +18,7 @@ let litOff = 0, litSaid = '';
 const autoLit = () => !S.night && Date.now() - litOff > 216e5 && darkness(S.miles), night = () => S.night || !!autoLit();
 const hm = d => clock(d).replace(/ [AP]M$/, '');
 function litNote() { const d = autoLit(); return d ? `${d.until ? `It’s dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
-const litNoted = () => litSaid ? (/\.$/.test(searched) ? ' ' : '. ') + litSaid : '';
+const litTag = () => { const d = autoLit(); return d ? `${d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`} · lit streets on` : ''; };
 function litFlip() { if (night()) { S.night = false; litOff = Date.now(); } else { S.night = true; litOff = 0; } keep(); }
 view.addEventListener('click', e => { if (e.target.closest('[data-w=litoff]')) { litFlip(); plan(); } });
 // When a route is run: at its workout's own time if it has one, or now.

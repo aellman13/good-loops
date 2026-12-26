@@ -15,25 +15,44 @@ function crowds(r) {
 const crowdLen = r => crowds(r).reduce((a, z) => a + z[1] - z[0], 0);
 const strip = r => { const T = r.cum.at(-1), at = d => (d / T * 100).toFixed(2); return `<svg class="strip" viewBox="0 0 100 14" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${waysIn(r).map(([i, l]) => `${WAYS[i][0]} ${wayPct(r, l)}`).join(', ')}">${r.under.map(z => `<rect x="${at(z[1])}" width="${at(z[2] - z[1])}" height="10" fill="${WAYS[wayOf(z[0])][1]}"/>`).join('')}${crowds(r).map(([a, b]) => `<rect x="${at(a)}" y="11.5" width="${at(b - a)}" height="2.5" fill="${CROWD}"/>`).join('')}</svg>`; };
 const CROWD = '#e09a00', sq = c => `<i class="sq" style="background:${c}"></i>`;
-// Street running and crossings of big roads with no light are one kind of trouble, so they share one note.
-function carNote(r) {
-  const o = [], road = und(r, 4), X = [...new Map(r.xings.filter(z => z.risk === 2).map(z => [Math.round(z.x / 30) + ',' + Math.round(z.y / 30), z])).values()];
-  if (road > 25) o.push(mi(road) + ' in the street'); if (X.length) o.push(X.length > 1 ? `${X.length} risky crossings` : `crosses ${X[0].name.replace(/^The /, 'the ')}, no light`); return cap(o.join(', ') || ' ').trim();
-}
-// v: the number, t: how far from the middle of the group stands out, g: which way is better, hi and lo: how to say it.
+// The thin bar in the list: no crowd marks, rounded ends, and stretches with nothing recorded left out unless they add up.
+const bar = r => { const T = r.cum.at(-1), un = wayLen(r, 2) / T > .03, main = WAYS[waysIn(r).filter(z => z[0] !== 2).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 2][1], at = d => (d / T * 100).toFixed(2); return `<svg class="bar" viewBox="0 0 100 10" preserveAspectRatio="none" shape-rendering="crispEdges" role="img" aria-label="${waysIn(r).map(([i, l]) => `${WAYS[i][0]} ${wayPct(r, l)}`).join(', ')}">${r.under.map(z => { const w = wayOf(z[0]); return `<rect x="${at(z[1])}" width="${at(z[2] - z[1])}" height="10" fill="${w === 2 ? un ? '#b9a6dc' : main : WAYS[w][1]}"/>`; }).join('')}</svg>`; };
+// What to watch for, worst first, in a few words. One per route; the route's own page has the rest.
+const BRIEF = { 'Busy on nice weekends': 'Busy weekends', 'Popular with walkers': 'Many walkers', 'Steady local use': 'Some walkers' };
 const NOTES = [
-  { v: r => outOf10(r, 'Scenery'), t: 2.5, g: 1, hi: () => 'Best scenery', lo: () => 'Plain views' },
-  { v: r => r.loud * 100, t: 20, g: -1, hi: r => pc(r.loud) + ' beside a highway' },
-  { v: r => outOf10(r, 'Good footing'), t: 2, g: 1, lo: () => 'Rougher footing' },
-  { v: r => r.turns.length, t: 12, g: -1, hi: r => r.turns.length + ' turns' }
+  { v: r => r.loud * 100, t: 20, say: r => pc(r.loud) + ' by a highway' },
+  { v: r => 10 - outOf10(r, 'Good footing'), t: 2, say: () => 'Rougher footing' },
+  { v: r => r.turns.length, t: 12, say: r => r.turns.length + ' turns' }
 ];
 const middle = L => { const a = [...L].sort((x, y) => x - y), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
-function standout(r) {
-  let b = null; for (const f of NOTES) { const V = routes.map(f.v), v = f.v(r), d = (v - middle(V)) / f.t, say = d > 0 ? f.hi : f.lo; if (!say || Math.abs(d) < 1 || say === NOTES[0].hi && V.some((z, i) => routes[i] !== r && z >= v)) continue; if (!b || Math.abs(d) > b[0]) b = [Math.abs(d), say(r), d * f.g > 0 ? 'ok' : 'bad']; } return b;
+function watchFor(r) {
+  const rv = ranTag(r), road = und(r, 4), X = new Set(r.xings.filter(z => z.risk === 2).map(z => Math.round(z.x / 30) + ',' + Math.round(z.y / 30))).size, w = crowdLen(r), known = r.trail > .3 && short(r.trailName)?.[3];
+  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (road > 25) return mi(road) + ' in the street'; if (X) return X > 1 ? X + ' risky crossings' : 'Risky crossing';
+  const low = lowWhy(r).replace('beside', 'by'); if (low) return low; if (w > 250) return `Crowds for ${mi(w)}`; if (known && known !== 'Crowds unknown') return BRIEF[known] || known;
+  const far = NOTES.map(f => [(f.v(r) - middle(routes.map(f.v))) / f.t, f]).sort((a, b) => b[0] - a[0])[0]; return far[0] >= 1 ? far[1].say(r) : stopsPer(r) >= 4 ? `${Math.round(stopsPer(r))} stops a mile` : '';
 }
+// ---- weak matches fold away, on the map too: 30 or more below the best. Two routes always show, with any that score close to the second, and so does one you liked.
+function weakOf() {
+  if (screen !== 'results' && screen !== 'detail' || R()?.wk || routes.length < 3) return []; const m = r => match(r) ?? 0, by = routes.map((r, i) => i).sort((a, b) => m(routes[b]) - m(routes[a]) || a - b), top = m(routes[by[0]]);
+  let n = 2; while (n < by.length && (top - m(routes[by[n]]) < 30 || m(routes[by[n - 1]]) - m(routes[by[n]]) < 8 && top - m(routes[by[n - 1]]) >= 30)) n++; // no fold between near equals
+  return by.slice(n).filter(i => ranTag(routes[i])?.[2] !== 'ok').sort((a, b) => a - b);
+}
+const weakShut = () => { const w = weakOf(); return w.length && !openSec.has('weak') && !w.includes(sel) ? w : []; };
+const fitAll = () => { const w = weakShut(); fit(routes.filter((_, i) => !w.includes(i)).flatMap(q => q.P)); };
+// Each route has its own color on the map and around its number. The picked one is black, over its path, sidewalk and street colors.
+const LINES = [['#5b3fc4', '#a893ff'], ['#d97706', '#ffab40'], ['#c7168c', '#ff74cb'], ['#0e8a86', '#43cfc9'], ['#7d4a26', '#d09a72'], ['#3558d6', '#86a2ff'], ['#6b7a00', '#c3d23c'], ['#a3123a', '#ff7f9d']], lineCol = i => LINES[i % LINES.length][+dark()];
+const badge = (p, i) => { const on = i === sel, C = COL(); dot(p[0], p[1], on ? 12 : 11, on ? C.ink : C.bg, on ? C.bg : lineCol(i)); cx.fillStyle = on ? C.bg : C.ink; cx.font = '700 12px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(String(i + 1), sx(p[0]), sy(p[1]) + .5); };
+// "out and back" is left off a name unless two routes would then read the same. One you drive to and one on foot are told apart by the drive column.
+function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(/,? out and back/, ''), n = cut(r); return routes.some(q => q !== r && !q.mins === !r.mins && cut(q) === n) ? label(r, i) : n; }
+const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}`; };
 function shortTable() {
-  const C = [['Match', r => match(r) ?? 0, 1, 5, r => match(r) ?? '–'], byTime() ? ['Time', r => r.miles, 0, 0, r => dur(r.miles * S.pace)] : ['Miles', r => r.miles, 0, 0, r => r.miles.toFixed(1)], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins || 0, 0, 0, r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Climb', r => r.climb, 0, 0, r => Math.round(r.climb) + ' ft'], ['Stops a mile', stopsPer, -1, 1, r => stopsPer(r) < .05 ? '0' : stopsPer(r).toFixed(1)]];
-  // green and amber only where the routes really differ
-  const tone = ([n, v, g, t], r) => { const V = routes.map(v), hi = Math.max(...V), lo = Math.min(...V), d = (g > 0 ? hi - v(r) : v(r) - lo) / (hi - lo); return !g || hi - lo < t ? '' : d <= .12 ? 'ok' : d >= .88 ? 'bad' : ''; };
-  const seen = WAYS.filter((_, i) => routes.some(r => wayLen(r, i) > 25)); return `<p class="wkey">${seen.map(w => `<span>${sq(w[1])}${{ 'Sidewalk unknown': 'Unknown', 'In the street': 'Street' }[w[0]] || w[0]}</span>`).join('')}${routes.some(r => crowds(r).length) ? `<span><i class="sq thin" style="background:${CROWD}"></i>Likely crowded</span>` : ''}</p><table class="cmp"><thead><tr>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}</tr></thead>${routes.map((r, i) => { const c = carNote(r), w = crowdLen(r), rv = ranTag(r), s = [...(rv ? [rv] : []), ...(shutDark(r) ? [[0, 'Closes at sunset', 'bad']] : []), ...(c ? [[0, c, 'bad']] : []), ...(w > 250 ? [[0, `Likely crowded for ${mi(w)}`, 'bad']] : [])]; const known = r.trail > .3 && short(r.trailName)?.[3]; if (w <= 250 && known && known !== 'Crowds unknown') s.push([0, known, 'bad']); const low = lowWhy(r); if (low) s.splice((shutDark(r) ? 1 : 0) + (rv ? 1 : 0), 0, [0, low, 'bad']); if (s.length < 2 && !low) { const z = standout(r); if (z) s.push(z); } s.length = Math.min(2, s.length); const on = i === sel ? 'on' : ''; return `<tbody class="${on}"><tr><td colspan="${C.length}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(label(r, i))}${PICK[r.pick] ? ', recommended by runners' : ''}${s.map(z => ', ' + esc(z[1])).join('')}"><i>${i + 1}</i><span><b>${esc(label(r, i))}</b>${recIcon(r)}${s.map(z => `<small class="${z[2]}">${esc(z[1])}</small>`).join('')}</span></button></td></tr><tr>${C.map(c => `<td data-r="${i}" class="${tone(c, r)}">${c[4](r)}</td>`).join('')}</tr><tr><td colspan="${C.length}" data-r="${i}"><div class="ways">${strip(r)}<span>${waysIn(r).map(([k, l]) => `<span>${sq(WAYS[k][1])}${wayPct(r, l)}</span>`).join('')}</span></div></td></tr></tbody>`; }).join('')}</table>`;
+  const n1 = v => v < .05 ? '0' : v.toFixed(1), C = [byTime() ? ['Time', r => dur(r.miles * S.pace)] : ['Miles', r => r.miles.toFixed(1)], ...(routes.some(r => r.mins) ? [['Drive min', r => r.mins || '–']] : []), ['Climb ft', r => Math.round(r.climb)], ['Stops/mi', r => n1(stopsPer(r))]], weak = weakOf(), open = weak.length && !weakShut().length;
+  const cols = `<colgroup><col style="width:38px">${C.map(() => `<col style="width:${C.length > 3 ? 15 : 18}%">`).join('')}<col></colgroup>`, row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i);
+    return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td colspan="${C.length + 2}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}, ${match(r) ?? 'no'} match${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span><em class="${low ? 'bad' : 'ok'}">${match(r) ?? '–'}</em></button></td></tr><tr class="nums"><td data-r="${i}"></td>${C.map(c => `<td data-r="${i}">${c[1](r)}</td>`).join('')}<td data-r="${i}" class="watch"><span>${esc(w)}</span></td></tr><tr><td data-r="${i}"></td><td colspan="${C.length + 1}" data-r="${i}">${bar(r)}</td></tr></tbody>`; };
+  const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), hi = Math.max(...weak.map(i => match(routes[i]) ?? 0)), n = weak.length;
+  return `<table class="cmp">${cols}<thead><tr><th></th>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}<th scope="col" class="watch">Watch for</th></tr></thead>${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, match ${hi}${n > 1 ? ' and under' : ''}</span><span class="open1">${n} weaker match${n > 1 ? 'es' : ''}</span></summary><table class="cmp">${cols}${weak.map(row).join('')}</table></details>` : ''}`;
 }
+view.addEventListener('click', e => {
+  if (!e.target.closest('.weak>summary')) return; e.preventDefault(); const auto = panelAuto(), w = weakOf(); if (weakShut().length) openSec.add('weak'); else { openSec.delete('weak'); if (w.includes(sel)) sel = routes.findIndex((_, i) => !w.includes(i)); }
+  const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y; if (auto) panelFit(); draw();
+});
