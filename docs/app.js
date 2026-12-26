@@ -376,7 +376,7 @@ async function loadMap(id) {
 }
 window.__set = (x, y, s) => { off = [x, y]; scale = s; draw(); };
 // ---- website only: small shared pieces for the look in controls.css
-const BI = { back: 'M15 5l-7 7 7 7', gps: 'M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22', save: 'M7 4h10v16l-5-4-5 4z', tree: 'M12 3l6 9h-3l4 6H5l4-6H6zM12 18v3', watch: 'M12 7a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 10.5v3.5M9.5 3.5h5M18 7l1.3-1.3', find: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M15 15l5 5', trip: 'M5 8.5h14v11H5zM9 8.5V5h6v3.5', link: 'M12 15V4M8 7.5L12 3.5l4 4M6 12v8h12v-8', swap: 'M4 8.5h15M15.5 5L19 8.5L15.5 12M20 15.5H5M8.5 12L5 15.5L8.5 19', bin: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13', map: 'M4 6.5l5-2l6 2l5-2v13l-5 2l-6-2l-5 2zM9 4.5v13M15 6.5v13', tune: 'M4 8h8M17.5 8H20M4 16h2.5M12 16h8M14.7 5.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M9.2 13.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4', down: 'M6 9l6 6 6-6', edit: 'M4 20l1-4L16 5l3 3L8 19z' };
+const BI = { tick: 'M5 12.5l4.5 4.5L19 7.5', plus: 'M12 5v14M5 12h14', x: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7', gps: 'M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22', save: 'M7 4h10v16l-5-4-5 4z', tree: 'M12 3l6 9h-3l4 6H5l4-6H6zM12 18v3', watch: 'M12 7a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 10.5v3.5M9.5 3.5h5M18 7l1.3-1.3', find: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M15 15l5 5', trip: 'M5 8.5h14v11H5zM9 8.5V5h6v3.5', link: 'M12 15V4M8 7.5L12 3.5l4 4M6 12v8h12v-8', swap: 'M4 8.5h15M15.5 5L19 8.5L15.5 12M20 15.5H5M8.5 12L5 15.5L8.5 19', bin: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13', map: 'M4 6.5l5-2l6 2l5-2v13l-5 2l-6-2l-5 2zM9 4.5v13M15 6.5v13', tune: 'M4 8h8M17.5 8H20M4 16h2.5M12 16h8M14.7 5.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M9.2 13.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4', down: 'M6 9l6 6 6-6', edit: 'M4 20l1-4L16 5l3 3L8 19z' };
 const bi = n => `<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="${BI[n]}"/></svg>`;
 // the colored part of a slider follows the thumb
 const fillBar = e => e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min));
@@ -652,7 +652,7 @@ async function boot() {
 }
 function openView() {
   view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">${bi('trip')}Plan a trip</button><button class="txt" data-a="saved">${bi('save')}Saved</button></div>
-  <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin:10px 0">${bi('find')}Search a town or address</button>${whereList(spotsKept().length ? 'Saved places and maps' : 'Maps on this phone')}`;
+  <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin:10px 0">${bi('find')}Search a town or address</button>${whereBtn(spotsKept().length ? `Saved places (${spotsKept().length})` : 'Maps on this phone', 'alt pickb')}`;
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
@@ -664,15 +664,27 @@ async function enough() {
   for (const [id, p] of Object.entries(saved.places)) if (p.region === old) { const k = oldO; if (k) { const q = toXY(p.y / k[3] + k[1], p.x / k[2] + k[0]); store.put('places', id, { ...p, x: q[0], y: q[1], region: S.region }); } }
   keep(); if (!usedMap(old)) dropMap(old); return true;
 }
-// Saved places and maps share one dropdown, so a long list never pushes the screen down. Near me always stays beside it.
+// Saved places and maps share one menu, so a long list never pushes the screen down. Near me always stays beside it.
 const spotsKept = () => Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null).sort((a, b) => (b[1].region === S.region) - (a[1].region === S.region) || a[1].n.localeCompare(b[1].n));
-function whereList(first, extra = '') {
-  const here = screen === 'plan' && !opening, P = spotsKept().filter(([, p]) => !(here && p.region === S.region && same(p))), T = [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT)).filter(k => !here || k !== S.region), opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
-  return `<select id="where" aria-label="Where to run from"><option value="" selected>${esc(first)}</option>${P.length ? `<optgroup label="Your places">${P.map(([id, p]) => opt('p:' + id, p.n + (REG[p.region] && p.region !== S.region ? ', ' + REG[p.region].n : ''))).join('')}</optgroup>` : ''}${T.length ? `<optgroup label="Maps on this phone">${T.map(k => opt('t:' + k, REG[k].n)).join('')}</optgroup>` : ''}${extra}</select>`;
+const whereBtn = (word, cls) => `<button class="${cls}" id="where" aria-haspopup="dialog">${bi('save')}<b>${esc(word)}</b>${bi('down')}</button>`;
+const startRow = () => `<div class="strt"><button class="near" data-w="here" aria-pressed="${!!S.auto}">${bi('gps')}Near me</button>${whereBtn(S.startName, 'near pickb')}</div>`;
+let whereRid = null; // the place whose bin was tapped once
+function whereMenu() {
+  const here = screen === 'plan' && !opening, P = spotsKept(), now = p => here && p.region === S.region && same(p), T = [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT)), kept = P.some(([, p]) => now(p));
+  const go = (v, icon, t, sub, on) => `<button class="wgo" data-wh="${esc(v)}" ${on ? 'aria-current="true"' : ''}>${bi(icon)}<span><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span>${on ? bi('tick') : ''}</button>`;
+  $('#wmenu').innerHTML = `<div class="row sp"><h1 id="wmt">Start from</h1><button class="bk x" data-wx aria-label="Close">${bi('x')}</button></div><div class="wscr"><h2>Saved places</h2>${P.length ? `<ul>${P.map(([id, p]) => `<li>${go('p:' + id, 'save', p.n, REG[p.region]?.n, now(p))}<button class="wbin" data-wr="${esc(id)}" aria-label="Remove ${esc(p.n)}">${whereRid === id ? 'Remove' : bi('bin')}</button></li>`).join('')}</ul>` : '<p class="dim">None yet. Save a start and it shows up here.</p>'}${here && !kept ? `<button class="alt" data-wh="x:name">${bi('plus')}Save ${esc(S.startName)}</button>` : ''}
+  <h2>Maps on this phone</h2><ul>${T.map(k => `<li>${go('t:' + k, 'map', REG[k].n, '', here && k === S.region && !kept)}</li>`).join('')}</ul></div>`;
 }
-const startRow = () => { const kept = myPlaces().some(([, p]) => same(p)); return `<div><button class="near" data-w="here" aria-pressed="${!!S.auto}">${bi('gps')}Near me</button><span class="gv"><b>${esc(S.startName)}</b>${bi('down')}${whereList(S.startName, `<optgroup label="This start">${kept ? '<option value="x:unplace">Remove from saved places</option>' : '<option value="x:name">Save this start</option>'}</optgroup>`)}</span></div>`; };
+{ const d = document.createElement('dialog'); d.id = 'wmenu'; d.setAttribute('aria-labelledby', 'wmt'); document.body.append(d);
+  view.addEventListener('click', e => { if (!e.target.closest('#where')) return; whereRid = null; whereMenu(); d.showModal(); });
+  addEventListener('popstate', () => d.close());
+  d.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) { if (e.target === d) d.close(); return; } const q = b.dataset; if ('wx' in q) return d.close();
+    if (q.wr) { if (whereRid !== q.wr) whereRid = q.wr; else { store.del('places', q.wr); whereRid = null; render(); } const at = d.querySelector('.wscr').scrollTop; whereMenu(); d.querySelector('.wscr').scrollTop = at; return d.querySelector(`[data-wr="${CSS.escape(q.wr)}"]`)?.focus(); }
+    if (!q.wh) return; d.close(); if (b.getAttribute('aria-current')) return; const [, k, id] = q.wh.match(/^(.):(.*)$/); naming = false; if (k === 'x') { naming = true; plan(); return $('#pn')?.focus(); } k === 'p' ? toSpot(id) : toTown(id);
+  });
+}
 function toTown(id) { going++; opening = false; S.auto = false; keep(); id === S.region ? render() : load(id); }
-view.addEventListener('change', e => { if (e.target.id !== 'where' || !e.target.value) return; const [, k, id] = e.target.value.match(/^(.):(.*)$/); naming = false; if (id === 'name') { naming = true; plan(); return $('#pn')?.focus(); } if (id === 'unplace') { const z = myPlaces().find(([, p]) => same(p)); if (z) store.del('places', z[0]); return plan(); } k === 'p' ? toSpot(id) : toTown(id); });
 const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}${m.cars ? `, with ${m.cars} federal traffic counts` : ''}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">${bi('bin')}Delete</button>`}</li>`).join('')}</ul>` : '';
 view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'else') $('#q').focus(); if (a === 'delmap') dropMap(b.dataset.id).then(render); });
 // Search anywhere. One request per tap on the button, as the free address service asks.
