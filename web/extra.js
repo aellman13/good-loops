@@ -145,18 +145,47 @@ function setPins(r, job) {
   pinsOf = r; draw();
 }
 function drawPics() {
-  pinHits = []; if (screen !== 'detail' || pinsOf !== R() || edit) return;
+  pinHits = []; const r = screen === 'detail' && R(); if (!r || edit) return;
+  if (r.spot) { const X = sx(r.P[0][0]), Y = sy(r.P[0][1]); pinHits.push([X, Y, 12, null]); cx.font = '700 12.5px Barlow,sans-serif'; const t = 'Park here', w = cx.measureText(t).width + 14, left = X + 16 + w > vw - 62, a = left ? X - 16 - w : X + 16; cx.beginPath(); cx.roundRect(a, Y - 11, w, 22, 11); cx.fillStyle = '#d22a20'; cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, a + 7, Y + .5); pinHits.push([a + w / 2, Y, w / 2, null]); }
+  if (pinsOf !== r) return drawGround(r);
   // photos first so they win the room, then Street View dots where there is space
   for (const p of [...pins.filter(p => p.z), ...pins.filter(p => p.sv)]) {
-    const X = sx(p.x), Y = sy(p.y), rad = p.z ? 17 : 11; if (X < -20 || Y < -20 || X > vw + 20 || Y > vh + 20 || pinHits.some(h => Math.hypot(h[0] - X, h[1] - Y) < h[2] + rad + 3)) continue; pinHits.push([X, Y, rad, p]);
+    const X = sx(p.x), Y = sy(p.y), rad = p.z ? 13 : 10; if (X < -20 || Y < -20 || X > vw + 20 || Y > vh + 20 || pinHits.some(h => Math.hypot(h[0] - X, h[1] - Y) < h[2] + rad + 3)) continue; pinHits.push([X, Y, rad, p]);
     cx.save(); cx.beginPath(); cx.arc(X, Y, rad, 0, 7); cx.fillStyle = p.z ? '#fff' : '#13201b'; cx.shadowColor = 'rgba(0,0,0,.35)'; cx.shadowBlur = 5; cx.fill(); cx.shadowBlur = 0;
     if (p.z && p.img?.complete && p.img.naturalWidth) { cx.clip(); const w = p.img.naturalWidth, h = p.img.naturalHeight, s = Math.min(w, h); cx.drawImage(p.img, (w - s) / 2, (h - s) / 2, s, s, X - rad, Y - rad, rad * 2, rad * 2); }
     cx.restore(); cx.beginPath(); cx.arc(X, Y, rad, 0, 7); cx.lineWidth = 2.5; cx.strokeStyle = '#fff'; cx.stroke();
     if (p.sv) { cx.beginPath(); cx.arc(X, Y - 2.5, 3, 0, 7); cx.moveTo(X - 5, Y + 6.5); cx.quadraticCurveTo(X, Y - 1.5, X + 5, Y + 6.5); cx.fillStyle = '#fff'; cx.fill(); }
   }
+  drawGround(r);
 }
+// The row of small photos on the route page itself, in mile order, then a tile for each Street View spot.
+function thumbs(r, job) {
+  const el = $('#rtpics'); if (!el || R() !== r) return; const L = picList(job), sv = svSpots(r), x = el.scrollLeft;
+  el.innerHTML = L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-t="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>');
+  el.scrollLeft = x;
+}
+view.addEventListener('click', e => { const b = e.target.closest('[data-svt]'); if (!b) return; const [la, lo, h] = b.dataset.svt.split(',').map(Number); openSV(la, lo, h, b.dataset.t); });
+// Names each kind of ground beside its longest stretch of the route, so the colors need no key.
+function drawGround(r) {
+  const T = r.cum.at(-1), far = r.ob ? T / 2 : T, best = new Map(); for (const z of r.under) { const a = z[1], b = Math.min(z[2], far); if (b - a > (best.get(z[0])?.[1] ?? 0) && (b - a) * scale > 46) best.set(z[0], [(a + b) / 2, b - a]); }
+  cx.font = '600 12.5px Barlow,sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'left';
+  const sh = r.trail > .3 && short(r.trailName), u = surfaces(r), one = sh && u[0] && u[0][1] / T > .85; // the same name the tag under the chart uses
+  for (const [i, [d]] of [...best].sort((a, b) => b[1][1] - a[1][1]).slice(0, 3)) {
+    const t = one && sh[2] !== 'Mixed surface' ? sh[2] : UNAME[i], w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
+    // try each side of the line, then further along it
+    const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25]].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
+    if (!spot) continue; const [a, b] = spot; pinHits.push([a + w / 2, b + 11, w / 2, null]);
+    cx.beginPath(); cx.roundRect(a, b, w, 22, 11); cx.fillStyle = 'rgba(255,255,255,.94)'; cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 4; cx.fill(); cx.shadowBlur = 0;
+    cx.beginPath(); cx.roundRect(a + 7, b + 6, 10, 10, 3); cx.fillStyle = UNDER[i][1]; cx.fill(); cx.fillStyle = '#13201b'; cx.fillText(t, a + 22, b + 11.5);
+  }
+}
+// On the route page the key lists only what this route and its map show.
+$('#keyb').addEventListener('click', () => {
+  const k = $('#key'), r = screen === 'detail' && R(); if (!r || k.hidden) return; const mark = (t, f = '#fff', c = '#13201b') => `<svg width="40" height="20" aria-hidden="true"><circle cx="20" cy="10" r="8" fill="${f}" stroke="${c}" stroke-width="${t === '!' ? 3 : 2}"/><text x="20" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="${f === '#fff' ? '#13201b' : '#fff'}">${t}</text></svg>`, row = (a, b) => `<div>${a}<span>${b}</span></div>`, has = t => r.stops.some(p => p.t === t && (t !== 2 || S.coffee));
+  k.innerHTML = `<b>This route</b>${surfaces(r).map(([i]) => row(swatch(i), UNDER[i][0])).join('')}${r.xings.some(z => !z.light && z.risk === 2) ? row(mark('!', '#fff', '#d22a20'), 'No light, major or fast road') : ''}${r.xings.some(z => !z.light && z.risk === 1) ? row(mark('!', '#fff', '#e09a00'), 'No light, busy street') : ''}${r.xings.some(z => z.light) ? row('<svg width="40" height="22" aria-hidden="true"><rect x="15" y="1" width="10" height="20" rx="4" fill="#13201b"/><circle cx="20" cy="6" r="2" fill="#e2574c"/><circle cx="20" cy="11" r="2" fill="#e9b23a"/><circle cx="20" cy="16" r="2" fill="#4fbf6b"/></svg>', 'Traffic light') : ''}${r.spot ? row(mark('P', '#d22a20', '#fff'), 'Where to park') : ''}${pins.some(p => p.z) ? row(mark('', '#c9cfcc', '#fff'), 'Photo, tap to open') : ''}${pins.some(p => p.sv) ? row(mark('', '#13201b', '#fff'), 'Street View, tap to open') : ''}${[[0, 'W', 'Water fountain'], [1, 'B', 'Bathroom'], [2, 'C', 'Coffee, near the finish'], [3, 'V', 'Viewpoint']].filter(z => has(z[0])).map(z => row(mark(z[1]), z[2])).join('')}`;
+});
 // p is the tapped point on the screen. True when it opened a photo or a Street View spot.
-function pinTap(p) { const h = pinHits.map(h => [Math.hypot(h[0] - p[0], h[1] - p[1]) - h[2], h[3]]).sort((a, b) => a[0] - b[0])[0]; if (!h || h[0] > 9) return false; h[1].sv ? openSV(+h[1].sv[2], +h[1].sv[3], +h[1].sv[4], `Mile ${(h[1].d / MI).toFixed(1)}: ${h[1].sv[1]}`) : openPic(h[1].pic); return true; }
+function pinTap(p) { const h = pinHits.filter(h => h[3]).map(h => [Math.hypot(h[0] - p[0], h[1] - p[1]) - h[2], h[3]]).sort((a, b) => a[0] - b[0])[0]; if (!h || h[0] > 9) return false; h[1].sv ? openSV(+h[1].sv[2], +h[1].sv[3], +h[1].sv[4], `Mile ${(h[1].d / MI).toFixed(1)}: ${h[1].sv[1]}`) : openPic(h[1].pic); return true; }
 function openPic(i) {
   const job = picJobs.get(R()), L = job ? picList(job) : [], z = L[i]; if (!z) return; const el = $('#sv'), [a, b] = picCap(z);
   el.innerHTML = `<div class="svbar"><b>${esc(a)}</b><button class="x" aria-label="Close">×</button></div><div class="bigpic"><img src="${esc(z[1].i.thumburl)}" alt="${esc(z[1].t)}"></div><div class="piccap"><button class="alt" data-go="${i - 1}" ${i ? '' : 'disabled'} aria-label="Previous photo">‹</button><a href="${esc(z[1].i.descriptionurl)}" target="_blank" rel="noopener">${esc(b || 'Wikimedia Commons')}</a><button class="alt" data-go="${i + 1}" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Next photo">›</button></div>`;
@@ -164,7 +193,7 @@ function openPic(i) {
 }
 view.addEventListener('click', e => { const a = e.target.closest('[data-pic]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); openPic(+a.dataset.pic); });
 const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.dataset.on && R()) photos(R()); }, { root: $('#sheet'), rootMargin: '200px' });
-new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => setPins(r, job)); } follow(); }).observe(view, { childList: true });
+new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').childElementCount && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
 // ---- saved items live in this browser only, so they can be carried to another device as a file
 async function backup() { const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
 function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }

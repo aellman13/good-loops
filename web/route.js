@@ -32,7 +32,7 @@ function tags(r) {
   if (u.some(z => z[0] === 4)) o.push([sq(4) + mi(und(r, 4)) + ' on the road', 1]);
   if (one) o.push([sq(u[0][0]) + (s && s[2] !== 'Mixed surface' ? s[2] : UNAME[u[0][0]])]); else for (const [i] of u.filter(z => z[0] !== 4).slice(0, 3)) o.push([sq(i) + UNAME[i]]);
   const w = !s && r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, ''))?.w; if (s ? s[1] !== 'Width unknown' : w) o.push([s ? s[1] : (w[0] === w[1] ? w[0] : w.join(' to ')) + ' ft wide']);
-  o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']); if (r.spot) o.push(['Parking at start']); return o;
+  o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']); return o;
 }
 // Every single-number fact, for the comparison tables.
 const crossCell = r => { const b = r.xings.filter(z => !z.light).length; return r.crossings || b ? `${Math.max(r.crossings, b)}, ${b || 'none'} busy` : 'None'; };
@@ -71,9 +71,11 @@ function detail() {
   <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b><span>${wkey(FAST)}${k.kind === 'hill' ? 'Uphill' : 'Fast'}, miles ${(k.d0 / MI).toFixed(1)} to ${(Math.min(k.d1, T) / MI).toFixed(1)}</span></button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>
+  ${r.spot ? `<p class="park"><b>P</b><a href="https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Park at ${esc(r.spot)}</a><span>, ${r.mins} min drive</span></p>` : ''}
+  <div id="rtpics" class="thumbs"></div>
   <button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
-  <div class="secs">${['photos', 'cross', 'dirs', 'cond', 'park', 'more'].map(s => `<button data-sec="${s}">${SECS[s][0]}</button>`).join('')}</div>
+  <div class="secs">${['cross', 'dirs', 'cond', 'park', 'photos', 'more'].map(s => `<button data-sec="${s}">${SECS[s][0]}</button>`).join('')}</div>
   <div class="row acts"><button class="go" data-a="gpx">Send to COROS</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : 'Edit'}</button><button class="alt" data-a="save">${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
   }
   chart(r);
