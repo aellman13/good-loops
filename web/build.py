@@ -88,6 +88,8 @@ patch('app.js', [
   # fewer controls: see simple.js
   ("night: S.night, easy: S.easy, trails", "night: night(), mud: !!(screen === 'detail' && R() ? wetOf(R()) : wetHere()), easy: S.simple ? 95 : 60, trails"),
   ("['Dirt or rough', ", "['Dirt, grass or rough', "),
+  # compare side by side: seven rows from compare.js, and no second set of scores out of 10
+  ("<tbody>${col.map(([n, f]) =>", "<tbody>${cmpRows().map(([n, f]) =>"),
   ("wind: S.wind === '' ? null : +S.wind", "wind: null"),
   ("!!S.night + !!S.water", "night() + !!S.water"), (" + !S.trails + (S.wind !== '');", " + !S.trails;"),
   ("aria-pressed=\"${!!S[k]}\">${t}</button>`).join('')}</div>", "aria-pressed=\"${k === 'night' ? night() : !!S[k]}\">${t}</button>`).join('')}</div>"),
@@ -110,6 +112,7 @@ patch('app.js', [
   # the short table comes first; the full one opens under it
   ('  <div class="scroll"><table><thead><tr><th></th>', '  ${shortTable()}${reachBox()}${det("allnum", "Compare side by side", `<div class="scroll"><table><thead><tr><th></th>'),
   ("/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>", "/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}"),
+  ("${rate(r0).map(([n], k) => `<tr><td class=\"name\">${n}</td>${routes.map((r, i) => `<td data-r=\"${i}\" class=\"${i === sel ? 'on' : ''}\">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody>", "</tbody>"),
   (", r0 = R(), v = verdict(r0);", ", r0 = R();"),
   ("function go(s) { screen = s;", "function go(s) { sec = ''; screen = s;"),
   ("r.name = $('#nm').value.trim() || label(r, sel); r.note = $('#nt').value.trim();", "r.name = ($('#nm') ? $('#nm').value.trim() : r.name) || label(r, sel); r.note = $('#nt') ? $('#nt').value.trim() : r.note || '';"),

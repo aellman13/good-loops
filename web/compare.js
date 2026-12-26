@@ -65,7 +65,8 @@ function rankSay(k, r, o, up) {
 }
 const ranked = () => routes.length > 1 && routes.every((r, i) => !i || (match(routes[i - 1]) ?? 0) >= (match(r) ?? 0));
 // The line under each route: where it lost most of its points, then anything that moved it down the list without touching the score.
-const lossOf = r => { const q = r.parts; return q ? [[wayLen(r, 0) < .25 * r.cum.at(-1) ? 'little car-free path' : und(r, 4) > 150 ? 'running in the street' : 'streets between the paths', (q.ground - .4) * 4.5], [r.ob ? 'out and back' : r.laps > 1 ? 'laps' : 'repeats a stretch', q.repeat * 4.5], ['turns', q.turns * 4.5], ['crossings', q.cross * 4.5], ['traffic lights', q.lights * 4.5], ['wandering', q.detour * 4.5]].sort((x, y) => y[1] - x[1]) : []; };
+const groundWhy = r => { const T = r.cum.at(-1); return und(r, 4) > 150 ? 'running in the street' : und(r, 3) > .25 * T ? 'dirt or rough ground' : wayLen(r, 0) < .25 * T ? 'little car-free path' : und(r, 5) > .25 * T ? 'streets with no sidewalk data' : 'streets between the paths'; };
+const lossOf = r => { const q = r.parts; return q ? [[groundWhy(r), (q.ground - .4) * 4.5], [r.ob ? 'out and back' : r.laps > 1 ? 'laps' : 'repeats a stretch', q.repeat * 4.5], ['turns', q.turns * 4.5], ['crossings', q.cross * 4.5], ['traffic lights', q.lights * 4.5], ['wandering', q.detour * 4.5]].sort((x, y) => y[1] - x[1]) : []; };
 function whyRank(i) {
   const r = routes[i], q = r.parts; if (!q || ten(r) == null) return ''; const L = lossOf(r).filter((z, j) => z[1] >= .5 && (!j || z[1] >= .6)).slice(0, 2).map(z => z[0]), m = missOf(r);
   const down = [q.dist >= .03 && m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : ''].filter(Boolean);
@@ -74,7 +75,7 @@ function whyRank(i) {
 // What a route's score lost, in points, for the runner who taps the score.
 let tenOpen = -1;
 function tenWhy(r) {
-  const q = r.parts, n = ten(r), L = q ? [['Path and street quality', (q.ground - .4) * 4.5], [r.ob ? 'Out and back' : 'Repeated stretches', q.repeat * 4.5], ['Turns', q.turns * 4.5], ['Crossings', q.cross * 4.5], ['Traffic lights', q.lights * 4.5], ['Wandering', q.detour * 4.5]].filter(z => z[1] >= .15).sort((x, y) => y[1] - x[1]) : [];
+  const q = r.parts, n = ten(r), L = q ? [[cap(groundWhy(r)), (q.ground - .4) * 4.5], [r.ob ? 'Out and back' : 'Repeated stretches', q.repeat * 4.5], ['Turns', q.turns * 4.5], ['Crossings', q.cross * 4.5], ['Traffic lights', q.lights * 4.5], ['Wandering', q.detour * 4.5]].filter(z => z[1] >= .15).sort((x, y) => y[1] - x[1]) : [];
   return `<div class="s10x"><p><b>${tenSay(r)}.</b> One scale for every place, worked out from the map, not from reviews. ${n >= 9 ? 'Mostly car-free, with almost nothing to stop for.' : n >= 7 ? 'A good run with a few things against it.' : n >= 5 ? 'Runnable, with clear drawbacks.' : 'The map shows little here that is good to run on.'}</p>${L.length ? `<p class="dim">Where it lost points</p><ul>${L.map(z => `<li><span>${z[0]}</span><b>−${z[1].toFixed(1)}</b></li>`).join('')}</ul>` : ''}<p class="dim">Unlit stretches cost more when you run in the dark. Being off the distance you asked for, or a drive, moves a route down the list but doesn’t change its score.</p></div>`;
 }
 function shortTable() {
@@ -90,3 +91,7 @@ view.addEventListener('click', e => {
   if (!e.target.closest('.weak>summary')) return; e.preventDefault(); const auto = panelAuto(), w = weakOf(); if (weakShut().length) openSec.add('weak'); else { openSec.delete('weak'); if (w.includes(sel)) sel = routes.findIndex((_, i) => !w.includes(i)); }
   const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y; if (auto) panelFit(); draw();
 });
+
+// ---- "Compare side by side": the few rows runners compare routes on. The rest is on each route's own page.
+const SURF1 = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt', 'Road', 'Street', 'Path'];
+const cmpRows = () => [['Score', r => tenSay(r) || '–'], ...(byTime() ? [['Run time', r => dur(r.miles * S.pace)]] : []), ['Miles', r => r.miles.toFixed(1) + (missOf(r) ? `<br><small class="miss">${missOf(r)}</small>` : '')], ['Climb', r => Math.round(r.climb) + ' ft'], ['Car-free path', r => miSay(wayLen(r, 0))], ['Mostly on', r => { const [i, l] = surfaces(r)[0] || [6, 0]; return `${SURF1[i]}, ${pc(l / r.cum.at(-1))}`; }], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : [])];
