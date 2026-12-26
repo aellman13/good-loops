@@ -66,7 +66,7 @@ async function boot() {
 }
 function openView() {
   view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">Plan a trip</button><button class="txt" data-a="saved">Saved</button></div>
-  <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin:10px 0">Search a town or address</button>${whereBtn(spotsKept().length ? `Saved places (${spotsKept().length})` : 'Maps on this phone', 'alt pickb')}`;
+  <button class="go" data-w="here">Near me</button><div class="grp opn">${goRow('find', 'Search a town or address', '', 'data-w="else"')}${goRow('save', 'Saved places', spotsKept().length || 'None yet', 'id="where" aria-haspopup="dialog"')}</div>`;
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
@@ -80,8 +80,7 @@ async function enough() {
 }
 // Saved places and maps share one menu, so a long list never pushes the screen down. Near me always stays beside it.
 const spotsKept = () => Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null).sort((a, b) => (b[1].region === S.region) - (a[1].region === S.region) || a[1].n.localeCompare(b[1].n));
-const whereBtn = (word, cls) => `<button class="${cls}" id="where" aria-haspopup="dialog">${bi('save')}<b>${esc(word)}</b>${bi('down')}</button>`;
-const startRow = () => `<div class="strt"><button class="near" data-w="here" aria-pressed="${!!S.auto}">Near me</button>${whereBtn(S.startName, 'near pickb')}</div>`;
+const startRow = () => `<div class="strt"><span class="rl">Start</span><button class="near" data-w="here" aria-pressed="${!!S.auto}">Near me</button><button class="rowb" id="where" aria-haspopup="dialog" aria-label="Start: ${esc(S.startName)}. Saved places and maps"><b>${esc(S.startName === 'your location' ? 'Your location' : S.startName)}</b>${bi('down')}</button></div>`;
 let whereRid = null; // the place whose bin was tapped once
 function whereMenu() {
   const here = screen === 'plan' && !opening, P = spotsKept(), now = p => here && p.region === S.region && same(p), T = [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT)), kept = P.some(([, p]) => now(p));

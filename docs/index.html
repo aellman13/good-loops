@@ -107,7 +107,7 @@ details{border-top:1px solid var(--line);padding:2px 0}summary{min-height:46px;d
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:600;white-space:normal;min-width:6.5em;vertical-align:bottom}td.name{position:sticky;inset-inline-start:0;background:var(--bg);font-weight:600;white-space:normal;min-width:7em}
 @media(min-width:860px){#app{flex-direction:row-reverse}#sheet,#sheet.min{width:400px;max-height:none;height:100dvh;overflow-y:auto;padding-top:16px;box-shadow:2px 0 12px #0003}.grab{display:none}}
 /* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
-:root{--ac:light-dark(#1b7434,#58c97c);--onac:light-dark(#fff,#04150a);--ctl:light-dark(#edf1ee,#25342e);--rail:light-dark(#d5ddd8,#3a4c44);--r:14px;--ch:46px;--gap:8px}
+:root{--ac:light-dark(#1b7434,#58c97c);--onac:light-dark(#fff,#04150a);--ctl:light-dark(#edf1ee,#25342e);--rail:light-dark(#d5ddd8,#3a4c44);--r:14px;--ch:48px;--row:54px;--gap:8px}
 :focus-visible{outline-color:var(--ac)}
 button,a,summary,select{-webkit-tap-highlight-color:transparent}
 button{transition:transform .09s,background-color .15s}button:not(:disabled):active{transform:scale(.965)}
@@ -129,18 +129,21 @@ button{transition:transform .09s,background-color .15s}button:not(:disabled):act
 /* pick one of a few */
 .seg{background:var(--ctl);border-radius:var(--r);padding:4px;min-height:var(--ch);margin:var(--gap) 0}.seg button{min-height:calc(var(--ch) - 8px);border-radius:calc(var(--r) - 4px)}
 /* the plan list: one row each for start, distance, drive and finish. The picker lies invisibly over the row, so the whole row is the target */
-.grp{background:var(--ctl);border-radius:18px;padding:0 14px;margin-bottom:12px}.grp+.row{margin:-4px 0 12px}.grp>div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-top:1.5px solid var(--rail)}.grp>div:first-child{border:0}.pick>span:first-child{flex:none;color:var(--dim)}
+.grp{background:var(--ctl);border-radius:18px;padding:0 14px;margin-bottom:12px}.grp+.row{margin:-4px 0 12px}.grp>div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:var(--row);border-top:1.5px solid var(--rail)}.grp>div:first-child{border:0}.pick>span:first-child{flex:none;color:var(--dim)}
 .gv{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1;align-self:stretch}.gv b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gv .bi{color:var(--dim)}
 .grp select{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0}.grp>div:has(select:focus-visible){outline:3px solid var(--ac);outline-offset:-3px;border-radius:14px}
-.near{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;border:0;border-radius:12px;background:var(--bg);font-weight:600;padding:0 11px;margin-inline-start:-6px}.near[aria-pressed=true]{color:var(--ac)}
+.near{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;border:0;border-radius:12px;background:var(--bg);font-weight:600;padding:0 11px;margin-inline-start:-6px}.near[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 select,.in{height:var(--ch);border:1.5px solid #0000;border-radius:var(--r);background-color:var(--ctl);padding:0 14px}.in:focus{border-color:var(--ac);outline:0;background:var(--bg)}::placeholder{color:var(--dim);opacity:1}
 .top input,.top .bar button,.rail button{border-radius:var(--r)}.top input{padding:0 16px}#hits,#adjm,#lay,#key,#nav{border-radius:16px}.top input:focus{outline:2px solid var(--ac);outline-offset:0}
-/* drive: label on top, six buttons under it */
-.grp>.drv{display:block;padding:8px 0 10px}.drv>span{display:block;padding:0;font-size:16px;color:var(--dim)}.drv small{font-size:15px}.drv .seg{margin:5px -6px 0;padding:3px;min-height:0;border-radius:12px;background:var(--bg)}.drv .seg button{min-height:38px;border-radius:9px}
-/* distance: slider the full width under the number */
-.grp>.dist{flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin:0;padding:6px 0 4px}.stp{display:flex;align-items:center;gap:6px}.dist .num{text-align:center;font-size:32px;min-width:96px}.dist .num small{font-size:17px;margin-inline-start:4px}.dist input{flex:1 0 100%;width:100%}
-.step,.dist .step{width:42px;height:42px;border:0;border-radius:50%;background:var(--ctl);font-size:25px;display:grid;place-items:center;padding:0 0 3px}.grp .step{background:var(--bg)}
-.unit{width:auto;height:38px;border:0;border-radius:12px;background:var(--bg);padding:3px;grid-auto-flow:column;font-size:15px;margin-inline-start:-6px}.unit b{padding:0 10px;height:100%;border-radius:9px}
+.grp .rl,.rowb span{color:var(--dim)}.rowb{flex:1;align-self:stretch;min-width:0;min-height:inherit;display:flex;align-items:center;gap:6px;border:0;background:none;padding:0;text-align:start}.rowb:not(:disabled):active{transform:none;opacity:.6}.rowb b{flex:1;text-align:end;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rowb .bi{color:var(--dim);transition:transform .15s}.rowb[aria-expanded=true] .bi{transform:rotate(180deg)}
+.gor{gap:12px}.gor b{text-align:start}.gor .bi:first-child{color:var(--ac)}.opn{margin-top:10px}.opn>div{min-height:54px}
+/* an open row keeps its line and shows its controls under it: the big number and slider, or the six drive buttons */
+.grp>.drv,.grp>.dist{flex-wrap:wrap;gap:0;margin:0}.grp>div>.rowb[data-row]{flex:1 0 100%;min-height:var(--row)}.drv .rowb span{padding:0;font-size:16px;line-height:1.4}.drv small{font-size:15px}
+.drv .seg{flex:1 0 100%;margin:-4px -6px 10px;padding:4px;border-radius:13px;background:var(--bg)}.drv .seg button{padding:0}
+.stp{position:absolute;right:30px;top:0;height:var(--row);display:flex;align-items:center;gap:2px;pointer-events:none}.stp button{pointer-events:auto;position:relative}.stp .step::after{content:"";position:absolute;inset:-6px -3px}.dist .num{text-align:center;font-size:27px;min-width:80px}.dist .num small{font-size:16px;margin-inline-start:3px}
+.dopen{flex:1 0 100%;padding:0 0 8px}.dopen .big{display:flex;align-items:center;justify-content:space-between}.big .num{font-size:40px}.big .num small{font-size:20px}.grp .big .step{width:var(--ch);height:var(--ch);font-size:27px}.dopen input{width:100%;height:38px}.ends{display:flex;justify-content:space-between;font-size:13px;line-height:1;color:var(--dim)}
+.step,.dist .step{width:38px;height:38px;border:0;border-radius:50%;background:var(--ctl);font-size:24px;display:grid;place-items:center;padding:0 0 3px}.grp .step{background:var(--bg)}
+.unit{width:auto;height:38px;border:0;border-radius:12px;background:var(--bg);padding:3px;grid-auto-flow:column;font-size:15px;margin-inline-end:-6px}.unit b{padding:0 10px;height:100%;border-radius:9px}
 input[type=range]{appearance:none;-webkit-appearance:none;background:none;height:36px;margin:0;display:block;--stop:calc(14px + (100% - 28px)*var(--v,.5))}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) var(--stop),var(--rail) var(--stop))}
 input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) var(--stop),var(--rail) var(--stop))}
@@ -149,16 +152,16 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}input[type=range]:focus-visible{outline:0}input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--ac);outline-offset:2px}
 /* the rest: more options, layers, route buttons */
 summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-content:space-between}details>summary::-webkit-details-marker{display:none}details:not(.weak)>summary::after{content:"";width:9px;height:9px;margin-inline-end:5px;border:solid var(--dim);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open]:not(.weak)>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}#allnum summary{text-decoration:none}
-.lays{gap:6px}.lays button{border-radius:12px;min-height:44px;border-color:#0000;background:var(--ctl)}.lays [aria-pressed=true]{background:var(--bg);border-color:var(--ac)}.keyrow{border-radius:12px;min-height:44px;background:var(--ctl)}
+.lays{gap:6px}.lays button{border-radius:12px;min-height:44px;border-color:#0000;background:var(--ctl)}.lays [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.keyrow{border-radius:12px;min-height:44px;background:var(--ctl)}
 .secs{gap:6px}.secs button{height:var(--ch);padding:0 4px}.acts .go{min-height:52px}.acts .alt{min-height:52px}.acts .alt:has(.bi){gap:5px;padding:0 11px}.colb{border-radius:12px}#say{background:var(--ctl)}.tags span,.tag1,.wks{border-radius:10px}
 [data-s=plan] #sheet .row:has(>.go){gap:var(--gap)}[data-s=plan] .row>.alt[data-w=work]{min-height:52px!important}
 @media(max-width:859px){[data-s=plan] #sheet:not(.min){max-height:72dvh}}
-@media(max-height:700px){.grp>.drv{padding:5px 0 7px}.drv .seg button{min-height:36px}:root{--ch:44px}.grp>div{min-height:46px}.grp{margin-bottom:8px}.grp>.dist{padding:3px 0 0}input[type=range]{height:32px}.go,.acts .alt,.acts .go{min-height:50px}}
+@media(max-height:700px){:root{--ch:46px;--row:46px}.grp{margin-bottom:8px}input[type=range]{height:32px}.go,.acts .alt,.acts .go{min-height:50px}}
 #adj{display:inline-flex;align-items:center;gap:6px}.go:has(.bi){display:flex;align-items:center;justify-content:center;gap:9px}[data-s=plan] .row>.alt[data-w=work]{padding:0 13px}.list .txt{gap:5px;padding:0 10px}
 .list .txt{display:inline-flex;align-items:center;vertical-align:top}.pace{padding-bottom:12px}
 .wcard .alt.on{background:var(--ac);color:var(--onac)}.colb:not([aria-pressed=true]){background:var(--ctl);border-color:#0000}.wlk{align-items:center}.wlk .txt{margin:0}
 /* the start menu: saved places first, then maps. It scrolls inside itself, so many places never push the screen down */
-.strt .near{margin:0 -6px}.pickb b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pickb .bi:last-child{color:var(--dim)}.strt .pickb{flex:0 1 auto;min-width:0}.alt.pickb{display:flex;width:100%;justify-content:flex-start;gap:9px}.alt.pickb b{flex:1;text-align:start}
+.strt .near{margin:0}
 #wmenu{position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:440px;max-height:min(76dvh,620px);border:0;border-radius:22px 22px 0 0;background:var(--bg);color:var(--ink);padding:14px 16px 0;flex-direction:column;box-shadow:0 0 30px #0006}#wmenu[open]{display:flex;animation:wup .2s ease-out}@keyframes wup{from{transform:translateY(30px);opacity:.4}}#wmenu::backdrop{background:#0007}
 #wmenu .x{order:1;margin:0;padding:0}.wscr{overflow-y:auto;overscroll-behavior:contain;padding-bottom:max(18px,env(safe-area-inset-bottom))}#wmenu h2{font:600 15px/1.3 Barlow,sans-serif;color:var(--dim);margin:12px 0 6px}#wmenu ul{list-style:none;margin:0;padding:0 14px;background:var(--ctl);border-radius:18px}#wmenu li{display:flex;align-items:center;border-top:1.5px solid var(--rail)}#wmenu li:first-child{border:0}#wmenu ul+.alt{width:100%;margin-top:8px}#wmenu p+.alt{width:100%}
 .wgo{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;border:0;background:none;padding:4px 0;text-align:start}.wgo>.bi:first-child{color:var(--ac)}.wgo span{flex:1;min-width:0}.wgo b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wgo small{display:block;font-size:14px;color:var(--dim)}.wgo[aria-current] .bi:last-child{color:var(--ac);stroke-width:3}
@@ -167,6 +170,9 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 /* route buttons keep room around their words, also when Undo makes it four */
 .acts .go{flex:3 1 auto;min-width:max-content;padding:0 12px}.acts:has([data-a=undo]) .bi{display:none}.acts:has([data-a=undo]) .alt{padding:0 8px}
 .fx3>*{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;border-radius:12px}
+.secs{display:flex;gap:5px}.secs button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:4px;font-size:14px;padding:0 5px}.secs .bi{width:16px;height:16px}@media(max-width:384px){.secs .bi{display:none}}
+.go:has(>.bi){width:100%}
+.txt[data-w=backup],.txt[data-w=restore]{margin:0 6px 8px 0!important;padding:0 11px}
 </style>
 <div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet"><button class="grab" id="grab" aria-label="Expand or shrink panel"></button><div id="view"></div></main></div>
 <script src="shim.js"></script><script src="app.js"></script></body></html>

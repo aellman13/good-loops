@@ -19,5 +19,5 @@ function voiceAt(r, d) {
   if (d > T * .5) said.half = true; if (said.half && T - d < 25) once('end', `You’re done. ${r.miles.toFixed(1)} miles.`);
 }
 $('#say').onclick = () => voiceSet(!voice); voiceBtn();
-const voiceRow = () => canSay ? `<button class="alt" data-w="say" style="width:100%">${voice && meWatch != null ? 'Stop speaking turns' : 'Speak turns as you run'}</button><p class="dim">Keep this page open with the screen on.</p>` : '';
+const voiceRow = () => canSay ? `<button class="alt" data-w="say" style="width:100%">${bi('say')}${voice && meWatch != null ? 'Stop speaking turns' : 'Speak turns as you run'}</button><p class="dim">Keep this page open with the screen on.</p>` : '';
 view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w !== 'say') return; if (voice && meWatch != null) { voiceSet(false); return render(); } voiceSet(true); sec = ''; render(); if (meWatch == null) startMe(); });
