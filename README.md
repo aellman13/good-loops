@@ -15,6 +15,8 @@ Rebuild after changing `app/` or `web/`:
 
 To add a recommended route, add an entry to `web/picks.json` with points in order as [lat, lon]. `kind` is `ob` (out and back, cut to any distance), `laps` or `loop`; `mi` is one way for `ob`, one lap for `laps`. If the traced line is more than about 10% off `mi`, the app leaves it out. Name the streets and trails in `only`; where the paths have no names, give `only` as an empty list and put points on the path every few hundred metres. Fetched maps grow to hold the recommended routes near the start (`picksBy` in `places.js`). Write notes in your own words and don't copy route files.
 
+The Trails button is `web/trails.js`: the list, the page for a whole trail, and the lines on the map. `around()` in `web/builder.js` finds the trails, on the phone, from OpenStreetMap. To give a trail its own website or a note when the map has none, add it to `web/trail-sites.json`: `k` is its name on the map in lower case without "the", apostrophes or hyphens, `at` is [lat, lon] nearby, and `url` is a page you have opened.
+
 To add a lot the map is missing, add it to `web/parking.json` with the trail's name as OpenStreetMap spells it, `at` as [lat, lon], a few words in `info`, and the page you read it on in `src`. An entry with `"no": 1` marks a road where people are asked not to park.
 
 Map data © OpenStreetMap contributors (ODbL).

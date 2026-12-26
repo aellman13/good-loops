@@ -5,7 +5,7 @@ const lay = LS.get('layers', {}), layEl = $('#lay');
 // Trailhead parking shows while planning unless it was switched off. Everything else waits to be asked for.
 // Trails switched on while planning stay off the route screens, where they would bury the route. They can be switched on there too.
 const onRoutes = () => screen === 'results' || screen === 'detail';
-const layOn = k => lay[k] === 'plan' ? !onRoutes() : lay[k] ?? (k === 'parking' && screen === 'plan');
+const layOn = k => k === 'trails' && onTrails() ? false : lay[k] === 'plan' ? !onRoutes() : lay[k] ?? (k === 'parking' && screen === 'plan');
 const layIco = k => `<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${k === 'trails' ? `<path d="M4 19c0-9 9-4 10-9s4-7 10-7" fill="none" stroke="${UNDER[0][1]}" stroke-width="4" stroke-linecap="round"/>` : k === 'tracks' ? `<rect x="3" y="4" width="22" height="14" rx="7" fill="none" stroke="${LC.tracks}" stroke-width="5"/>` : k === 'hills' ? `<path d="M2 19 11 5l5 8 3-4 7 10z" fill="${STEEP[1]}"/>` : `<${k === 'parking' ? 'rect x="5" y="2" width="18" height="18" rx="4"' : 'circle cx="14" cy="11" r="9"'} fill="${LC[k]}"/><text x="14" y="15.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${{ water: 'W', toilets: 'B', parking: 'P' }[k]}</text>`}</svg>`;
 function layPanel() {
   if (layEl.hidden) return;
@@ -96,12 +96,7 @@ function trailTap(x, y) {
   const X = sx(x), Y = sy(y), tag = trailTags.find(q => Math.abs(q[0] - X) < q[2] / 2 + 4 && Math.abs(q[1] - Y) < 15); if (tag) { trailCard(tag[3], x, y); return true; }
   let b = null, bh = 14; for (const t of trailSet().T) for (const [, P] of t.P) { const h = onRoute({ P }, x, y).h; if (h < bh) { bh = h; b = t; } } if (b) trailCard(b, x, y); return !!b;
 }
-// "Trails" on the plan screen opens the map on the nearest trails.
-function whereMap() {
-  lay.trails = 'plan'; LS.set('layers', lay); if (!trailSet().T.length) return tip('No named trails on this map.'); $('#sheet').classList.add('min'); fitTrails(); tip('Tap a trail to run it or start there.');
-}
 function fitTrails() { const L = trailSet().T.map(closest).sort((a, b) => fromStart(a) - fromStart(b)); fit([S.start, ...L.slice(0, 5).filter((p, i) => !i || fromStart(p) < Math.max(3000, fromStart(L[0]) * 2))]); if (scale > .12) { zoom(.12); draw(); } }
-view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w === 'where') whereMap(); });
 // ---- drawing, under the routes. T and U switch between map and screen units.
 const inView = (x, y, m = 20) => { const X = sx(x), Y = sy(y); return X > -m && Y > -m && X < vw + m && Y < vh + m; };
 function drawLayers(C, T, U) {

@@ -78,7 +78,7 @@ function styCheck() {
   if (!gmapGL || styDead || styBusy()) return; clearTimeout(styStall);
   for (const t of styBad.keys()) if (t.state !== 'errored' || t.aborted) styBad.delete(t); if (styBad.size) return styFail();
   clearTimeout(styT); styT = styTry = 0; if (web === styWant) return;
-  web = styWant; LS.set('style', web); $('#credit').innerHTML = STY[web].c; if (!styQuiet) tip(STY[web].n + ' map.'); styQuiet = true; draw();
+  web = styWant; if (!tSty) LS.set('style', web); $('#credit').innerHTML = STY[web].c; if (!styQuiet) tip(STY[web].n + ' map.'); styQuiet = true; draw();
 }
 // Nothing arriving for 15 seconds counts as a failure too.
 function styMoved() { clearTimeout(styStall); styStall = setTimeout(() => { if (!gmapGL || styDead) return; if (!styBusy()) return styCheck(); styDead = true; styFail(); }, 15000); }
@@ -218,7 +218,7 @@ $('#keyb').addEventListener('click', () => {
 // p is the tapped point on the screen. True when it opened a photo or a Street View spot.
 function pinTap(p) { const h = pinHits.filter(h => h[3]).map(h => [Math.hypot(h[0] - p[0], h[1] - p[1]) - h[2], h[3]]).sort((a, b) => a[0] - b[0])[0]; if (!h || h[0] > 9) return false; h[1].sv ? openSV(+h[1].sv[2], +h[1].sv[3], +h[1].sv[4], `Mile ${(h[1].d / MI).toFixed(1)}: ${h[1].sv[1]}`) : openPic(h[1].pic); return true; }
 function openPic(i) {
-  const job = picJobs.get(R()), L = job ? picList(job) : [], z = L[i]; if (!z) return; const el = $('#sv'), [a, b] = picCap(z);
+  const job = picJobs.get(picOf()), L = job ? picList(job) : [], z = L[i]; if (!z) return; const el = $('#sv'), [a, b] = picCap(z);
   el.innerHTML = `<div class="svbar"><b>${esc(a)}</b><button class="x" aria-label="Close">×</button></div><div class="bigpic"><img src="${esc(z[1].i.thumburl)}" alt="${esc(z[1].t)}"></div><div class="piccap"><button class="alt" data-go="${i - 1}" ${i ? '' : 'disabled'} aria-label="Previous photo">‹</button><a href="${esc(z[1].i.descriptionurl)}" target="_blank" rel="noopener">${esc(b || 'Wikimedia Commons')}</a><button class="alt" data-go="${i + 1}" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Next photo">›</button></div>`;
   el.hidden = false; el.querySelector('.x').onclick = () => { el.hidden = true; el.innerHTML = ''; }; el.querySelectorAll('[data-go]').forEach(q => q.onclick = () => openPic(+q.dataset.go));
 }

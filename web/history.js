@@ -4,8 +4,8 @@
 // "wait" that becomes the results later, because Safari's back button skips entries that no tap made.
 const PLACE_FOR = 12 * 36e5; // how long a route is remembered after you leave
 let path = [], pathAt = 0, pathTok = uid(), pathMove = false, pathSelf = false, pathOwed = 0, pathLater = 0, waits = 0, waitCut = false, placeOld = null, placeT = 0;
-const placeKey = () => waits > 0 && !waitCut || making || busy ? 'wait' : (opening && screen === 'plan' ? 'open' : screen + (screen !== 'detail' ? '' : edit ? '|edit' : pop ? '|pop' : sec ? '|' + sec : '')) + ($('#sv').hidden ? '' : '|photo');
-const placeSnap = () => ({ screen, sec, sel, opening, routes, undo, lost, hint, searched, region: S.region });
+const placeKey = () => waits > 0 && !waitCut || making || busy ? 'wait' : (opening && screen === 'plan' ? 'open' : screen + (screen === 'trail' ? '|' + (tIt ? trailId(tIt) : '') : screen !== 'detail' ? '' : edit ? '|edit' : pop ? '|pop' : sec ? '|' + sec : '')) + ($('#sv').hidden ? '' : '|photo');
+const placeSnap = () => ({ screen, sec, sel, opening, routes, undo, lost, hint, searched, region: S.region, tIt, tPar });
 const placeState = i => ({ tok: pathTok, i });
 function placeWait() { waits++; placeSync(); }
 function placeDone() { waits = Math.max(0, waits - 1); if (!waits) waitCut = false; placeSync(); }
@@ -31,9 +31,9 @@ async function placeShow(s) {
   pathMove = true; const was = screen, step = sec === 'work'; try {
     if (!$('#sv').hidden) { $('#sv').hidden = true; $('#sv').innerHTML = ''; } if (xsel) xcard(null); if (mode || edit) setMode(''); pop = null; edit = false;
     if (s.region !== S.region && REG[s.region]) await load(s.region);
-    ({ screen, sel, opening, lost, hint, searched } = s); routes = s.routes; undo = s.undo; if ((screen === 'results' || screen === 'detail') && !R()) { screen = 'plan'; opening = !S.start; }
+    ({ screen, sel, opening, lost, hint, searched } = s); tIt = s.tIt || null; tPar = s.tPar || null; if (screen === 'trail' && !tIt) screen = 'trails'; if (screen === 'trails' && !tl.L) trailsFind().catch(() => {}); routes = s.routes; undo = s.undo; if ((screen === 'results' || screen === 'detail') && !R()) { screen = 'plan'; opening = !S.start; }
     sec = screen === 'detail' ? s.sec : ''; $('#sheet').classList.remove('min'); render(); if (sec === 'work') stepShow(); $('#sheet').scrollTop = 0; draw();
-    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fitAll(); });
+    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fitAll(); else if (screen === 'trail') trailFit(); else if (screen === 'trails') trailsFit(); });
   } finally { pathMove = false; }
 }
 // What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.
