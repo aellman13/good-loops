@@ -3,7 +3,7 @@ const $ = s => document.querySelector(s), MI = 1609.344, cv = $('#cv'), cx = cv.
 const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt() + ';');
 const LS = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('gl:' + k)) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem('gl:' + k, JSON.stringify(v)); } catch {} } };
 // ---- state
-const S = Object.assign({ miles: 6, hills: 'rolling', night: false, easy: 60, water: false, toilet: false, coffee: false, trails: true, drive: false, mins: 30, region: 'kingston', per: {}, wind: '', pace: 8.5, start: null, startName: '', include: [], area: null }, LS.get('plan', {}));
+const S = Object.assign({ miles: 6, hills: 'rolling', night: false, easy: 60, water: false, toilet: false, coffee: false, trails: true, drive: false, mins: 30, region: 'kingston', per: {}, wind: '', pace: 9.5, start: null, startName: '', include: [], area: null }, LS.get('plan', {}));
 const REG = { brooklyn: { n: 'Brooklyn', g: 'graph.json', m: 'map.json', at: [40.6735, -73.9698], sn: 'Grand Army Plaza', river: 'East River', crime: true, mph: 13, go: 'I can travel' }, kingston: { n: 'Kingston', g: 'graph-kingston.json', m: 'map-kingston.json', at: [41.9336, -74.0195], sn: 'Uptown Kingston', river: 'Hudson', mph: 32, go: 'I can drive' }, tarrytown: { n: 'Tarrytown', g: 'graph-tarrytown.json', m: 'map-tarrytown.json', at: [41.0762, -73.8587], sn: 'Main Street and Broadway', river: 'Hudson', mph: 26, go: 'I can drive' } };
 const UNDER = [['Paved path', '#2e9b46', []], ['Sidewalk', '#2b78d0', []], ['Packed gravel or dirt', '#b9791f', [14, 6]], ['Dirt or rough', '#8a4b22', [2, 8]], ['Road, no sidewalk', '#d22a20', [9, 9]], ['Street, sidewalk not recorded', '#8b6fc0', [14, 6]], ['Path, surface not recorded', '#7b8580', [2, 8]]];
 if (!LS.get('plan', {}).region && S.start) { S.per.brooklyn = { start: S.start, startName: S.startName, include: S.include, area: S.area }; S.start = null; S.startName = ''; S.include = []; S.area = null; }
@@ -1864,10 +1864,11 @@ const shutDark = r => { const g = r.trail > .3 && guide(r.trailName); return !!(
 function darkRow(r) {
   const d = darkRun(r); if (!d) return []; return [['Light', `${d.until ? `It’s dark until ${clock(d.until)}.` : `Sunset is ${clock(d.from)} and you’d finish at ${clock(d.end)}.`}${shutDark(r) ? ' This trail closes at sunset.' : ''}${r.unlit > .05 ? ` ${pc(r.unlit)} has no lighting recorded.` : ''}`]];
 }
-// ---- easy pace, set once on the Saved screen
+// ---- easy pace, set once on the Saved screen and kept with the plan
+if (!S.paceSet && S.pace === 8.5) { S.pace = 9.5; keep(); } // 8:30 was the old default, stored without anyone choosing it
 const paceText = () => { const s = Math.round(S.pace * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class="dim">For run times and sunset</small></span><span class="row"><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></span></div>`;
-view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
+view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
 // ---- website only: "Ran it". A thumbs up or down, a note, and the parts to avoid. Kept on this phone like saved routes, never sent anywhere.

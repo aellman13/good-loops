@@ -29,9 +29,10 @@ const shutDark = r => { const g = r.trail > .3 && guide(r.trailName); return !!(
 function darkRow(r) {
   const d = darkRun(r); if (!d) return []; return [['Light', `${d.until ? `It’s dark until ${clock(d.until)}.` : `Sunset is ${clock(d.from)} and you’d finish at ${clock(d.end)}.`}${shutDark(r) ? ' This trail closes at sunset.' : ''}${r.unlit > .05 ? ` ${pc(r.unlit)} has no lighting recorded.` : ''}`]];
 }
-// ---- easy pace, set once on the Saved screen
+// ---- easy pace, set once on the Saved screen and kept with the plan
+if (!S.paceSet && S.pace === 8.5) { S.pace = 9.5; keep(); } // 8:30 was the old default, stored without anyone choosing it
 const paceText = () => { const s = Math.round(S.pace * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class="dim">For run times and sunset</small></span><span class="row"><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></span></div>`;
-view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
+view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
