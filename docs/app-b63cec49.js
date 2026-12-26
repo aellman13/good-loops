@@ -324,8 +324,8 @@ async function findLoops() {
   try { const r = await ask(S.drive ? 'drive' : 'loops', { o }, p => { const b = view.querySelector('.go'); if (b) b.textContent = (S.drive ? 'Checking trailheads… ' : 'Comparing loops… ') + Math.round(p * 100) + '%'; }), rec = await recs(o, 30), liked = await likedBack(o, 0), near = rec.filter(q => !q.mins), away = rec.filter(q => q.mins && drivenCost(q) < 1.65 && !near.some(n => n.pick === q.pick && n.score < q.score + .25)).sort((a, b) => drivenCost(a) - drivenCost(b)).slice(0, 2); busy = false; if (tok !== hintTok) return; if (r.error && near.length + liked.length) Object.assign(r, { routes: [], error: null }); if (r.error) { msg = r.error; go('plan'); return; } routes = r.routes.map(q => take(q, q)); await rainSoon([...routes, ...near, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(near); mixRan(liked); lost = r.lost || []; searched = S.drive ? `Driving up to ${S.mins} min from ${S.startName}` : `On foot from ${S.startName}`; sel = 0; undo = []; go('results');
     if (!S.drive && !r.risky) { const sp = spots(Math.max(30, S.mins), 7); if (sp.length) ask('drive', { o: { ...o, spots: sp } }).then(d => { if (tok !== hintTok) return; hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away]; if (!hint.length) hint = []; if (screen === 'results') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }).catch(() => {}); } if (r.risky) tip('No clean route from here. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); else if (routes.length < 3 && !S.drive) tip(routes.length === 1 ? 'Only one route here is worth running.' : 'Only two routes here are worth running.'); requestAnimationFrame(fitAll); } catch (e) { busy = false; msg = 'Something broke while comparing loops. Try again.'; render(); }
 }
-function gpx(r) { const c = r.cum, T = c.at(-1), pts = []; let last = null; r.P.forEach((p, i) => { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5 && i < r.P.length - 1) return; last = p; const [a, b] = ll(p[0], p[1]), z = r.prof[Math.round(c[i] / T * (r.prof.length - 1))] / 3.281; pts.push(`<trkpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><ele>${z.toFixed(1)}</ele></trkpt>`); }); const n = esc(r.name || label(r, routes.indexOf(r))); return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Good Loops" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${n}</name></metadata><trk><name>${n}</name><type>running</type><trkseg>${pts.join('')}</trkseg></trk></gpx>`; }
-async function send() { const r = R(), x = gpx(r), f = `${(r.name || label(r, sel)).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-${r.miles.toFixed(1)}mi.gpx`; if (dl) { try { const how = await dl.save({ filename: f, data: x, share: !iPhone || LS.get('coros', '') === 'share' }); if (how !== 'closed') tip(how === 'shared' ? 'In COROS: tap Save, then open the route and tap Sync with Your Device.' : iPhone ? 'Tap Download, open the file from your downloads, then share it to COROS or your watch’s own app.' : 'Open the file with COROS or your watch’s own app, save it, then sync it to your watch.', 'OK', () => tip(''), true); return; } catch { } } try { await navigator.clipboard.writeText(x); tip('Couldn’t save a file here, so the GPX is copied. Paste it into a file ending in .gpx.', 'OK', () => tip(''), true); } catch { tip('This app blocked the file. Open the page in your phone’s browser and try again.', 'OK', () => tip(''), true); } }
+function gpx(r) { const c = r.cum, T = c.at(-1), pts = []; let last = null; r.P.forEach((p, i) => { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5 && i < r.P.length - 1) return; last = p; const [a, b] = ll(p[0], p[1]), z = r.prof[Math.round(c[i] / T * (r.prof.length - 1))] / 3.281; pts.push(`<trkpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><ele>${z.toFixed(1)}</ele></trkpt>`); }); const n = esc(r.name || label(r, routes.indexOf(r))); return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Good Loops" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${n}</name></metadata>${wptXml(r)}<trk><name>${n}</name><type>running</type><trkseg>${pts.join('')}</trkseg></trk></gpx>`; }
+async function send() { const r = R(), x = gpx(r), f = `${(r.name || label(r, sel)).replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')}-${r.miles.toFixed(1)}mi.gpx`; if (dl) { try { const how = await dl.save({ filename: f, data: x, share: !iPhone || LS.get('coros', '') === 'share' }); if (how !== 'closed') tip((how === 'shared' ? 'In COROS: tap Save, then open the route and tap Sync with Your Device.' : iPhone ? 'Tap Download, open the file from your downloads, then share it to COROS or your watch’s own app.' : 'Open the file with COROS or your watch’s own app, save it, then sync it to your watch.') + wptSay(r), 'OK', () => tip(''), true); return; } catch { } } try { await navigator.clipboard.writeText(x); tip('Couldn’t save a file here, so the GPX is copied. Paste it into a file ending in .gpx.', 'OK', () => tip(''), true); } catch { tip('This app blocked the file. Open the page in your phone’s browser and try again.', 'OK', () => tip(''), true); } }
 function avoid(i, j) { const r = R(), c = r.cum, a = c[r.at[i]], pts = []; for (let q = i; q < j; q++) pts.push(at(r, (c[r.at[q]] + c[r.at[q + 1]]) / 2)); store.put('avoid', uid(), { pts, n: G.names[G.edges.n[r.E[i]]] || '' }); change('around', { i, j }); }
 view.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b && G) { const td = e.target.closest('td[data-r]'); if (td && +td.dataset.r !== sel) pick(+td.dataset.r); return; } if (!b || !G) return; const d = b.dataset;
@@ -1767,7 +1767,7 @@ function settingsView() {
   const P = spotsKept(), row = (k, word) => { const z = pinOf(k); return pickRow(word, z ? esc(z[1].addr || z[1].n) : 'Not set', 'pin' + k, word, [...(z ? [['p:' + z[0], z[1].n, true]] : [['', 'Not set', true]]), ...P.filter(([id]) => id !== z?.[0]).map(([id, p]) => ['p:' + id, p.n]), ['new', 'Search for an address…'], ...(z ? [['none', 'Remove']] : [])]); };
   view.innerHTML = `<div class="row sp"><h1>Settings</h1><button class="bk" data-a="saved" aria-label="Back">${bi('back')}</button></div>
   <div class="grp setg">${row('home', 'Home')}${row('two', 'Second place')}</div><p class="dim">One tap from the opening screen. Home is also beside Near me.</p>
-  ${paceRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim">Everything is saved on this phone only.</p>`;
+  ${paceRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim" id="keepsay">${keepSay()}</p>`;
 }
 // The next workout on the plan screen, for people who have connected intervals.icu. Everyone else finds Workouts under More options.
 function workRow() {
@@ -2799,6 +2799,47 @@ function svMark(b, v) {
 }
 function svTidy() { for (const b of view.querySelectorAll('.svt:not([data-ck]), [data-lk]:not([data-ck])')) { b.dataset.ck = 1; const [la, lo] = (b.dataset.svt || b.dataset.lk).split(','); svHas(la, lo).then(v => { if (v != null && b.isConnected) svMark(b, v); }); } }
 new MutationObserver(svTidy).observe(view, { childList: true, subtree: true });
+// ---- website only: the few points worth a checkpoint on the watch. COROS reads <wpt> in a route file as checkpoints: it counts down to the next one
+// and buzzes on reaching it, sometimes as "check point 3" without the name, so the list is kept short, in running order, and each kind means "something to do here".
+// One checkpoint a place: a spot passed twice (out and back, laps) is sent once, since nobody has yet seen what the watch does with two on one spot.
+// The buzz comes on reaching a checkpoint, so a crossing's is put about 100 m before it (the simulated runners all said a buzz at the kerb is too late).
+const WPT_MAX = 8, WPT_EARLY = 100, WPT_KINDS = [['turn', 'Turnaround'], ['busy', 'Busy crossings'], ['work', 'Workout start and end'], ['wc', 'Bathrooms'], ['water', 'Water']];
+const wptOn = k => LS.get('wpt', {}) /* off until A picks which kinds; asked 2026-12-26 */[k];
+function watchPts(r) {
+  const T = (r.cum ||= cumul(r.P)).at(-1), far = r.ob ? T / 2 : T, L = [], add = (k, d, n, rank) => { if (wptOn(k) && d > 150 && d < T - 150) L.push({ k, d, n, rank }); };
+  if (r.ob) add('turn', T / 2, 'Turn around', 0);
+  for (const g of xPlaces(r).busy) add('busy', Math.max(160, Math.min(...g.at) - WPT_EARLY), g.z.name && g.z.name !== 'a main road' ? 'Cross ' + g.z.name : 'Busy crossing', 1);
+  if (r.wk && r.wk.kind !== 'track') { add('work', r.wk.d0, r.wk.kind === 'hill' ? 'Hill repeats start' : 'Fast part starts', 2); if (r.wk.d1 < T - 300) add('work', r.wk.d1, r.wk.kind === 'hill' ? 'Hill repeats end' : 'Fast part ends', 2); }
+  // bathrooms and water: none in the first mile, then one of each every two miles or so, a named one before a nameless one
+  const every = (k, t, word, rank) => { let last = 0; const S = (r.stops || []).filter(z => z.t === t && z.d <= far + 30); for (let i = 0; i < S.length; i++) { const z = S[i]; if (z.d - last < 1609) continue; const better = S.slice(i + 1).find(q => q.n && !z.n && q.d - z.d < 500); const p = better || z; add(k, p.d, word, rank); last = p.d + 1609; } };
+  every('wc', 1, 'Bathroom', 3); every('water', 0, 'Water', 4);
+  // two within 80 m are one buzz: keep the one that matters more; then the cap, dropping from the least important
+  let o = []; for (const p of L.sort((a, b) => a.rank - b.rank || a.d - b.d)) if (!o.some(q => Math.abs(q.d - p.d) < 80)) o.push(p);
+  o = o.slice(0, WPT_MAX).sort((a, b) => a.d - b.d); for (const p of o) [p.x, p.y] = at(r, p.d);
+  return o;
+}
+const wptXml = r => watchPts(r).map(p => { const [a, b] = ll(p.x, p.y); return `<wpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><name>${esc(p.n)}</name><type>${p.k}</type></wpt>`; }).join('');
+// said after sending, so the numbers on the watch can be matched to what they are
+const wptSay = r => { const L = watchPts(r); return L.length ? ` ${L.length} checkpoint${L.length > 1 ? 's' : ''}: ${L.map((p, i) => `${i + 1} ${p.n.replace(/^Cross /, 'cross ')} at ${(p.d / MI).toFixed(1)} mi`).join(', ')}.` : ''; };
+// ---- website only: keeping what's saved. It all lives in this browser's storage for the site, which Safari may clear when the site goes unused,
+// and which goes with the Home Screen icon if that is deleted. Two defences: ask the browser to protect the storage as soon as there is something
+// to lose (Safari tends to agree for a Home Screen app), and remind about a copy when there are new things no copy holds. Nothing leaves the phone.
+const keepN = () => COLS.reduce((n, c) => n + Object.keys(saved[c] || {}).length, 0), KEEP_NEW = 3, KEEP_GAP = 7 * 864e5;
+let kept = null; // true once the browser has agreed not to clear the storage
+async function keepAsk() { try { if (!keepN() || !navigator.storage?.persist) return; kept = await navigator.storage.persisted() || await navigator.storage.persist(); } catch {} }
+const keepDue = () => { const b = LS.get('bak', {}), n = keepN() - (b.n || 0); return n >= KEEP_NEW && Date.now() - (b.ask || 0) > KEEP_GAP ? n : 0; };
+const keepAgo = t => { const d = Math.floor((Date.now() - t) / 864e5); return d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? `${d} days ago` : `${Math.round(d / 30)} months ago`; };
+// one line for Settings: what protects the saved things, and how old the copy is
+function keepSay() {
+  const b = LS.get('bak', {}), n = keepN(), fresh = Math.max(0, n - (b.n || 0));
+  const copy = !n ? '' : b.t ? ` Last copy: ${keepAgo(b.t)}${fresh ? `, ${fresh} new since` : ''}.` : ' No copy made yet.';
+  return `Everything is saved on this phone only.${kept ? ` ${keepWho()} has agreed not to clear it.` : n ? ` ${keepWho()} can clear it if the app goes unused for weeks.` : ''}${n ? ' Deleting the app’s icon erases it.' : ''}${copy}`;
+}
+function keepNudge() { const n = keepDue(); if (!n) return; LS.set('bak', { ...LS.get('bak', {}), ask: Date.now() }); tip(`${n} saved thing${n > 1 ? 's' : ''} exist only on this phone.`, 'Save a copy', () => { tip(''); keepDone(); backup(); }, true); }
+const keepDone = () => LS.set('bak', { t: Date.now(), n: keepN(), ask: Date.now() }), keepWho = () => iPhone ? 'Safari' : 'The browser';
+{ const put = store.put.bind(store); store.put = (c, id, v) => { const first = !keepN(); put(c, id, v); if (first || kept === null) keepAsk(); }; }
+view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'backup') keepDone(); if (d.a === 'saved' || d.w === 'settings' || d.w === 'backup') setTimeout(() => { if (d.a === 'saved') keepNudge(); const el = document.getElementById('keepsay'); if (el) el.textContent = keepSay(); }, 60); });
+keepAsk().then(() => { const el = document.getElementById('keepsay'); if (el) el.textContent = keepSay(); });
 // ---- start
 (async () => {
   try {

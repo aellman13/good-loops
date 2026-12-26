@@ -23,6 +23,8 @@ Wet ground and trail opinions are in `web/ground.js`. The last week of rain come
 
 `web/shared.js` shares trail feedback between everyone who uses the app, through the small worker in `share/` (Cloudflare Pages and a D1 database, both on the free plan, which stops at its limit instead of charging). It sends the trail's name, its place to about half a mile and the words tapped, never the run, the note or a name. To set it up or update it, from `share/`: `npx wrangler@4 d1 execute good-loops-trails --remote --file schema.sql`, then `npx wrangler@4 pages deploy public --project-name good-loops-trails --branch main`. `web/share-url.txt` holds the worker's address; while it is empty, everything stays on the phone. One stranger's word counts half and never changes what the map says; two who agree do.
 
+`web/watch.js` picks the checkpoints that go into the watch file as `<wpt>` (turnaround, a point 100 m before each busy crossing, workout start and end, and optionally bathrooms and water), at most `WPT_MAX`, one a place; which kinds are on is the `wpt` setting. `web/keep.js` asks the browser to protect the site's storage once something is saved, and reminds about a copy when `KEEP_NEW` saved things are in no copy, at most once a week.
+
 Map data © OpenStreetMap contributors (ODbL).
 
 Map data for new places comes from free public Overpass servers (ovp.dresel.systems, overpass.private.coffee), address search from Nominatim, hills from the AWS terrain tiles, official US trailheads from the USGS National Map (carto.nationalmap.gov, public domain), and US traffic counts from the Federal Highway Administration (geo.dot.gov, HPMS 2025; `COUNTS` in builder.js sets the year).
