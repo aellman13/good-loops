@@ -57,7 +57,7 @@ function mileList(r) {
 const SECS = {
   work: ['Workout', stepView],
   pick: ['Why this route', r => recBox(r)],
-  hills: ['Terrain and hills', r => `<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg><ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}, ${pct(l / r.cum.at(-1))}</b></li>`).join('')}</ul>`],
+  hills: ['Terrain and hills', r => `${player(`<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg>`)}<ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}, ${pct(l / r.cum.at(-1))}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', ground],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
@@ -82,7 +82,7 @@ function detail() {
   ${ranLine(r)}
   ${rideRow(r)}
   <div id="rtpics" class="thumbs">${satTiles(r)}</div>
-  <button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>
+  ${player(`<button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>`)}
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
   <div class="secs">${['cross', 'dirs', 'photos', 'more'].map(s => `<button data-sec="${s}">${bi(s)}${SECS[s][0]}</button>`).join('')}</div>
   <div class="row acts"><button class="go" data-a="gpx">Send to watch</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : 'Edit'}</button><button class="alt" data-a="save">${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
@@ -95,6 +95,7 @@ function chart(r) {
   const el = $('#prof'); if (!el) return; const T = r.cum.at(-1), w = el.clientWidth || 340, H = el.clientHeight || 90, base = H - 20, lw = Math.min(...r.prof), top = Math.max(...r.prof), hi = lw + 250 * Math.max(relief(r), (top - lw) / 250), n = r.prof.length - 1, X = i => i / n * w, Y = z => base - 3 - (z - lw) / (hi - lw) * (base - 12);
   const area = (a, b) => { const i0 = Math.floor(a / T * n), i1 = Math.min(n, Math.ceil(b / T * n)), xs = []; for (let i = i0; i <= i1; i++) xs.push(X(i).toFixed(1) + ',' + Y(r.prof[i]).toFixed(1)); return `M${X(i0).toFixed(1)},${base}L${xs.join('L')}L${X(i1).toFixed(1)},${base}Z`; }, text = (x, a, t) => `<text x="${x}" y="${H - 4}" text-anchor="${a}" font-size="13" fill="var(--dim)">${t}</text>`;
   el.innerHTML = r.under.map(z => `<path d="${area(z[1], z[2])}" fill="${UNDER[z[0]][1]}"/>`).join('') + `<polyline points="${r.prof.map((z, i) => X(i).toFixed(1) + ',' + Y(z).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + r.xings.map(z => `<circle cx="${(z.d / T * w).toFixed(1)}" cy="${base - 8}" r="5" fill="#fff" stroke="${XC[z.risk]}" stroke-width="2.5"/>`).join('') + crowds(r).map(([a, b]) => `<rect x="${(a / T * w).toFixed(1)}" y="${base}" width="${((b - a) / T * w).toFixed(1)}" height="4" fill="${CROWD}"/>`).join('') + text(0, 'start', 'Start') + text(w / 2, 'middle', 'Mile ' + (r.miles / 2).toFixed(1)) + text(w, 'end', `${lw} to ${top} ft`);
+  runShow();
 }
 view.addEventListener('click', e => {
   const b = e.target.closest('[data-sec]'); if (b) { if (b.dataset.sec === 'work') { const w = b.querySelector('.wbar'), y = w?.getBoundingClientRect(), [i, f] = w ? barAt(w, e.clientX) : [], s = steps(R())[i]; return stepOpen(s && e.clientY > y.top - 8 ? s.a + f * (s.b - s.a) : null); } if (pop) { pop = null; if (sec === 'work') { render(); return stepShow(); } draw(); } const was = sec; sec = b.dataset.sec; render(); if (was === 'work') { tip(''); if (xsel) xcard(null); setTimeout(() => { if (screen === 'detail' && !sec) { size(); fit(R().P); } }, 60); } $('#sheet').scrollTop = 0; return; }

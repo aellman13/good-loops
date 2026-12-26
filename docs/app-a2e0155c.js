@@ -147,7 +147,7 @@ function paint() {
   if (r?.spot && screen !== 'plan') dot(r.P[0][0], r.P[0][1], 10, C.red, C.bg, 'P');
   if (S.start && !opening && !(r && screen === 'detail')) dot(S.start[0], S.start[1], 10, C.ink, C.bg, 'S');
   if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }
-  ranMarks(); finMarks(C); drawMe(); if (stepping()) stepTop(r, C); else drawPics();
+  ranMarks(); finMarks(C); drawMe(); if (stepping()) stepTop(r, C); else { drawPics(); if (r) runTop(r); }
 }
 const cumul = P => { const c = [0]; for (let i = 1; i < P.length; i++) c.push(c[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return c; };
 const at = (r, d) => { const c = r.cum ||= cumul(r.P); let i = c.findIndex(v => v >= d); if (i < 1) i = i === 0 ? 1 : c.length - 1; const q = (d - c[i - 1]) / ((c[i] - c[i - 1]) || 1), a = r.P[i - 1], b = r.P[i]; return [a[0] + q * (b[0] - a[0]), a[1] + q * (b[1] - a[1])]; };
@@ -763,7 +763,7 @@ function mileList(r) {
 const SECS = {
   work: ['Workout', stepView],
   pick: ['Why this route', r => recBox(r)],
-  hills: ['Terrain and hills', r => `<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg><ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}, ${pct(l / r.cum.at(-1))}</b></li>`).join('')}</ul>`],
+  hills: ['Terrain and hills', r => `${player(`<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg>`)}<ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}, ${pct(l / r.cum.at(-1))}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', ground],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
@@ -788,7 +788,7 @@ function detail() {
   ${ranLine(r)}
   ${rideRow(r)}
   <div id="rtpics" class="thumbs">${satTiles(r)}</div>
-  <button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>
+  ${player(`<button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>`)}
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
   <div class="secs">${['cross', 'dirs', 'photos', 'more'].map(s => `<button data-sec="${s}">${bi(s)}${SECS[s][0]}</button>`).join('')}</div>
   <div class="row acts"><button class="go" data-a="gpx">Send to watch</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : bi('edit') + 'Edit'}</button><button class="alt" data-a="save">${bi('save')}${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
@@ -801,6 +801,7 @@ function chart(r) {
   const el = $('#prof'); if (!el) return; const T = r.cum.at(-1), w = el.clientWidth || 340, H = el.clientHeight || 90, base = H - 20, lw = Math.min(...r.prof), top = Math.max(...r.prof), hi = lw + 250 * Math.max(relief(r), (top - lw) / 250), n = r.prof.length - 1, X = i => i / n * w, Y = z => base - 3 - (z - lw) / (hi - lw) * (base - 12);
   const area = (a, b) => { const i0 = Math.floor(a / T * n), i1 = Math.min(n, Math.ceil(b / T * n)), xs = []; for (let i = i0; i <= i1; i++) xs.push(X(i).toFixed(1) + ',' + Y(r.prof[i]).toFixed(1)); return `M${X(i0).toFixed(1)},${base}L${xs.join('L')}L${X(i1).toFixed(1)},${base}Z`; }, text = (x, a, t) => `<text x="${x}" y="${H - 4}" text-anchor="${a}" font-size="13" fill="var(--dim)">${t}</text>`;
   el.innerHTML = r.under.map(z => `<path d="${area(z[1], z[2])}" fill="${UNDER[z[0]][1]}"/>`).join('') + `<polyline points="${r.prof.map((z, i) => X(i).toFixed(1) + ',' + Y(z).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + r.xings.map(z => `<circle cx="${(z.d / T * w).toFixed(1)}" cy="${base - 8}" r="5" fill="#fff" stroke="${XC[z.risk]}" stroke-width="2.5"/>`).join('') + crowds(r).map(([a, b]) => `<rect x="${(a / T * w).toFixed(1)}" y="${base}" width="${((b - a) / T * w).toFixed(1)}" height="4" fill="${CROWD}"/>`).join('') + text(0, 'start', 'Start') + text(w / 2, 'middle', 'Mile ' + (r.miles / 2).toFixed(1)) + text(w, 'end', `${lw} to ${top} ft`);
+  runShow();
 }
 view.addEventListener('click', e => {
   const b = e.target.closest('[data-sec]'); if (b) { if (b.dataset.sec === 'work') { const w = b.querySelector('.wbar'), y = w?.getBoundingClientRect(), [i, f] = w ? barAt(w, e.clientX) : [], s = steps(R())[i]; return stepOpen(s && e.clientY > y.top - 8 ? s.a + f * (s.b - s.a) : null); } if (pop) { pop = null; if (sec === 'work') { render(); return stepShow(); } draw(); } const was = sec; sec = b.dataset.sec; render(); if (was === 'work') { tip(''); if (xsel) xcard(null); setTimeout(() => { if (screen === 'detail' && !sec) { size(); fit(R().P); } }, 60); } $('#sheet').scrollTop = 0; return; }
@@ -1543,6 +1544,43 @@ function stepTap(x, y) {
   const c = r.cum, hit = L.map((s, i) => { let b = 24, d = null; for (let j = 1; j < r.P.length; j++) { if (c[j] < s.a || c[j - 1] > s.b) continue; const a = r.P[j - 1], q = r.P[j], dx = q[0] - a[0], dy = q[1] - a[1], l = Math.hypot(dx, dy) || 1, t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l / l)), e = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy) * scale; if (e < b) { b = e; d = Math.max(s.a, Math.min(s.b, c[j - 1] + t * l)); } } return d == null ? null : [i, d]; }).filter(Boolean);
   if (!hit.length) { stepGo(null); return true; } wst.play = false; const n = (wst.i == null ? hit.find(z => L[z[0]].k === 'f') : hit.find(z => z[0] > wst.i)) || hit[0]; stepGo(...n); if (hit.length > 1) tip(`${hit.length} parts of the workout pass here. Tap again for the next one.`); return true;
 }
+// ---- website only: a dot that runs any route. Play it, or slide along the elevation chart, and the line under the chart says where the dot is.
+const run = { r: null, d: null, play: false }; let runT = 0;
+const runOn = () => screen === 'detail' && !edit && !pop && (sec === '' || sec === 'hills') && run.d != null && run.r === R();
+function runAt(r, d) { // what is underfoot at metre d
+  const T = r.cum.at(-1), n = r.prof.length - 1, h = q => { const i = Math.max(0, Math.min(n, q / T * n)), a = Math.min(n - 1, Math.floor(i)); return r.prof[a] + (i - a) * (r.prof[a + 1] - r.prof[a]); }, a = Math.max(0, d - 70), b = Math.min(T, d + 70), g = (h(b) - h(a)) / ((b - a) * 3.281) * 100;
+  let i = 0; while (i < r.E.length - 1 && r.cum[r.at[i + 1]] < d) i++; const u = r.under.find(z => d <= z[2]) || r.under.at(-1), on = G.names[G.edges.n[r.E[i]]] || (u ? UNDER[u[0]][0] : 'Path');
+  return { mile: `Mile ${(d / MI).toFixed(1)}`, on, hill: `${Math.round(h(d))} ft${Math.abs(g) < 1 ? ', flat' : `, ${g > 0 ? 'up' : 'down'} ${Math.round(Math.abs(g))}%`}` };
+}
+// The play button and what sits over the chart. The chart itself is drawn by chart().
+const player = inner => `<div class="pfw"><button class="pfb" data-w="rplay" aria-label="Play the route">${PLAY}</button><div class="pfc">${inner}<i class="pfh" hidden></i><div class="pfi" hidden></div></div></div>`;
+function runShow() {
+  const w = $('.pfw'), r = R(); if (!w || !r) return; const on = runOn(), b = w.querySelector('.pfb'), i = w.querySelector('.pfi'), h = w.querySelector('.pfh'); i.hidden = h.hidden = !on;
+  if (b.dataset.on !== String(on && run.play)) { b.dataset.on = on && run.play; b.innerHTML = on && run.play ? PAUSE : PLAY; b.setAttribute('aria-label', on && run.play ? 'Pause' : 'Play the route'); }
+  if (on) { const z = runAt(r, run.d); h.style.left = run.d / r.cum.at(-1) * 100 + '%'; i.innerHTML = `<b>${z.mile}</b><span>${esc(z.on)}</span><em>${z.hill}</em>`; }
+}
+function runStop() { run.play = false; run.d = null; runShow(); draw(); }
+function runTick(t) {
+  if (!run.play) return; if (!runOn()) { run.play = false; run.d = null; return; } const r = run.r, T = r.cum.at(-1), dt = Math.min(80, t - (runT || t)); runT = t;
+  run.d = Math.min(T, run.d + T * dt / (Math.max(12, Math.min(30, T / MI * 2.5)) * 1000)); // about 15 seconds for 6 miles
+  if (!ptr.size) { const p = at(r, run.d), X = sx(p[0]), Y = sy(p[1]); if (X < 30 || Y < 30 || X > vw - 30 || Y > vh - 30) off = [0, 1].map(i => off[i] + (p[i] - off[i]) * .12); } // zoomed in, the map keeps up with the dot
+  if (run.d >= T) { run.play = false; setTimeout(() => { if (!run.play && run.r === r && run.d === r.cum.at(-1)) runStop(); }, 1500); } runShow(); draw(); if (run.play) requestAnimationFrame(runTick);
+}
+function runTo(d) { const r = R(); r.cum ||= cumul(r.P); run.r = r; run.d = Math.max(0, Math.min(r.cum.at(-1), d)); runShow(); draw(); }
+function runTop(r) { if (!runOn()) return; const d = at(r, run.d), X = sx(d[0]), Y = sy(d[1]); cx.beginPath(); cx.arc(X, Y, 11, 0, 7); cx.fillStyle = '#fff'; cx.shadowColor = 'rgba(0,0,0,.5)'; cx.shadowBlur = 6; cx.fill(); cx.shadowBlur = 0; cx.beginPath(); cx.arc(X, Y, 7, 0, 7); cx.fillStyle = '#13201b'; cx.fill();
+  const t = `Mile ${(run.d / MI).toFixed(1)}`; cx.font = '700 13px Barlow,sans-serif'; const w = cx.measureText(t).width + 16, x = Math.max(w / 2 + 6, Math.min(vw - w / 2 - 66, X)), y = Y < 52 ? Y + 28 : Y - 28; cx.beginPath(); cx.roundRect(x - w / 2, y - 12, w, 24, 12); cx.fillStyle = '#13201b'; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t, x, y + .5);
+}
+// Bring the line under the chart clear of the buttons that stay at the bottom.
+function runSee() { const w = $('.pfw')?.getBoundingClientRect(), a = view.querySelector('.acts')?.getBoundingClientRect(); if (w && a && w.bottom > a.top - 6) $('#sheet').scrollBy({ top: w.bottom - a.top + 6 }); }
+// A sideways slide moves the dot. A plain tap on the route page still opens the hills; in there it moves the dot.
+let slide = null, slid = 0; const slideTo = e => { const b = $('.pfc')?.getBoundingClientRect(); if (b) runTo((e.clientX - b.left) / b.width * R().cum.at(-1)); };
+view.addEventListener('pointerdown', e => { const el = e.target.closest('.pfc'); slide = el && !edit ? { el, x: e.clientX, y: e.clientY, on: false } : null; });
+view.addEventListener('pointermove', e => { if (!slide) return; if (!slide.on) { const dx = Math.abs(e.clientX - slide.x); if (dx < 6 || dx < Math.abs(e.clientY - slide.y)) return; slide.on = true; run.play = false; try { slide.el.setPointerCapture(e.pointerId); } catch {} } slideTo(e); });
+for (const t of ['pointerup', 'pointercancel']) view.addEventListener(t, () => { if (slide?.on) { slid = Date.now(); runSee(); } slide = null; });
+view.addEventListener('click', e => {
+  if (e.target.closest('.pfc')) { if (Date.now() - slid < 400) { e.stopImmediatePropagation(); e.preventDefault(); } else if (sec === 'hills') { run.play = false; slideTo(e); } return; }
+  if (e.target.closest('button')?.dataset.w !== 'rplay') return; if (runOn() && run.play) run.play = false; else { if (edit) return; if (!runOn() || run.d >= R().cum.at(-1) - 1) runTo(0); runSee(); run.play = true; runT = 0; requestAnimationFrame(runTick); } runShow();
+}, true);
 // ---- website only: Street View on the page. Every "photo" link opens here instead of leaving the app.
 const SVKEY = 'AIzaSyB2hTyth_UHyzPgOqH4Rh8tOVHnWkMymb4';
 const svUrl = (la, lo, h) => `https://www.google.com/maps/embed/v1/streetview?key=${SVKEY}&location=${la},${lo}&heading=${Math.round(h || 0)}&fov=85&radius=80`;
