@@ -129,13 +129,15 @@ function fbTap(d) {
 }
 const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
 const fbNote = f => `Thanks, got it. This helps the app pick better runs${SHARE && f.share ? ' for everyone' : ''}.`;
-function fbTrail(t) { // from a trail's own page, with no route needed
-  const ks = [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], id = tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), q = saved.tfb?.[id];
-  fbOpen({ name: t.n, share: 1, was: trailGuess(t), ...(q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
+// What a verdict on a whole trail needs to be kept: its names and where it is.
+const trailRec = t => ({ id: tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), n: t.n, ks: [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], at: [t.la, t.lo], run: t.more?.run ? t.more.run.run / MI : t.mi });
+function fbTrail({ id, n, ks, at }, up, was, day = Date.now()) { // from a trail's own page, or when the app asks after a run; no route needed
+  const q = saved.tfb?.[id], set = x => { store.put('tfb', id, { n, ks, at, t: day, ...x }); tfbV++; }; if (up != null) set({ up, say: {}, was, why: [], off: [] });
+  fbOpen({ name: n, share: 1, was, ...(up != null ? { up, touched: 1 } : q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
 }
 function fbRoute(r) { const q = runNow(r), old = q && Date.now() - q.t < 1728e5 ? q : null; fbOpen({ name: r.name || label(r, sel), share: runNames(r).length, was: routeGuess(r), ...(old ? { up: old.up, say: old.say || {}, was: old.was || {}, why: old.why || [], off: old.off || [] } : {}), set: x => rate1(r, x), spot: () => { shareIt(runNow(r)); sec = 'ran'; render(); draw(); }, gone: () => { shareIt(runNow(r)); render(); draw(); } }); }
 view.addEventListener('click', e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(tIt); if (d.w === 'rran' && R()) return fbRoute(R());
+  const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(trailRec(tIt), null, trailGuess(tIt)); if (d.w === 'rran' && R()) return fbRoute(R());
   if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; shareIt(q, 1); render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; shareIt(q); render(); tip(''); }); }
 });
 const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
