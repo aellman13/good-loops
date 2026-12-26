@@ -20,7 +20,7 @@ function stepFacts(r, s) {
 }
 const icon = p => `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg>`, PLAY = icon('M7 4.5v15l12-7.5z'), PAUSE = icon('M6 5h4v14H6zM14 5h4v14h-4z');
 function stepInfo(r) {
-  if (wst.i == null) return wsay(r.wk.w) + `<p class="dim">Tap or slide along the bars, or tap the route.</p>`; const s = steps(r)[wst.i], f = stepFacts(r, s), p = at(r, s.a + 2), q = at(r, Math.min(s.b, s.a + 40));
+  if (wst.i == null) return wsay(r.wk.w, r.wk) + `<p class="dim">Tap or slide along the bars, or tap the route.</p>`; const s = steps(r)[wst.i], f = stepFacts(r, s), p = at(r, s.a + 2), q = at(r, Math.min(s.b, s.a + 40));
   return `<p class="wat"><b>${f.at}</b>${f.names.length ? ' on ' + esc(f.names.join(', ').replace(/, ([^,]*)$/, ' and $1')) : ''}</p><div class="tags">${f.chips.map(t => `<span class="${/busy/.test(t) ? 'w' : ''}">${t}</span>`).join('')}</div><p class="wlk"><a href="${sv(...p, (Math.atan2(q[0] - p[0], q[1] - p[1]) * 180 / Math.PI + 360) % 360)}" target="_blank" rel="noopener">Photo of where it starts</a>${r.wk.kind === 'track' && s.k !== 'e' ? '' : '<button class="txt" data-w="wroad">This street</button>'}</p>`;
 }
 const stepTitle = r => wst.i == null ? esc(r.wk.w.name) : `<i style="background:${SC[steps(r)[wst.i].k]}"></i>${stepName(r, steps(r)[wst.i])}`;

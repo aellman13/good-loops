@@ -36,19 +36,19 @@ Object.assign(Engine.prototype, {
       progress(.7);
       // an easy loop first, then the fast miles on the best stretch nearby
       const st = all.filter(c => !c.closed).map(c => D(c.t) < D(c.s) ? { ...c, E: [...c.E].reverse(), s: c.t, t: c.s } : c).map(c => ({ ...c, d: D(c.s) })).filter(c => c.d < far).map(c => ({ ...c, q: c.bad + Math.max(0, c.d - cool) / 1609 * .15 })).sort((a, b) => a.q - b.q).slice(0, full ? 5 : 2);
-      for (const c of st) { const sec = []; let l = 0, back = false; while (l < span - 60) { for (const e of back ? [...c.E].reverse() : c.E) { sec.push(e); l += this.len[e]; if (l >= span - 60) break; } back = !back; }
-        const end = this.nodesOf(sec, c.s).pop(), home = this.jog(end, S, cool); if (!home || home.L > far * 1.4) continue; const way = full ? this.easyTo(S, c.s, warm, p0) : this.jog(S, c.s, warm); if (!way) continue; add([...way.E, ...sec, ...home.E], home.L, { len: c.L, past: way.past, uturns: Math.max(0, Math.ceil(span / c.L - .05) - 1), d0: way.L, d1: way.L + l }); }
+      for (let c of st) { c = this.leg(c, o); const sec = []; let l = 0, back = false; while (l < span - 60) { for (const e of back ? [...c.E].reverse() : c.E) { sec.push(e); l += this.len[e]; if (l >= span - 60) break; } back = !back; }
+        const end = this.nodesOf(sec, c.s).pop(), home = this.jog(end, S, cool); if (!home || home.L > far * 1.4) continue; const way = full ? this.easyTo(S, c.s, warm, p0) : this.jog(S, c.s, warm); if (!way) continue; add([...way.E, ...sec, ...home.E], home.L, { len: c.L, past: way.past, uturns: c.turn2.all, d0: way.L, d1: way.L + l }); }
       const out = []; this.setPrefs(p0);
       for (const c of C) { const d1 = c.d1 ?? c.L - Math.max(cool, c.home), d0 = c.d0 ?? Math.max(0, d1 - span), f = this.fastPart(c.E, S, d0, d1, o); if (!f || d0 < warm * .6) continue; const R = this.describe(c.E, S, o); if (R.fast > 100) continue;
         const like = (o.fav || []).some(([x, y, r]) => Math.hypot(f.at[0] - x, f.at[1] - y) < r), over = Math.max(0, Math.abs(c.L - goal) - 300) / 1609;
-        const score = .3 + f.bad + (R.lights * 1.5 + R.crossings * .5) / R.miles * .025 + R.nosw / c.L * .5 + R.detour * .2 + over * .12 + Math.max(0, c.home - cool) / 1609 * .12 + Math.max(0, (c.laps || 0) - 5) * .04 + Math.max(0, (c.uturns || 0) - 2) * .04 + ((o.fav || []).length ? .15 : 0) - (like ? c.lap && o.lap ? .4 : .15 : 0);
+        const score = .3 + f.bad + (R.lights * 1.5 + R.crossings * .5) / R.miles * .025 + R.nosw / c.L * .5 + R.detour * .2 + over * .12 + Math.max(0, c.home - cool) / 1609 * .12 + Math.max(0, (c.laps || 0) - 5) * .04 + (c.uturns || 0) * .04 + ((o.fav || []).length ? .15 : 0) - (like ? c.lap && o.lap ? .4 : .15 : 0);
         out.push({ R, W: f.W, score, wk: { kind: 'fast', long: 1, n: o.n, d0, d1, len: c.len || d1 - d0, name: c.lap || f.name, cross: f.cross, path: f.path, dark: f.dark, way: d0, home: c.L - d1, end: c.home, at: f.at, laps: c.ring ? (d1 - d0) / c.ring : 0, ring: c.ring || 0, all: c.laps || 0, to: c.to, past: c.past, uturns: c.uturns || 0, up: f.up, crowd: f.crowd, whole: !c.ring && !c.len, liked: like } }); }
       return out.sort((a, b) => a.score - b.score);
     };
     const share = (A, B) => { const s = new Set(A); let m = 0, t = 0; for (const e of new Set(B)) { t += this.len[e]; if (s.has(e)) m += this.len[e]; } return m / t; }, same = (p, q) => share(p.W, q.W) > .5 && share(p.R.E, q.R.E) > .5;
     const foot = from(S0, true), pick = []; for (const z of foot) { if (pick.length === 3 || z.score > foot[0].score + .8) break; if (!pick.some(p => same(p, z))) pick.push(z); }
-    let drive = null; (o.spots || []).slice(0, 5).forEach((p, i, a) => { const v = this.nearNode(p.p[0], p.p[1], 400), b = v >= 0 && from(v, false)[0]; if (b && (!drive || b.score + p.m * .004 < drive.score + drive.mins * .004)) drive = Object.assign(b, { mins: p.m, spot: p.n, trailOf: p.t }); progress(.75 + .25 * (i + 1) / a.length); });
-    if (drive && pick.length && (drive.score + drive.mins * .004 > pick[0].score - .2 || pick.some(p => same(p, drive)))) drive = null;
+    let drive = null; (o.spots || []).slice(0, 5).forEach((p, i, a) => { const v = this.nearNode(p.p[0], p.p[1], 400), b = v >= 0 && from(v, false)[0]; if (b && (!drive || b.score + p.m * .007 < drive.score + drive.mins * .007)) drive = Object.assign(b, { mins: p.m, spot: p.n, trailOf: p.t }); progress(.75 + .25 * (i + 1) / a.length); });
+    if (drive && pick.length && (drive.score + drive.mins * .007 > pick[0].score - .2 || pick.some(p => same(p, drive)))) drive = null;
     this._easy = null; this.setPrefs(p0); const L = [...pick, ...(drive ? [drive] : [])]; if (!L.length) return { error: 'No route at that distance has a good place for the fast miles.' };
     return { routes: L.map(z => Object.assign(z.R, { score: z.score, wk: z.wk, ...(z.spot ? { spot: z.spot, trailOf: z.trailOf, mins: z.mins } : {}) })), lost: [] };
   }
