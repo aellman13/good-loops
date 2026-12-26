@@ -170,7 +170,7 @@ function scard(p) { const q = p.q, src = M.stopsrc || {}, at = p.d != null ? `Mi
   if (p.t === 0) return mcard(at + 'Water fountain', (q ? `${esc(q.pk)}${q.pos ? ', ' + esc(q.pos.toLowerCase()) : ''}. ${src.w}. No live status exists.` : 'From OpenStreetMap. Not confirmed working.') + (winter() ? ' <b class="w">Outdoor fountains are usually shut off for winter.</b>' : ''), lk(gmap(p.x, p.y), 'Google Maps') + lk(sv(p.x, p.y), 'Street photo'), p);
   if (p.t === 1) return mcard(at + esc(p.n || 'Bathroom'), q ? `${q.st !== 'Operational' ? `<b class="w">${esc(q.st)}.</b> ` : q.op === 'Seasonal' ? `<b class="w">Seasonal${winter() ? ': likely closed now' : ''}.</b> ` : 'Listed as open year round. '}${q.h ? esc(q.h) + '. ' : ''}${q.ac ? esc(q.ac) + '. ' : ''}${q.nt ? esc(q.nt) + '. ' : ''}${esc(q.by)}. ${src.b}.` : 'From OpenStreetMap. Hours and status not recorded.', lk(gmap(p.x, p.y, p.n), 'Reviews on Google Maps') + lk(sv(p.x, p.y), 'Street photo'), p);
   mcard(at + esc(p.n || ['', '', 'Coffee', 'Viewpoint', 'Parking'][p.t]), p.t === 2 ? 'Coffee near your route.' : p.t === 3 ? 'Viewpoint on your route.' : 'Parking.', lk(gmap(p.x, p.y, p.n), 'Reviews and photos') + lk(sv(p.x, p.y), 'Street photo'), p); }
-function pkcard(z, t, canStart) { mcard(esc(z[0]), `Parking${t ? ' for ' + esc(t) : ''}. Lot size and fees aren’t in the map data.`, lk(gdir(z[1], z[2]), 'Directions') + lk(gmap(z[1], z[2], z[0]), 'Photos') + (canStart ? '<button data-x="start">Start here</button>' : ''), { card: 1, pk: z }); }
+function pkcard(z, t, canStart) { mcard(esc(z[0]), `${z[3] === 1 ? 'Road access' : z[3] ? 'Trailhead' : 'Parking'}${t ? ' for ' + esc(t) : ''}${z[5] ? (z[3] ? '. ' : ': ') + esc(z[5]).replace(/\.$/, '') : z[3] ? '. Parking isn’t confirmed' : ', with no details listed'}.`, lk(gdir(z[1], z[2]), 'Directions') + lk(gmap(z[1], z[2], z[0]), 'Photos') + (canStart ? '<button data-x="start">Start here</button>' : ''), { card: 1, pk: z }); }
 function focus(x, y, s = .45) { off = [x, y]; zoom(Math.max(scale, s)); draw(); }
 $('#xc').onclick = e => { const a = e.target.dataset.x, z = xsel; if (!a) return; xcard(null); if (a === 'start' && z?.pk) { S.trails = true; S.drive = false; setStart(z.pk[1], z.pk[2], z.pk[0]); return tip('Start set. Choose your distance, then find routes.'); } if (a === 'around' && z) { tip('Looking for a way around…'); avoid(Math.max(0, z.i - 1), Math.min(R().E.length, z.i + 1)); } };
 const onRoute = (r, x, y) => { let b = 1e9, d = 0; const c = r.cum ||= cumul(r.P); for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], q = r.P[i], dx = q[0] - a[0], dy = q[1] - a[1], L = Math.hypot(dx, dy), t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (L * L))) : 0, h = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (h < b) { b = h; d = c[i - 1] + t * L; } } return { h: b * scale, d }; };
@@ -593,7 +593,8 @@ view.addEventListener('click', e => { const a = e.target.closest('button')?.data
 if (LS.get('style', '')) setTimeout(() => setStyle(LS.get('style', ''), true), 1500);
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
-const MV = 5; // raise when new maps hold more than old ones; unused old maps are then made again
+const LOTS = [{"trail": "Sunapee-Ragged-Kearsarge Greenway", "n": "Route 114 trailhead", "at": [43.47705, -72.0424], "info": "on the east side of Route 114, per the trail’s guide", "src": "https://www.srkg.org/wp-content/uploads/2025/08/Trail05GuideMap.pdf"}, {"no": 1, "n": "Webster Pass", "at": [43.4755, -72.0392], "info": "The trail group has asked people not to park on this road.", "src": "https://www.srkg.com/trail-closing-notice/"}]; // lots and no-parking roads looked up by hand, from parking.json
+const MV = 6; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -621,7 +622,7 @@ function makeMap(la, lo, name, least = 0) {
   const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
-    const w = new Worker('builder-656dd06b.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
+    const w = new Worker('builder-279aecca.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
@@ -631,7 +632,7 @@ function makeMap(la, lo, name, least = 0) {
       const spare = maps.filter(z => z.id !== id && z.id !== S.region && !usedMap(z.id)).sort((a, b) => (a.v || 1) - (b.v || 1) || a.t - b.t); while (spare.length && (maps.length > 8 || spare.some(z => (z.v || 1) < MV))) await dropMap(spare.shift().id);
       end(() => ok(id));
     };
-    w.postMessage({ center: c, half });
+    w.postMessage({ center: c, half, known: LOTS });
   });
 }
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
@@ -824,25 +825,30 @@ function footFact(r) {
 }
 // Places to begin a trail: lots beside it first, then where a road reaches it. A fourth value marks a road start with no lot recorded.
 const startsOf = n => (M.trails || []).filter(z => trailKey(z.n) === trailKey(n)).flatMap(z => z.starts);
+const namesOf = n => along.keys.has(trailKey(n)) ? [...along.keys] : [n]; // one trail can go by several spellings
 const startBy = r => (M.trails || []).flatMap(t => t.starts).map(z => [hyp2(z[1], z[2], ...r.P[0]), z]).filter(z => z[0] < 200).sort((a, b) => a[0] - b[0])[0]?.[1];
-const softStart = r => !!r.spot && !!startBy(r)?.[3];
-const trailFor = r => r.trailOf || (r.trail > .3 ? r.trailName : '') || '';
+const softStart = r => r.spot ? startBy(r)?.[3] ?? r.spotSoft ?? 0 : 0; // 1 a road with no lot recorded, .5 an official trailhead with none listed
+const infoAt = r => startBy(r)?.[5] || r.spotInfo || '';
+const trailFor = r => r.trailOf || (r.trail > .3 ? r.trailName : '') || (along.lots.some(z => hyp2(...toXY(z[1], z[2]), ...r.P[0]) < 260) ? along.n : '');
 // Other places to start this route's trail, nearest first, with the closest lots on the map when the trail itself has none.
 function otherStarts(r) {
-  const [x, y] = r.P[0], n = trailFor(r), T = n ? startsOf(n) : [], lots = T.some(z => !z[3]) ? [] : [...M.places.filter(p => p[0] === 4).map(p => p.slice(1)), ...(M.lots || [])].map(p => [p[0], p[1], p[2], 0, 1]).filter(z => hyp2(z[1], z[2], x, y) < 5000 && !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 200));
-  const d = z => hyp2(z[1], z[2], x, y); return [...T, ...lots.sort((a, b) => d(a) - d(b)).slice(0, 2)].sort((a, b) => d(a) - d(b)).slice(0, 7);
+  const [x, y] = r.P[0], n = trailFor(r), T = n ? namesOf(n).flatMap(startsOf) : [], lots = T.some(z => !z[3]) ? [] : [...M.places.filter(p => p[0] === 4).map(p => p.slice(1)), ...(M.lots || [])].map(p => [p[0], p[1], p[2], 0, 1, p[3]]).filter(z => hyp2(z[1], z[2], x, y) < 5000 && !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 200));
+  // lots farther along the same trail, off this map
+  const E = along.keys.has(trailKey(n)) ? along.lots.map(z => [z[0], ...toXY(z[1], z[2]), z[3], 0, z[5], 1]).filter(z => !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 260)) : []; T.push(...E); if (E.some(z => !z[3])) lots.length = 0;
+  const d = z => hyp2(z[1], z[2], x, y); return [...T, ...lots.sort((a, b) => d(a) - d(b)).slice(0, 2)].sort((a, b) => d(a) - d(b)).slice(0, 8);
 }
-const kindOfStart = z => z[3] ? 'Where the trail meets this road. Parking isn’t confirmed, so look at the satellite view first.' : z[4] ? 'A lot on the map, away from this trail.' : 'A lot on the map beside the trail.';
+const kindOfStart = z => z[3] === .5 ? 'An official trailhead. The lists don’t describe its parking, so look at the satellite view first.' : z[3] ? z[5] || 'Where the trail meets this road. Parking isn’t confirmed, so look at the satellite view first.' : `${z[4] ? 'A lot away from this trail' : 'A lot beside the trail'}${z[5] ? ': ' + esc(z[5]) : ', with no details listed'}.`;
 function startView(r) {
   const [x, y] = r.P[0], L = otherStarts(r);
-  return `<p class="dim">Lot sizes, fees and hours aren’t in the map data.</p><ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
+  return `<ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] === 1 ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
 }
 // Plan again from another start, and open the route that stays on the same trail.
 async function startAt(z, r0) {
-  const n = trailFor(r0), m = r0.mins; S.drive = false; off = [z[1], z[2]]; sec = ''; setStart(z[1], z[2], z[0]); await findLoops(); if (screen !== 'results' || !routes.length) return;
-  tagSpot(z, m); sel = Math.max(0, routes.findIndex(r => n && trailKey(r.trailName) === trailKey(n))); go('detail'); requestAnimationFrame(() => fit(R().P));
+  const n = trailFor(r0), [la, lo] = ll(z[1], z[2]), m = r0.mins && along.from && along.keys.has(trailKey(n)) ? minsFrom(along.from, la, lo) : r0.mins; S.drive = false; sec = '';
+  if (z[6]) { if (!await arrive(la, lo, z[0])) return; z = [z[0], ...S.start, z[3], 0, z[5]]; } else { off = [z[1], z[2]]; setStart(z[1], z[2], z[0]); } await findLoops(); if (screen !== 'results' || !routes.length) return;
+  tagSpot(z, m); sel = Math.max(0, routes.findIndex(r => n && namesOf(n).some(k => trailKey(k) === trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P));
 }
-const tagSpot = (z, m) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m }); };
+const tagSpot = (z, m) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m, spotSoft: z[3] || 0, spotInfo: z[5] || '' }); };
 // The road a car arrives on: the nearest one open to cars, named if there is one close, drawn for half a mile each way.
 const roadIns = new WeakMap();
 function roadIn(r) {
@@ -858,7 +864,7 @@ function roadIn(r) {
 // Three facts in place of a sentence: the drive (or where it starts), the parking (or the crossings), and the footing. Each opens what it names.
 function facts(r) {
   const f = footFact(r), soft = softStart(r), busy = r.xings.filter(z => !z.light).length, cell = (cap_, v, d, w) => `<button ${d}${w ? ' class="w"' : ''}><span>${cap_}</span><b>${esc(v)}</b></button>`;
-  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft ? 'Parking unsure' : 'Parking', soft ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
+  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft === 1 ? 'Parking unsure' : soft ? 'Parking likely' : 'Parking' + (/^\d+ spaces?/.exec(infoAt(r)) || []).map(t => ', ' + t).join(''), soft === 1 ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
 }
 // Satellite close-ups, always first in the photo row: the start, and the roughest stretch or the far end. Photos of a trail are often of the road beside it.
 const SAT = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/16/';
@@ -947,7 +953,7 @@ function setFin(x, y, n) { const [la, lo] = ll(x, y); S.fspot = { la, lo, n: n |
 async function ridesHere() {
   if (M.stations) return M.stations; if (RIDES[S.region]) return M.stations = RIDES[S.region]; const id = S.region, m = M, kept = LS.get('rides', {}); if (kept[id]) return m.stations = kept[id];
   const g = maps.find(z => z.id === id), [la, lo] = g ? g.at : ll(...S.start), d = (g?.half || 6000) / 111132, e = d / Math.cos(la * Math.PI / 180);
-  const L = await new Promise((ok, no) => { const w = new Worker('builder-656dd06b.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), 45000); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: q }) => end(() => q.err ? no(new Error(q.err)) : ok(q.r)); w.postMessage({ stations: [la - d, lo - e, la + d, lo + e] }); });
+  const L = await new Promise((ok, no) => { const w = new Worker('builder-279aecca.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), 45000); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: q }) => end(() => q.err ? no(new Error(q.err)) : ok(q.r)); w.postMessage({ stations: [la - d, lo - e, la + d, lo + e] }); });
   for (const k of Object.keys(kept)) if (!REG[k]) delete kept[k]; kept[id] = L; LS.set('rides', kept); return m.stations = L;
 }
 async function finEnds() {
@@ -1144,11 +1150,11 @@ const driveKm = min => { let k = 1; while (k < 35 && driveMin(k + 1) <= min) k++
 const kind = t => [t.s?.join(' and '), t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'lit' : t.lit < .2 ? 'no lights' : 'partly lit' : '', t.rough ? 'rough in places' : ''].filter(Boolean).join(', ');
 const DRIVES = [0, 10, 15, 20, 30, 45], COST = .008; // what a minute of driving costs in the ranking: about 4 match points per 10 minutes
 const driveRow = () => `<div class="drv">${rowBtn(rowOpen === 'drv' ? 'Drive up to <small>(minutes)</small>' : 'Drive up to', rowOpen === 'drv' ? '' : S.drive ? `${S.mins} min` : 'No drive', 'drv', S.drive ? `Drive up to ${S.mins} minutes` : 'Drive up to: no drive')}${rowOpen === 'drv' ? `<div class="seg" role="group" aria-label="Most you’d drive, in minutes">${DRIVES.map(q => `<button data-dr="${q}" aria-pressed="${q ? !!S.drive && S.mins === q : !S.drive}">${q || 'None'}</button>`).join('')}</div>` : ''}</div>`;
-const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.*\)$/, '');
+const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.*\)$/, '').replace(/[-–]/g, ' ');
 let far = { key: '', L: null, err: '' };
 function farFind() { // trails past the edge of this map
   const [la, lo] = ll(...S.start), c = [Math.round(la * 20) / 20, Math.round(lo * 20) / 20], key = c + '|' + S.mins; if (far.key === key && !far.err) return;
-  const f = far = { key, L: null, err: '' }, w = new Worker('builder-656dd06b.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
+  const f = far = { key, L: null, err: '' }, w = new Worker('builder-279aecca.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
   w.onerror = () => { f.err = 'The search for farther trails broke.'; done(); }; w.onmessage = ({ data: m }) => { if (m.err) f.err = navigator.onLine ? 'The free map server is busy, so farther trails aren’t shown.' : 'Finding farther trails needs a signal.'; else f.L = m.r; done(); };
   w.postMessage({ center: c, wide: driveKm(S.mins) + 3 });
 }
@@ -1183,13 +1189,24 @@ async function mixLoops() {
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }
+// Lots along the whole of one trail, not only the part on this map. Kept for the "Where to start" list.
+let along = { n: '', from: null, keys: new Set(), lots: [] };
+const findAlong = (t, la, lo) => new Promise(ok => {
+  const km = driveKm(S.mins) + 2, a = km / 111.1, o = a / Math.cos(la * Math.PI / 180), w = new Worker('builder-279aecca.js'), end = r => { clearTimeout(tm); w.terminate(); ok(r); }, tm = setTimeout(() => end(null), 25000);
+  w.onerror = () => end(null); w.onmessage = ({ data: m }) => end(m.err ? null : m.r); w.postMessage({ along: t.n, center: [t.la, t.lo], box: [la - a, lo - o, la + a, lo + o], near: Math.max(1500, S.miles * MI / 2), known: LOTS });
+});
+const minsFrom = ([la, lo], a, b) => driveMin(Math.hypot(a - la, (b - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
 async function farPick(t) {
-  const [la, lo] = ll(...S.start), m = t.m ?? driveMin(Math.hypot(t.la - la, (t.lo - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
-  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
-  const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), P = startsOf(t.n).filter(z => d(z) < 6000).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0];
+  const [la, lo] = ll(...S.start), min = (a, b) => minsFrom([la, lo], a, b), m = t.m ?? min(t.la, t.lo); if (busy) return;
+  busy = true; tip('Looking for parking along the trail…', '', null, true); const F = await findAlong(t, la, lo); busy = false; tip('');
+  along = { n: t.n, from: [la, lo], keys: new Set([t.n, ...F?.names || []].map(trailKey)), lots: F?.lots || [] };
+  // The lot to use: a short drive, with enough of the trail beside it for the run. The stretch that was tapped comes first: each km from it counts as 2 minutes, and a trailhead with no lot listed as 6.
+  const need = S.miles * MI / 2000, best = along.lots.map(z => [min(z[1], z[2]), z]).filter(([k, z]) => k <= Math.max(S.mins, m + 3) && z[4] > .4 * need).map(([k, z]) => [k + 12 * (1 - Math.min(1, z[4] / need)) + (z[3] ? 6 : 0) + 2 * Math.hypot(z[1] - t.la, (z[2] - t.lo) * Math.cos(la * Math.PI / 180)) * 111.1, z, k]).sort((a, b) => a[0] - b[0])[0], L = best?.[1];
+  S.drive = false; if (!await arrive(L ? L[1] : t.la, L ? L[2] : t.lo, L?.[0] || t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
+  const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), T = [...along.keys].flatMap(startsOf), near = T.filter(z => d(z) < (L ? 260 : 6000)).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0], P = near || (L ? [L[0], ...S.start, L[3], 0, L[5]] : null);
   if (P) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
-  await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, m);
-  sel = Math.max(0, routes.findIndex(r => trailKey(r.trailName) === trailKey(t.n))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
+  await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, best?.[2] ?? m);
+  sel = Math.max(0, routes.findIndex(r => along.keys.has(trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
   if (!P) tip('No road or parking is on the map beside this trail, so check how to reach it before you drive.', 'OK', () => tip(''), true);
 }
 view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'faragain') { far.key = ''; farFind(); render(); } if (d?.w === 'farpick') farPick(far.L[d.i]); });
@@ -1606,7 +1623,7 @@ const trackAt = t => { const o = t[4]; if (!o?.ring) return null; let x = 0, y =
 let layC = {};
 function layItems(k) { // [x, y, thing], best first
   if (layC.M !== M) layC = { M }; return layC[k] ||= k === 'tracks' ? (M.tracks || []).map((t, i) => [t[1], t[2], { i, t, P: trackAt(t) }]).sort((a, b) => !!b[2].P - !!a[2].P).filter((z, i, L) => L.findIndex(q => Math.hypot(q[0] - z[0], q[1] - z[1]) < 60) === i)
-    : k === 'parking' ? [...(M.trails || []).flatMap(t => t.starts.map(z => [z[1], z[2], { z, n: t.n }])), ...M.places.filter(p => p[0] === 4).map(p => [p[2], p[3], { z: [p[1] || 'Parking', p[2], p[3]] }])]
+    : k === 'parking' ? [...(M.trails || []).flatMap(t => t.starts.map(z => [z[1], z[2], { z, n: t.n }])), ...M.places.filter(p => p[0] === 4).map(p => [p[2], p[3], { z: [p[1] || 'Parking', p[2], p[3], p[5], 0, p[4]] }])]
     : M.places.filter(p => p[0] === (k === 'water' ? 0 : 1)).map(p => [p[2], p[3], { t: p[0], n: p[1], x: p[2], y: p[3], q: p[4] }]);
 }
 let layP = [], layKey = '';

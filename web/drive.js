@@ -5,7 +5,7 @@ const driveKm = min => { let k = 1; while (k < 35 && driveMin(k + 1) <= min) k++
 const kind = t => [t.s?.join(' and '), t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'lit' : t.lit < .2 ? 'no lights' : 'partly lit' : '', t.rough ? 'rough in places' : ''].filter(Boolean).join(', ');
 const DRIVES = [0, 10, 15, 20, 30, 45], COST = .008; // what a minute of driving costs in the ranking: about 4 match points per 10 minutes
 const driveRow = () => `<div class="drv">${rowBtn(rowOpen === 'drv' ? 'Drive up to <small>(minutes)</small>' : 'Drive up to', rowOpen === 'drv' ? '' : S.drive ? `${S.mins} min` : 'No drive', 'drv', S.drive ? `Drive up to ${S.mins} minutes` : 'Drive up to: no drive')}${rowOpen === 'drv' ? `<div class="seg" role="group" aria-label="Most you’d drive, in minutes">${DRIVES.map(q => `<button data-dr="${q}" aria-pressed="${q ? !!S.drive && S.mins === q : !S.drive}">${q || 'None'}</button>`).join('')}</div>` : ''}</div>`;
-const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.*\)$/, '');
+const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.*\)$/, '').replace(/[-–]/g, ' ');
 let far = { key: '', L: null, err: '' };
 function farFind() { // trails past the edge of this map
   const [la, lo] = ll(...S.start), c = [Math.round(la * 20) / 20, Math.round(lo * 20) / 20], key = c + '|' + S.mins; if (far.key === key && !far.err) return;
@@ -44,13 +44,24 @@ async function mixLoops() {
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }
+// Lots along the whole of one trail, not only the part on this map. Kept for the "Where to start" list.
+let along = { n: '', from: null, keys: new Set(), lots: [] };
+const findAlong = (t, la, lo) => new Promise(ok => {
+  const km = driveKm(S.mins) + 2, a = km / 111.1, o = a / Math.cos(la * Math.PI / 180), w = new Worker('builder.js'), end = r => { clearTimeout(tm); w.terminate(); ok(r); }, tm = setTimeout(() => end(null), 25000);
+  w.onerror = () => end(null); w.onmessage = ({ data: m }) => end(m.err ? null : m.r); w.postMessage({ along: t.n, center: [t.la, t.lo], box: [la - a, lo - o, la + a, lo + o], near: Math.max(1500, S.miles * MI / 2), known: LOTS });
+});
+const minsFrom = ([la, lo], a, b) => driveMin(Math.hypot(a - la, (b - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
 async function farPick(t) {
-  const [la, lo] = ll(...S.start), m = t.m ?? driveMin(Math.hypot(t.la - la, (t.lo - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
-  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
-  const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), P = startsOf(t.n).filter(z => d(z) < 6000).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0];
+  const [la, lo] = ll(...S.start), min = (a, b) => minsFrom([la, lo], a, b), m = t.m ?? min(t.la, t.lo); if (busy) return;
+  busy = true; tip('Looking for parking along the trail…', '', null, true); const F = await findAlong(t, la, lo); busy = false; tip('');
+  along = { n: t.n, from: [la, lo], keys: new Set([t.n, ...F?.names || []].map(trailKey)), lots: F?.lots || [] };
+  // The lot to use: a short drive, with enough of the trail beside it for the run. The stretch that was tapped comes first: each km from it counts as 2 minutes, and a trailhead with no lot listed as 6.
+  const need = S.miles * MI / 2000, best = along.lots.map(z => [min(z[1], z[2]), z]).filter(([k, z]) => k <= Math.max(S.mins, m + 3) && z[4] > .4 * need).map(([k, z]) => [k + 12 * (1 - Math.min(1, z[4] / need)) + (z[3] ? 6 : 0) + 2 * Math.hypot(z[1] - t.la, (z[2] - t.lo) * Math.cos(la * Math.PI / 180)) * 111.1, z, k]).sort((a, b) => a[0] - b[0])[0], L = best?.[1];
+  S.drive = false; if (!await arrive(L ? L[1] : t.la, L ? L[2] : t.lo, L?.[0] || t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
+  const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), T = [...along.keys].flatMap(startsOf), near = T.filter(z => d(z) < (L ? 260 : 6000)).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0], P = near || (L ? [L[0], ...S.start, L[3], 0, L[5]] : null);
   if (P) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
-  await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, m);
-  sel = Math.max(0, routes.findIndex(r => trailKey(r.trailName) === trailKey(t.n))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
+  await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, best?.[2] ?? m);
+  sel = Math.max(0, routes.findIndex(r => along.keys.has(trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
   if (!P) tip('No road or parking is on the map beside this trail, so check how to reach it before you drive.', 'OK', () => tip(''), true);
 }
 view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'faragain') { far.key = ''; farFind(); render(); } if (d?.w === 'farpick') farPick(far.L[d.i]); });

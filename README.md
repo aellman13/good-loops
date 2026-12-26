@@ -15,6 +15,8 @@ Rebuild after changing `app/` or `web/`:
 
 To add a recommended route, add an entry to `web/picks.json` with points in order as [lat, lon]. `kind` is `ob` (out and back, cut to any distance), `laps` or `loop`; `mi` is one way for `ob`, one lap for `laps`. If the traced line is more than about 10% off `mi`, the app leaves it out. Name the streets and trails in `only`; where the paths have no names, give `only` as an empty list and put points on the path every few hundred metres. Fetched maps grow to hold the recommended routes near the start (`picksBy` in `places.js`). Write notes in your own words and don't copy route files.
 
+To add a lot the map is missing, add it to `web/parking.json` with the trail's name as OpenStreetMap spells it, `at` as [lat, lon], a few words in `info`, and the page you read it on in `src`. An entry with `"no": 1` marks a road where people are asked not to park.
+
 Map data © OpenStreetMap contributors (ODbL).
 
-Map data for new places comes from free public Overpass servers (ovp.dresel.systems, overpass.private.coffee), address search from Nominatim, hills from the AWS terrain tiles, and US traffic counts from the Federal Highway Administration (geo.dot.gov, HPMS 2025; `COUNTS` in builder.js sets the year).
+Map data for new places comes from free public Overpass servers (ovp.dresel.systems, overpass.private.coffee), address search from Nominatim, hills from the AWS terrain tiles, official US trailheads from the USGS National Map (carto.nationalmap.gov, public domain), and US traffic counts from the Federal Highway Administration (geo.dot.gov, HPMS 2025; `COUNTS` in builder.js sets the year).

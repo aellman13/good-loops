@@ -24,7 +24,7 @@ const trackAt = t => { const o = t[4]; if (!o?.ring) return null; let x = 0, y =
 let layC = {};
 function layItems(k) { // [x, y, thing], best first
   if (layC.M !== M) layC = { M }; return layC[k] ||= k === 'tracks' ? (M.tracks || []).map((t, i) => [t[1], t[2], { i, t, P: trackAt(t) }]).sort((a, b) => !!b[2].P - !!a[2].P).filter((z, i, L) => L.findIndex(q => Math.hypot(q[0] - z[0], q[1] - z[1]) < 60) === i)
-    : k === 'parking' ? [...(M.trails || []).flatMap(t => t.starts.map(z => [z[1], z[2], { z, n: t.n }])), ...M.places.filter(p => p[0] === 4).map(p => [p[2], p[3], { z: [p[1] || 'Parking', p[2], p[3]] }])]
+    : k === 'parking' ? [...(M.trails || []).flatMap(t => t.starts.map(z => [z[1], z[2], { z, n: t.n }])), ...M.places.filter(p => p[0] === 4).map(p => [p[2], p[3], { z: [p[1] || 'Parking', p[2], p[3], p[5], 0, p[4]] }])]
     : M.places.filter(p => p[0] === (k === 'water' ? 0 : 1)).map(p => [p[2], p[3], { t: p[0], n: p[1], x: p[2], y: p[3], q: p[4] }]);
 }
 let layP = [], layKey = '';

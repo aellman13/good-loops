@@ -17,25 +17,30 @@ function footFact(r) {
 }
 // Places to begin a trail: lots beside it first, then where a road reaches it. A fourth value marks a road start with no lot recorded.
 const startsOf = n => (M.trails || []).filter(z => trailKey(z.n) === trailKey(n)).flatMap(z => z.starts);
+const namesOf = n => along.keys.has(trailKey(n)) ? [...along.keys] : [n]; // one trail can go by several spellings
 const startBy = r => (M.trails || []).flatMap(t => t.starts).map(z => [hyp2(z[1], z[2], ...r.P[0]), z]).filter(z => z[0] < 200).sort((a, b) => a[0] - b[0])[0]?.[1];
-const softStart = r => !!r.spot && !!startBy(r)?.[3];
-const trailFor = r => r.trailOf || (r.trail > .3 ? r.trailName : '') || '';
+const softStart = r => r.spot ? startBy(r)?.[3] ?? r.spotSoft ?? 0 : 0; // 1 a road with no lot recorded, .5 an official trailhead with none listed
+const infoAt = r => startBy(r)?.[5] || r.spotInfo || '';
+const trailFor = r => r.trailOf || (r.trail > .3 ? r.trailName : '') || (along.lots.some(z => hyp2(...toXY(z[1], z[2]), ...r.P[0]) < 260) ? along.n : '');
 // Other places to start this route's trail, nearest first, with the closest lots on the map when the trail itself has none.
 function otherStarts(r) {
-  const [x, y] = r.P[0], n = trailFor(r), T = n ? startsOf(n) : [], lots = T.some(z => !z[3]) ? [] : [...M.places.filter(p => p[0] === 4).map(p => p.slice(1)), ...(M.lots || [])].map(p => [p[0], p[1], p[2], 0, 1]).filter(z => hyp2(z[1], z[2], x, y) < 5000 && !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 200));
-  const d = z => hyp2(z[1], z[2], x, y); return [...T, ...lots.sort((a, b) => d(a) - d(b)).slice(0, 2)].sort((a, b) => d(a) - d(b)).slice(0, 7);
+  const [x, y] = r.P[0], n = trailFor(r), T = n ? namesOf(n).flatMap(startsOf) : [], lots = T.some(z => !z[3]) ? [] : [...M.places.filter(p => p[0] === 4).map(p => p.slice(1)), ...(M.lots || [])].map(p => [p[0], p[1], p[2], 0, 1, p[3]]).filter(z => hyp2(z[1], z[2], x, y) < 5000 && !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 200));
+  // lots farther along the same trail, off this map
+  const E = along.keys.has(trailKey(n)) ? along.lots.map(z => [z[0], ...toXY(z[1], z[2]), z[3], 0, z[5], 1]).filter(z => !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 260)) : []; T.push(...E); if (E.some(z => !z[3])) lots.length = 0;
+  const d = z => hyp2(z[1], z[2], x, y); return [...T, ...lots.sort((a, b) => d(a) - d(b)).slice(0, 2)].sort((a, b) => d(a) - d(b)).slice(0, 8);
 }
-const kindOfStart = z => z[3] ? 'Where the trail meets this road. Parking isn’t confirmed, so look at the satellite view first.' : z[4] ? 'A lot on the map, away from this trail.' : 'A lot on the map beside the trail.';
+const kindOfStart = z => z[3] === .5 ? 'An official trailhead. The lists don’t describe its parking, so look at the satellite view first.' : z[3] ? z[5] || 'Where the trail meets this road. Parking isn’t confirmed, so look at the satellite view first.' : `${z[4] ? 'A lot away from this trail' : 'A lot beside the trail'}${z[5] ? ': ' + esc(z[5]) : ', with no details listed'}.`;
 function startView(r) {
   const [x, y] = r.P[0], L = otherStarts(r);
-  return `<p class="dim">Lot sizes, fees and hours aren’t in the map data.</p><ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
+  return `<ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] === 1 ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
 }
 // Plan again from another start, and open the route that stays on the same trail.
 async function startAt(z, r0) {
-  const n = trailFor(r0), m = r0.mins; S.drive = false; off = [z[1], z[2]]; sec = ''; setStart(z[1], z[2], z[0]); await findLoops(); if (screen !== 'results' || !routes.length) return;
-  tagSpot(z, m); sel = Math.max(0, routes.findIndex(r => n && trailKey(r.trailName) === trailKey(n))); go('detail'); requestAnimationFrame(() => fit(R().P));
+  const n = trailFor(r0), [la, lo] = ll(z[1], z[2]), m = r0.mins && along.from && along.keys.has(trailKey(n)) ? minsFrom(along.from, la, lo) : r0.mins; S.drive = false; sec = '';
+  if (z[6]) { if (!await arrive(la, lo, z[0])) return; z = [z[0], ...S.start, z[3], 0, z[5]]; } else { off = [z[1], z[2]]; setStart(z[1], z[2], z[0]); } await findLoops(); if (screen !== 'results' || !routes.length) return;
+  tagSpot(z, m); sel = Math.max(0, routes.findIndex(r => n && namesOf(n).some(k => trailKey(k) === trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P));
 }
-const tagSpot = (z, m) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m }); };
+const tagSpot = (z, m) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m, spotSoft: z[3] || 0, spotInfo: z[5] || '' }); };
 // The road a car arrives on: the nearest one open to cars, named if there is one close, drawn for half a mile each way.
 const roadIns = new WeakMap();
 function roadIn(r) {
@@ -51,7 +56,7 @@ function roadIn(r) {
 // Three facts in place of a sentence: the drive (or where it starts), the parking (or the crossings), and the footing. Each opens what it names.
 function facts(r) {
   const f = footFact(r), soft = softStart(r), busy = r.xings.filter(z => !z.light).length, cell = (cap_, v, d, w) => `<button ${d}${w ? ' class="w"' : ''}><span>${cap_}</span><b>${esc(v)}</b></button>`;
-  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft ? 'Parking unsure' : 'Parking', soft ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
+  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft === 1 ? 'Parking unsure' : soft ? 'Parking likely' : 'Parking' + (/^\d+ spaces?/.exec(infoAt(r)) || []).map(t => ', ' + t).join(''), soft === 1 ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
 }
 // Satellite close-ups, always first in the photo row: the start, and the roughest stretch or the far end. Photos of a trail are often of the road beside it.
 const SAT = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/16/';

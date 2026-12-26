@@ -1,6 +1,7 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
-const MV = 5; // raise when new maps hold more than old ones; unused old maps are then made again
+const LOTS = __LOTS__; // lots and no-parking roads looked up by hand, from parking.json
+const MV = 6; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -38,7 +39,7 @@ function makeMap(la, lo, name, least = 0) {
       const spare = maps.filter(z => z.id !== id && z.id !== S.region && !usedMap(z.id)).sort((a, b) => (a.v || 1) - (b.v || 1) || a.t - b.t); while (spare.length && (maps.length > 8 || spare.some(z => (z.v || 1) < MV))) await dropMap(spare.shift().id);
       end(() => ok(id));
     };
-    w.postMessage({ center: c, half });
+    w.postMessage({ center: c, half, known: LOTS });
   });
 }
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
