@@ -206,7 +206,7 @@ class Engine {
     for (const c of C) { c.R = this.describe(c.E, S, o); c.score = this.rank(c, o, D) + (c.extra || 0); }
     C.sort((p, q) => p.score - q.score); { const seen = new Set(); C.splice(0, C.length, ...C.filter(c => !c.lapName || !seen.has(c.lapName) && seen.add(c.lapName))); }
     // Fewer good routes beat a list padded with bad ones.
-    const good = C.filter(c => c.R.fast < 100 && c.R.nosw < Math.max(700, c.L * .1) && c.score < C[0].score + .9), risky = !good.length, bad = risky ? [] : C.filter(c => !good.includes(c)); if (!risky) C.splice(0, C.length, ...good); else C.length = Math.min(C.length, 1);
+    const good = this.spare(C.filter(c => c.R.fast < 100 && c.R.nosw < Math.max(700, c.L * .1) && c.score < C[0].score + .9)), risky = !good.length, bad = risky ? [] : C.filter(c => !good.includes(c) && !c.E.some(e => this.avoidSet.has(e))); if (!risky) C.splice(0, C.length, ...good); else C.length = Math.min(C.length, 1);
     const ov = (c, p) => { const s = new Set(c.E); let m = 0; for (const x of new Set(p.E)) if (s.has(x)) m += this.len[x]; return m / Math.min(c.L, p.L); };
     const pick = []; for (const lim of [.45, .6, .75, .9]) for (const c of C) { if (pick.length === 3) break; if (pick.includes(c) || (c.laps > 1 && !o.area && pick.filter(p => p.laps > 1).length > (c.cir ? 1 : 0)) || (c.ob && (pick.filter(p => p.ob).length > 1 || pick.some(p => p.ob && ov(c, p) > .3)))) continue; const s = new Set(c.E); if (pick.every(p => { let m = 0; for (const e of new Set(p.E)) if (s.has(e)) m += this.len[e]; return m / Math.min(c.L, p.L) < lim; })) pick.push(c); }
     // what almost made it, and why it didn't
@@ -231,6 +231,8 @@ class Engine {
     for (const q of all.slice(4)) lost.push({ name: q.trailOf, at: q.spot, why: `Ranked lower: ${Math.round(q.trail * 100)}% trail, ${Math.round(q.climb)} ft of climbing, ${q.mins} min away` });
     return R.length ? { routes: R, lost: lost.filter((l, i) => !by[l.name] && lost.findIndex(z => z.name === l.name) === i || all.indexOf(by[l.name]) > 3 && l.why.startsWith('Ranked')).slice(0, 4) } : { error: 'No clean route at that distance from the trailheads in reach. Try a longer drive or a different distance.' };
   }
+  // Leave out routes over stretches marked to avoid, when any good ones go around them.
+  spare(C) { const ok = C.filter(c => !c.E.some(e => this.avoidSet.has(e))); return ok.length ? ok : C; }
   rank(c, o, D) {
     const r = c.R, mi = r.miles; let cost = 0; for (const e of c.E) cost += Math.min(20, this.w[e]) * this.len[e];
     let s = cost / c.L + r.lights / mi * .035 + r.crossings / mi * .012 + r.turns.length / mi * (.015 + (o.easy ?? 60) / 100 * .085) + r.repeat * (r.ob ? (r.trail > .9 ? .06 : r.trail > .6 ? .28 : .42) : c.cir ? .08 : c.laps > 1 ? .26 : .45) + r.xings.filter(z => !z.light).length / mi * .03 + r.detour * .9 + r.selfCross * .02 * ((o.easy ?? 60) / 60);

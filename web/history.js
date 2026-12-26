@@ -37,7 +37,7 @@ async function placeShow(s) {
   } finally { pathMove = false; }
 }
 // What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.
-const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts']);
+const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts', 'ran', 'ranE', 'ranV']);
 function placeKeep() { clearTimeout(placeT); placeT = setTimeout(placeWrite, 400); }
 function placeWrite() {
   clearTimeout(placeT); placeT = 0; if (!path.length) return; const c = path[pathAt]; if (c.k === 'wait') return;

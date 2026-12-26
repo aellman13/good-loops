@@ -144,7 +144,7 @@ function setPins(r, job) {
   pinsOf = r; draw();
 }
 function drawPics() {
-  pinHits = []; const r = screen === 'detail' && R(); if (!r || edit) return;
+  pinHits = [...finBox]; const r = screen === 'detail' && R(); if (!r || edit) return;
   if (r.spot) { const X = sx(r.P[0][0]), Y = sy(r.P[0][1]); pinHits.push([X, Y, 12, null]); cx.font = '700 12.5px Barlow,sans-serif'; const t = 'Park here', w = cx.measureText(t).width + 14, left = X + 16 + w > vw - 62, a = left ? X - 16 - w : X + 16; cx.beginPath(); cx.roundRect(a, Y - 11, w, 22, 11); cx.fillStyle = '#d22a20'; cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, a + 7, Y + .5); pinHits.push([a + w / 2, Y, w / 2, null]); }
   if (pinsOf !== r) return drawGround(r);
   // photos first so they win the room, then Street View dots where there is space
@@ -195,6 +195,6 @@ const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isInt
 new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').childElementCount && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
 // ---- saved items live in this browser only, so they can be carried to another device as a file
 async function backup() { await lineAll(); const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
-function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }
+function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } runsV++; render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }
 view.addEventListener('click', e => { const a = e.target.closest('button')?.dataset.w; if (a === 'backup') backup(); if (a === 'restore') restore(); });
 if (LS.get('style', '')) setTimeout(() => setStyle(LS.get('style', ''), true), 1500);

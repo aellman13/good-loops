@@ -34,6 +34,20 @@ async function download(bbox, opt) {
   other.catch(() => {}); await Promise.all([run(), other.then(run)]); return { ways: [...ways.values()], other: await other };
 }
 
+// Where a ride back can start: trains, subway, light rail, ferries and bus stations, as [name, lat, lon, kind]. Pieces of one station are merged.
+async function stations(bbox, opt) {
+  const q = `[out:json][timeout:60][bbox:${boxStr(bbox)}];(nwr[railway~"^(station|halt)$"];nwr[amenity~"^(bus_station|ferry_terminal)$"][name];);out tags center qt;`; let L = null;
+  for (const hosts of opt.hosts ? [opt.hosts] : landsFor((bbox[0] + bbox[2]) / 2, (bbox[1] + bbox[3]) / 2)) { L = await overpass(q, { ...opt, hosts }); if (L.length) break; }
+  const o = [], C = Math.cos(bbox[0] * Math.PI / 180);
+  L.sort((a, b) => !!a.tags?.amenity - !!b.tags?.amenity); // trains first, so a bus stop outside a station doesn't take its name
+  for (const x of L) {
+    const t = x.tags || {}, n = t.name, la = x.lat ?? x.center?.lat, lo = x.lon ?? x.center?.lon; if (!n || la == null || /^(private|no)$/.test(t.access || '') || /^(tourism|military)$/.test(t.usage || '') || /^(miniature|funicular)$/.test(t.station || '') || t.disused === 'yes' || t.abandoned === 'yes' || /depot|cruise|sightseeing|water taxi|lane [a-z]$/i.test(n)) continue;
+    const k = t.amenity === 'bus_station' ? 'bus' : t.amenity === 'ferry_terminal' ? 'ferry' : t.station === 'subway' || t.subway === 'yes' ? 'subway' : t.station === 'light_rail' || t.light_rail === 'yes' ? 'light rail' : 'train';
+    if (!o.some(z => hyp((z[1] - la) * 111132, (z[2] - lo) * 111132 * C) < (z[0] === n ? 300 : z[3] === k ? 40 : 0))) o.push([n, Math.round(la * 1e5) / 1e5, Math.round(lo * 1e5) / 1e5, k]);
+  }
+  return o;
+}
+
 // ---- small geometry kit, metres
 const hyp = Math.hypot;
 class Segs { // line pieces in a grid, for "how near" questions
@@ -155,6 +169,7 @@ function stopMarks(R, stops, ones) {
 async function build(center, half, opt) {
   const [LA, LO] = center, KX = 111320 * Math.cos(LA * Math.PI / 180), KY = 111132, bbox = [LA - half / KY, LO - half / KX, LA + half / KY, LO + half / KX], P = p => [(p.lon - LO) * KX, (p.lat - LA) * KY];
   const cars = opt.raw ? opt.cars : counts(bbox, opt); let raw = opt.raw; for (const hosts of raw ? [] : opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { raw = await download(bbox, { ...opt, hosts }); if (raw.ways.length) break; }
+  const rides = opt.raw ? null : Promise.race([stations(bbox, opt), pause(20000)]).catch(() => null); // if this misses, the app asks again when a one-way run needs it
   const tell = (f, t) => opt.progress?.(f, t); tell(.64, 'Reading the map');
   // areas, water, places
   const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [], runs = [], stops = [], ones = [], onRt = new Set(); // onRt: paths that belong to a marked running or walking route
@@ -286,10 +301,10 @@ async function build(center, half, opt) {
   const parkNames = all('park', 'nature_reserve', 'cemetery', 'golf_course', 'water').filter(p => p.n && p.a > 40000).map(p => { let x = (p.b[0] + p.b[2]) / 2, y = (p.b[1] + p.b[3]) / 2; if (!inPolyg(p, x, y)) { const q = p.o[0]; [x, y] = q; } return [p.n, Math.round(x), Math.round(y), Math.round(p.a), +(p.t.natural === 'water' || !!p.t.waterway)]; });
   const TR = tracks.filter(([, , , t]) => !(t.athletics && t.athletics !== 'running')).filter(([, , , t]) => /running|athletics/.test(t.sport || '') || (!t.sport && !/^(gravel|dirt|grass|sand)$/.test(t.surface || ''))).map(([n, x, y, t, ov]) => { const sc = n ? null : all('school', 'college', 'university').find(p => p.n && inPolyg(p, x, y)), pk = green.find(p => inPolyg(p, x, y)); let b = null; for (const p of parkNames) { const d = hyp(p[1] - x, p[2] - y); if (d < Math.max(350, Math.sqrt(p[3]) * .7) && (!b || d < b[0])) b = [d, p[0]]; } return [n || sc?.n || (b ? 'Track at ' + b[1] : by(x, y) ? 'Track near ' + by(x, y) : 'Running track'), x, y, t.access || (t.sport ? '' : 'unconfirmed'), ov, sc ? 's' : pk ? 'p' : '']; });
   const H = half + 1500, near = towns.filter(t => !/historic district/i.test(t[0])).map(t => [t[0], hyp(t[1], t[2]) + [0, 0, 500, 1500][t[3]] - (t[3] === 0 ? 2000 : 0) + (t.sub ? 1e4 : 0)]).sort((a, b) => a[1] - b[1])[0];
-  return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, runs, tracks: TR, cars: CT ? COUNTS : 0, towns, peaks, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
+  return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, runs, tracks: TR, cars: CT ? COUNTS : 0, towns, peaks, stations: await rides || undefined, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
 }
-if (typeof module !== 'undefined') module.exports = { build, oval, wide, counts, download, simplify, rings, sidesOf, mph, stopMarks };
+if (typeof module !== 'undefined') module.exports = { build, stations, oval, wide, counts, download, simplify, rings, sidesOf, mph, stopMarks };
 else {
   const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o; };
-  onmessage = async ({ data: m }) => { try { if (m.wide) return postMessage({ r: await wide(m.center, m.wide, { fetch: (...a) => fetch(...a) }) }); const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };
+  onmessage = async ({ data: m }) => { try { if (m.stations) return postMessage({ r: await stations(m.stations, { fetch: (...a) => fetch(...a) }) }); if (m.wide) return postMessage({ r: await wide(m.center, m.wide, { fetch: (...a) => fetch(...a) }) }); const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };
 }

@@ -58,16 +58,31 @@ Object.assign(Engine.prototype, {
   },
   // The shorter laps from the point where the runner meets the circuit, each with where it lies in the park.
   shortLaps(c, m) {
-    const N = this.nodesOf(m.E, m.g); return this.across(c).map(z => {
+    const N = this.nodesOf(m.E, m.g); return this.across(c).filter(z => N.includes(z.a) && N.includes(z.b)).map(z => {
       let i = N.indexOf(z.a), j = N.indexOf(z.b), X = z.E; if (i > j) { [i, j] = [j, i]; X = [...X].reverse(); } const E = this.tidy([...m.E.slice(0, i), ...X, ...m.E.slice(j)], m.g), p = c.of(E), dx = p[0] - c.mid[0], dy = p[1] - c.mid[1];
       return { E, L: this.L(E), on: z.on, part: Math.abs(dy) > Math.abs(dx) ? dy > 0 ? 'upper' : 'lower' : dx > 0 ? 'east' : 'west' }; }).filter(z => z.L > 1200 && z.L < c.L * .95 && z.E.every(e => this.w[e] < 1e9));
+  },
+  // A lap that leaves the circuit for a moment where the runner marked a stretch to avoid, or null when nothing goes around it.
+  lapAround(m) {
+    const bad = e => this.avoidSet.has(e); if (!m || !m.E.some(bad)) return m; const at = m.E.findIndex(e => !bad(e)); if (at < 0) return null;
+    const w = this.w; let E = m.E;
+    for (let k = 0; k < 12 && E.some(bad); k++) {
+      const N = this.nodesOf(E, m.g), i = E.findIndex(bad); let j = i, b = null; while (j < E.length && bad(E[j])) j++;
+      for (const g of [0, 2, 5, 10, 18, 30]) {
+        const u = Math.max(0, i - g), v = Math.min(E.length, j + g), rest = [...E.slice(0, u), ...E.slice(v)]; this.w = w.slice(); for (const e of rest) this.w[e] *= 5; for (const e of this.avoidSet) this.w[e] *= 50; // no doubling back along the lap
+        const p = this.path(N[u], N[v]), was = new Set(rest); this.w = w; if (!p || p.some(e => bad(e) || was.has(e)) || this.L(p) > this.L(E.slice(u, v)) + 700) continue;
+        const c = p.reduce((z, e) => z + w[e] * this.len[e], 0) - E.slice(u, v).reduce((z, e) => z + (bad(e) ? 0 : w[e] * this.len[e]), 0); if (!b || c < b.c) b = { c, E: [...E.slice(0, u), ...p, ...E.slice(v)] };
+      }
+      if (!b) return null; E = b.E;
+    }
+    E = this.tidy(E, m.g); return E.length && !E.some(bad) && this.L(E) > m.E.reduce((z, e) => z + this.len[e], 0) * .8 ? { ...m, E } : null;
   },
   // Runs built on a circuit near S: whole laps, laps of the circuit and the sidewalk around it, whole laps plus shorter ones,
   // and where neither fits, a last lap that turns back partway or leaves early for home.
   lapRuns(S, D, tol) {
     const byN = {}, R = []; for (const c of this.cir()) (byN[c.n] ||= []).push(c);
     for (const n in byN) {
-      const M = byN[n].map(c => { const m = this.meet(c, S); return m && m.a <= D * .35 && m.E.every(e => this.w[e] < 1e9) ? { ...m, c, L: c.L, home: [...m.way].reverse() } : null; }), [p, q] = M, times = (E, k) => { let o = []; for (let i = 0; i < k; i++) o = o.concat(E); return o; }, s = k => k > 1 ? 's' : '';
+      const M = byN[n].map(c => { const m = this.lapAround(this.meet(c, S)); return m && m.a <= D * .35 && m.E.every(e => this.w[e] < 1e9) ? { ...m, c, L: this.L(m.E), home: [...m.way].reverse() } : null; }), [p, q] = M, times = (E, k) => { let o = []; for (let i = 0; i < k; i++) o = o.concat(E); return o; }, s = k => k > 1 ? 's' : '';
       const add = (E, laps, lapName, cost) => { const L = this.L(E), miss = Math.abs(L - D); if (E.length && miss <= tol) R.push({ E, L, laps, of: n, cir: 1, lapName: /^\d/.test(lapName) ? `${n}, ${lapName}` : `${n} ${lapName}`, extra: cost + miss / MI * .15 + Math.max(0, laps - 3) * .015 }); };
       for (const m of [p, q]) if (m) for (let k = 1; k <= 8; k++) add([...m.way, ...times(m.E, k), ...m.home], k, m === p ? `${k} lap${s(k)}` : `${k} outside lap${s(k)}`, 0);
       const hop = p && q && (p.g === q.g ? [] : this.path(p.g, q.g)); if (hop) for (let i = 1; i <= 7; i++) for (let j = 1; j <= 7; j++) add([...p.way, ...times(p.E, i), ...hop, ...times(q.E, j), ...[...hop].reverse(), ...p.home], i + j, `${i} lap${s(i)} + ${j} outside`, 0);
@@ -80,6 +95,6 @@ Object.assign(Engine.prototype, {
       let b = null; for (let k = 3; k < p.E.length; k += 3) { const o = this.path(N[k], S); if (!o) continue; const f = Math.abs(p.a + i * p.L + cum[k] + this.L(o) - D); if (cum[k] > 600 && (!b || f < b.f)) b = { f, k, o }; }
       if (b) add(this.trim([...p.way, ...times(p.E, i), ...p.E.slice(0, b.k), ...b.o], S, new Set()), i + cum[b.k] / p.L, `${i} lap${s(i)} and part of one`, .06);
     }
-    return R;
+    return this.avoidSet.size ? R.filter(r => !r.E.some(e => this.avoidSet.has(e))) : R;
   }
 });

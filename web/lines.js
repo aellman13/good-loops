@@ -41,7 +41,7 @@ async function openRoute(q, id) {
       if (r && !mine) { S.start = [...r.P[0]]; S.startName = 'the start of ' + q.name; keep(); }
     }
     if (tok !== going) return; if (!r) throw new Error('nofit');
-    const { traced, gap } = r, z = { name: q.name, note: q.note, id, laps: q.laps, pick: q.pick, fin: q.fin && traced ? { ...q.fin, x: r.P.at(-1)[0], y: r.P.at(-1)[1] } : q.fin }; r = take(r, z); if (z.fin) r.fin = z.fin;
+    const { traced, gap } = r, z = { name: q.name, note: q.note, id, laps: q.laps, pick: q.pick, fin: q.fin && traced ? { ...q.fin, x: r.P.at(q.fin.rev ? 0 : -1)[0], y: r.P.at(q.fin.rev ? 0 : -1)[1] } : q.fin }; r = take(r, z); if (z.fin) r.fin = z.fin;
     if (q.wk) { const f = traced ? r.cum.at(-1) / cumul(L.map(p => toXY(...p))).at(-1) : 1; r.wk = { ...q.wk, d0: q.wk.d0 * f, d1: q.wk.d1 * f, way: q.wk.way * f, home: q.wk.home * f }; }
     if (traced && id) store.put('routes', id, { ...q, E: JSON.stringify(r.E), s: r.s, region: S.region, map: M.date, ...(z.fin ? { fin: z.fin } : {}), ...(r.wk ? { wk: r.wk } : {}) });
     routes = [r]; sel = 0; undo = []; lost = []; hint = []; searched = ''; opening = false; go('detail'); requestAnimationFrame(() => fit(R().P)); tip(gap > .03 ? 'The map here differs a little from where this was saved, so check the line.' : '');

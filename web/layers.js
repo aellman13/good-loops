@@ -150,7 +150,7 @@ $('#xc').addEventListener('click', e => {
   const a = e.target.dataset.l, z = xsel; if (!a || !z || z.x == null) return; if (busy) return tip('Still looking for routes.'); xcard(null);
   if (a === 'start') { S.drive = false; off = [z.x, z.y]; setStart(z.x, z.y, z.n); tip('Start set.'); }
   if (a === 'work') { icu.track = z.trk; icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
-  if (a === 'run') { const v = z.via || z, d = fromStart([v.x, v.y]) * 2.6 / MI; S.include = [{ x: v.x, y: v.y, n: v.n }]; S.miles = Math.max(3, S.miles, Math.min(20, Math.round(d))); S.drive = false; keep(); draw(); runThere(); }
+  if (a === 'run') { const v = z.via || z, d = fromStart([v.x, v.y]) * 2.6 / MI; S.way = 'loop'; S.include = [{ x: v.x, y: v.y, n: v.n }]; S.miles = Math.max(3, S.miles, Math.min(20, Math.round(d))); S.drive = false; keep(); draw(); runThere(); }
 });
 // Roads can make it farther than it looks, so the run grows to reach the place. If that doesn't help, the distance goes back.
 async function runThere() {

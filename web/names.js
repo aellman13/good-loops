@@ -17,7 +17,7 @@ function routeName(r) {
   const one = clip(main.n), both = also && `${one} and ${clip(also)}`, fits = n => n && n.length <= 36; if (!r.ob) return fits(both) ? both : `${one} loop`;
   return fits(both && both + ', out and back') ? both + ', out and back' : `${one} out and back`;
 }
-const ownName = r => r.lapName || r.trailOf || PICK[r.pick] && PICK[r.pick].n + (PICK[r.pick].kind === 'laps' && r.laps > 1 ? `, ${r.laps} laps` : ''), nameOf = r => ownName(r) || (r.nick ||= routeName(r));
+const ownName = r => finLabel(r) || r.lapName || r.trailOf || PICK[r.pick] && PICK[r.pick].n + (PICK[r.pick].kind === 'laps' && r.laps > 1 ? `, ${r.laps} laps` : ''), nameOf = r => ownName(r) || (r.nick ||= routeName(r));
 // Two routes with one name: say which street or trail only this one uses, or else which way it heads.
 function label(r, i) {
   const n = nameOf(r), twins = ownName(r) ? [] : routes.filter(q => q !== r && nameOf(q) === n); if (!twins.length || !routes.includes(r)) return n;

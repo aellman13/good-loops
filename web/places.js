@@ -9,7 +9,7 @@ async function getMap(id) { const r = await (await mapBox()).match(mapKey(id)); 
 async function dropMap(id) { maps = maps.filter(m => m.id !== id); LS.set('maps', maps); delete have[id]; try { await (await mapBox()).delete(mapKey(id)); } catch {} if (id !== S.region) delete REG[id]; }
 const usedMap = id => Object.values(saved.routes).some(r => r.region === id) || Object.values(saved.places).some(p => p.region === id);
 // How far a run can reach, and so how much map it needs either side of the start.
-const reach = () => S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + 1500)));
+const reach = () => S.way === 'one' ? Math.min(7000, S.miles * MI * .85) : S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + 1500)));
 // Recommended routes near a start need the map to hold all of them: up to 6.5 km each way on foot, 9 km when driving.
 const roundAt = (la, lo) => [Math.round(la * 200) / 200, Math.round(lo * 200) / 200], span = (p, c) => { const k = 111132, kx = k * Math.cos(c[0] * Math.PI / 180); return Math.max(...p.pts.map(q => Math.max(Math.abs(q[0] - c[0]) * k, Math.abs(q[1] - c[1]) * kx))) + 300; };
 const picksBy = (la, lo) => { const c = roundAt(la, lo), max = S.drive ? 9000 : 6500; return PICKS.filter(p => Math.hypot((p.at[0] - la) * 111132, (p.at[1] - lo) * 111132 * Math.cos(la * Math.PI / 180)) < (S.drive ? 9000 : 5000) && span(p, c) <= max); };

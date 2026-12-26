@@ -1,0 +1,18 @@
+// ---- website only: plan by minutes instead of miles, at the easy pace. S.miles always holds the matching distance, so everything else works as before.
+S.by ??= 'mi'; S.time ??= 45;
+const byTime = () => S.by === 'min', maxMin = () => Math.min(240, Math.floor(20 * S.pace / 5) * 5), paceOf = () => `${Math.floor(S.pace)}:${String(Math.round(S.pace % 1 * 60)).padStart(2, '0')}`;
+function setMin(m) { S.time = Math.max(20, Math.min(maxMin(), m)); S.miles = Math.max(2, Math.min(20, Math.round(S.time / S.pace * 10) / 10)); S.tp = S.pace; S.tm = S.miles; keep(); }
+// The pace or the distance can change elsewhere. A new pace keeps the minutes, a new distance changes them.
+function minNow() { if (S.tp !== S.pace || S.tm == null) setMin(S.time); else if (S.tm !== S.miles) { S.time = Math.max(20, Math.min(maxMin(), Math.round(S.miles * S.pace / 5) * 5)); S.tm = S.miles; } return S.time; }
+function distRow() {
+  const t = byTime(), v = t ? minNow() : S.miles, what = t ? 'Minutes' : 'Miles';
+  return `<div class="dist"><div class="num"><span id="mi">${v}</span></div><button class="unit" data-w="unit" aria-label="Plan by ${t ? 'miles' : 'minutes'} instead"><b class="${t ? '' : 'on'}">mi</b><b class="${t ? 'on' : ''}">min</b></button><button class="step" data-d="-1" aria-label="${t ? 'Five minutes' : 'Half a mile'} less">−</button><input type="range" id="${t ? 'mins' : 'miles'}" min="${t ? 20 : 3}" max="${t ? maxMin() : 20}" step="${t ? 5 : .5}" value="${v}" aria-label="${what}"><button class="step" data-d="1" aria-label="${t ? 'Five minutes' : 'Half a mile'} more">+</button></div>`;
+}
+const findWord = () => byTime() ? `Find routes<small>, about ${S.miles.toFixed(1)} mi</small>` : 'Find routes';
+function distShow() { const b = view.querySelector('[data-a=find]'); $('#mi').textContent = byTime() ? S.time : S.miles; if (b && !busy) b.innerHTML = findWord(); }
+function stepDist(d) { // in place, so a fast tap never lands on a button being redrawn
+  if (byTime()) setMin(minNow() + d * 5); else { S.miles = Math.max(3, Math.min(20, Math.round(S.miles * 2 + d) / 2)); keep(); }
+  if (msg) { msg = ''; return plan(); } $(byTime() ? '#mins' : '#miles').value = byTime() ? S.time : S.miles; distShow();
+}
+view.addEventListener('input', e => { if (e.target.id === 'mins') { setMin(+e.target.value); distShow(); } });
+view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w !== 'unit') return; if (byTime()) { S.by = 'mi'; S.miles = Math.max(3, Math.min(20, Math.round(S.miles * 2) / 2)); keep(); } else { S.by = 'min'; setMin(Math.round(S.miles * S.pace / 5) * 5); } msg = ''; plan(); });
