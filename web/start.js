@@ -13,7 +13,8 @@ const worst = r => hazards(r).filter(h => h.k !== 'steep').sort((p, q) => (q.b -
 function footFact(r) {
   const H = hazards(r), two = r.ob ? 2 : 1, len = k => H.filter(h => h.k === k).reduce((s, h) => s + h.b - h.a, 0) * two, ro = len('rough'), st = len('road'), g = gist(r);
   if (ro > 40 || st > 40) return { bad: 1, t: [ro > 40 ? `${mi(ro)} rough` : '', st > 40 ? `${mi(st)} road` : '', ro > 40 && st <= 40 && H.some(h => h.k === 'steep') ? 'steep' : ''].filter(Boolean).join(', ') };
-  return g.but && g.t?.light == null ? { bad: 1, t: /crowded$/.test(g.but) ? `Crowds, ${mi(crowdLen(r))}` : cap(g.but) } : { t: '' }; // nothing to warn about: the cell shows traffic lights instead
+  const fl = !shutDark(r) && !r.xings.some(z => !z.light) && r.flags[0]; // a flagged stretch: its short name fits the cell, the sentence doesn't
+  return g.but && g.t?.light == null ? { bad: 1, t: fl ? fl.why.split(',')[0] : /crowded$/.test(g.but) ? `Crowds, ${mi(crowdLen(r))}` : cap(g.but) } : { t: '' }; // nothing to warn about: the cell shows traffic lights instead
 }
 // Places to begin a trail: lots beside it first, then where a road reaches it. A fourth value marks a road start with no lot recorded.
 const startsOf = n => (M.trails || []).filter(z => trailKey(z.n) === trailKey(n)).flatMap(z => z.starts);
