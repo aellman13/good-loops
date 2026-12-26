@@ -1,0 +1,8 @@
+name = "good-loops-trails"
+pages_build_output_dir = "public"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "good-loops-trails"
+database_id = "local"

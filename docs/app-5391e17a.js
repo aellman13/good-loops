@@ -695,7 +695,7 @@ function openView() {
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
-async function enough() { const ok = await enoughMap(); if (ok && S.start) await rainSoon([ll(...S.start)]); return ok; } // the map, and whether the ground there is wet
+async function enough() { const ok = await enoughMap(); if (ok && S.start) await Promise.all([rainSoon([ll(...S.start)]), crowdSoon(...ll(...S.start))]); return ok; } // the map, and whether the ground there is wet
 async function enoughMap() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
   const n = S.startName, au = S.auto, old = S.region, oldO = M.origin, keepInc = S.include.map(p => [...ll(p.x, p.y), p.n]), area = S.area?.map(p => ll(...p)), bl = Object.values(saved['blocks_' + old] || {}).map(r => r.map(p => ll(...p))), av = Object.values(saved['avoid_' + old] || {}).map(a => ({ ...a, pts: a.pts.map(p => ll(...p)) }));
@@ -802,7 +802,7 @@ const SECS = {
   start: ['Where to start', startView],
   dirs: ['Turns', r => `${spokenRow(r)}<ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
   ran: ['Ran it', r => ranView(r)],
-  more: ['More', (r, la, lo) => `<button class="alt" data-sec="ran" style="width:100%">${bi('tick')}I ran this. How was it?</button><label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">${bi('save')}Save</button><button class="alt" data-a="rev">${bi('swap')}Reverse it</button><button class="alt" data-w="rlink">${bi('link')}Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
+  more: ['More', (r, la, lo) => `<button class="alt" data-w="rran" style="width:100%">${bi('tick')}I ran this. How was it?</button><label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">${bi('save')}Save</button><button class="alt" data-a="rev">${bi('swap')}Reverse it</button><button class="alt" data-w="rlink">${bi('link')}Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
 };
 function detail() {
   const r = R(), sheet = $('#sheet'), app = $('#app'), T = r.cum.at(-1), [la, lo] = ll(...r.P[0]), inner = pop || SECS[sec];
@@ -1188,7 +1188,7 @@ let far = { key: '', L: null, err: '' };
 function farFind() { // trails past the edge of this map
   const [la, lo] = ll(...S.start), c = [Math.round(la * 20) / 20, Math.round(lo * 20) / 20], key = c + '|' + S.mins; if (far.key === key && !far.err) return;
   const f = far = { key, L: null, err: '' }, w = new Worker('builder-bdf86025.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
-  w.onerror = () => { f.err = 'The search for farther trails broke.'; done(); }; w.onmessage = ({ data: m }) => { if (m.err) f.err = navigator.onLine ? 'The free map server is busy, so farther trails aren’t shown.' : 'Finding farther trails needs a signal.'; else { f.L = m.r; rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && done()); } done(); };
+  w.onerror = () => { f.err = 'The search for farther trails broke.'; done(); }; w.onmessage = ({ data: m }) => { if (m.err) f.err = navigator.onLine ? 'The free map server is busy, so farther trails aren’t shown.' : 'Finding farther trails needs a signal.'; else { f.L = m.r; rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && done()); if (S.start) crowdGet(...ll(...S.start)).then(ok => ok && done()); } done(); };
   w.postMessage({ center: c, wide: driveKm(S.mins) + 3 });
 }
 // A guess at the match before the trail is mapped. Trails long enough for the run scored 84 to 96 in the hand-built towns, short ones much less.
@@ -1681,7 +1681,7 @@ async function trailsFind() {
   const c = ll(...S.start).map(v => Math.round(v * 20) / 20), want = driveKm(tMins) + 4, key = c.join(','); if (tl.key === key && tl.km >= want && !tl.err) return;
   const f = tl = { key, c, km: want, L: tl.key === key ? tl.L : null, err: '', p: '' }, show = () => { if (tl === f && screen === 'trails') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; draw(); } }, name = [1, 2, 3].map(i => key + '|' + (driveKm(TMINS[i - 1]) + 4)); let old = null;
   try { const b = await trailBox(); for (const n of name) { const r = await b.match(trailUrl(n)), j = r && await r.json(); if (j && j.v === 3 && j.km >= want) { old = j; break; } } } catch {}
-  const use = (L, km, part) => { f.part = !!part; f.km = km; f.L = L.map(tidyTrail); f.p = ''; show(); rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && show()); if (tl === f && screen === 'trails' && !$('#sheet').scrollTop) trailsFit(); };
+  const use = (L, km, part) => { f.part = !!part; f.km = km; f.L = L.map(tidyTrail); f.p = ''; show(); rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && show()); if (S.start) crowdGet(...ll(...S.start)).then(ok => ok && show()); if (tl === f && screen === 'trails' && !$('#sheet').scrollTop) trailsFit(); };
   if (old) { use(old.L, old.km); if (Date.now() - old.t < 30 * 864e5 || !navigator.onLine) return; }
   try {
     const say = (p, t) => { f.p = t; const e = $('#tlp'); if (e && tl === f && !f.L) e.textContent = t + '…'; };
@@ -1699,14 +1699,14 @@ const trailMin = t => { const m = driveMin(kmTo(t.la, t.lo)); return kmTo(t.la, 
 // surface is only recorded as "unpaved" or not at all, is Good at best. `ft` is the climb per mile. Weather isn't in here.
 const RATES = [null, ['Rough', '#b5532a'], ['OK', '#e8a317'], ['Good', '#7ab648'], ['Great', '#1b7434']];
 function rateOf(t) {
-  const ft = t.ft || 0, s = t.s || []; let p = (ft < 120 ? 0 : ft < 200 ? 1 : ft < 320 ? 2 : 3) + (t.hard > .5 ? 3 : t.hard > .2 ? 1 : 0);
+  t = seen(t);   const ft = t.ft || 0, s = t.s || []; let p = (ft < 120 ? 0 : ft < 200 ? 1 : ft < 320 ? 2 : 3) + (t.hard > .5 ? 3 : t.hard > .2 ? 1 : 0);
   if (!s.length || s[0] === 'unpaved' || s.includes('grass') || t.mi < 1) p = Math.max(p, 1); if (s[0] === 'grass') p = Math.max(p, 2); return Math.max(1, 4 - p);
 }
-const rateWhy = t => [groundOf(t) || 'surface not confirmed', hilly(t), t.hard > .5 ? 'rocky' : t.hard > .2 ? 'some rocky footing' : '', t.wet || '', t.mi < 1 ? 'short' : ''].filter(Boolean).join(', ');
+const rateWhy = t0 => { const t = seen(t0); return [groundOf(t) || 'surface not confirmed', hilly(t), t.hard > .5 ? 'rocky' : t.hard > .2 ? 'some rocky footing' : '', t.wet || '', t.mi < 1 ? 'short' : ''].filter(Boolean).join(', '); };
 const rateBar = t => { const n = rateOf(t); return `<span class="rate"><span class="rs" style="--c:${RATES[n][1]}" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span><b>${RATES[n][0]}</b><em>${rateWhy(t)}</em></span>`; };
-const isHike = t => rateOf(t) < 2 || rateOf(t) < 3 && (t.ft >= 175 || t.hard > .2);
+const isHike = t => rateOf(t) < 2 || rateOf(t) < 3 && (seen(t).ft >= 175 || seen(t).hard > .2);
 // Best for running first: the rating, then enough length, a short drive and gentle ground.
-const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) - .8 * trailMin(t) - Math.min(10, (t.ft || 0) / 10) - (t.park && !t.named ? 15 : 0) - (t.s?.length && t.s[0] !== 'unpaved' ? 0 : 12) - 100 * saidCost(trailSaid(t), trailWet(t));
+const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) - .8 * trailMin(t) - Math.min(10, (t.ft || 0) / 10) - (t.park && !t.named ? 15 : 0) - (seen(t).s?.length && seen(t).s[0] !== 'unpaved' ? 0 : 12) - 100 * saidCost(trailSaid(t), trailWet(t));
 const hilly = t => t.ft == null ? '' : t.ft < 25 ? 'flat' : t.ft < 60 ? 'rolling' : t.ft < 175 ? 'hilly' : 'steep';
 const groundOf = t => t.s?.length ? t.s.map(s => ({ 'packed gravel': 'gravel', unpaved: t.s.length > 1 ? 'unpaved' : 'unpaved, type unknown' }[s] || s)).join(' and ') : '';
 function trailLists() {
@@ -2105,24 +2105,24 @@ function ranOf(r) {
   const T = (r.cum ||= cumul(r.P)).at(-1), c = cellsOf(Array.from({ length: Math.ceil(T / 25) }, (_, i) => at(r, i * 25))), near = spread(c), part = (a, b) => a.filter(z => b.has(z)).length / Math.max(1, a.length);
   for (const z of shapes()) if (Math.abs(z.q.miles - r.miles) < Math.max(1, r.miles * .25) && part(c, z.near) > .85 && part(z.c, near) > .85) return r.ran = { id: z.id, ...z.q }; return null; // the newest verdict wins
 }
-const ranTag = r => { const q = ranOf(r); return q ? [q.up > 0 ? 0 : 9, q.up > 0 ? LIKED : NOPE, q.up > 0 ? 'ok' : 'bad'] : null; };
-const ranLine = r => { const q = ranOf(r); return q ? `<p class="ranl"><button data-sec="ran" class="${q.up > 0 ? 'ok' : 'bad'}">${thumb(q.up, 18)} ${q.up > 0 ? LIKED : NOPE}, ${runDay(q.t)}</button>${q.why?.length || q.note ? `<span class="dim">${[whySay(q.why), esc(q.note)].filter(Boolean).join('. ')}</span>` : ''}</p>` : ''; };
+const ranTag = r => { const q = ranOf(r); return q?.up ? [q.up > 0 ? 0 : 9, ...LIKED2(q.up)] : null; };
+const ranLine = r => { const q = ranOf(r); return q ? `<p class="ranl"><button data-sec="ran" class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''} ${LIKED2(q.up)[0]}, ${runDay(q.t)}</button>${whySay(q) || q.note ? `<span class="dim">${[whySay(q), esc(q.note)].filter(Boolean).join('. ')}</span>` : ''}</p>` : ''; };
 const badPts = () => runsAll().flatMap(([, q]) => (q.bad || []).flatMap(b => b.p.map(p => toXY(...p)))), badCount = () => runsAll().reduce((n, [, q]) => n + (q.bad?.length || 0), 0);
 const forgetBad = () => { for (const [id, q] of runsAll()) if (q.bad?.length) putRun(id, { ...q, bad: [] }); };
 // ---- rating the open route
 let rating = null; // { id, r } of the run being rated on this screen
 function runNow(r) { if (rating?.r === r && saved.runs[rating.id]) return saved.runs[rating.id]; const q = ranOf(r); rating = q ? { id: q.id, r } : null; return q ? saved.runs[q.id] : null; }
 function rate1(r, x) { // a verdict on a run from more than two days ago is a new run
-  let q = runNow(r); if (x.up && q && Date.now() - q.t > 1728e5) q = null;
-  if (!q) { rating = { id: uid(), r }; q = { t: Date.now(), up: 1, note: '', name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, ks: runNames(r), mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), why: [], bad: [], ...(r.id ? { id: r.id } : {}) }; }
-  putRun(rating.id, { ...q, ...(x.up && x.up !== q.up ? { why: [] } : {}), ...x, ...(x.up > 0 ? { bad: [] } : {}) }); LS.set('asked', null); askShow();
+  let q = runNow(r); if (x.up != null && q && Date.now() - q.t > 1728e5) q = null;
+  if (!q) { rating = { id: uid(), r }; q = { t: Date.now(), up: 1, note: '', name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, ks: runNames(r), tat: runSpot(r), mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), why: [], bad: [], ...(r.id ? { id: r.id } : {}) }; }
+  putRun(rating.id, { ...q, ...x, ...(x.up > 0 ? { bad: [] } : {}) }); LS.set('asked', null); askShow();
 }
 const runNames = r => [...new Set(routeNames(r).map(tKey))]; // the trails this verdict holds for
 function ranView(r) {
   const q = runNow(r), b = q?.bad || [];
-  return `<div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-ru="${u}" aria-pressed="${q?.up === u}">${thumb(u)} ${t}</button>`).join('')}</div>
-  ${q ? whyChips(q.up, q.why) + (q.why?.length && q.ks?.length ? `<p>This counts for the whole of ${esc(r.trailOf || pathsOf(r).names[0])}${q.up < 0 && q.why.every(k => WETWHY.has(k)) ? ', whenever the ground is wet' : ''}.</p>` : '') : ''}
-  ${!q ? `<p class="dim">${r.wk ? 'How was the spot for your workout? Good ones come up first next time.' : 'Liked routes come back marked.'} Stays on this phone.</p>` : q.up < 0 ? `<p><b>Tap the parts to avoid on the map.</b> ${b.length ? 'New routes will go around them.' : r.wk ? 'With none tapped, this spot just ranks lower for workouts.' : q.why?.length && q.ks?.length ? '' : 'With none tapped, this route just ranks lower.'}</p>${b.length ? `<div class="chips">${b.map((z, i) => `<button data-rb="${i}" aria-label="Stop avoiding ${esc(z.n || 'this path')}">${esc(z.n || 'Path')}, mile ${(z.d / MI).toFixed(1)} ×</button>`).join('')}</div>` : ''}` : `<p>${r.wk ? 'Saved. This spot will rank higher for your next workout like this.' : 'Saved. It will come back marked, and rank a little higher.'}</p>`}
+  if (!q) return `<button class="go" data-w="rran" style="width:100%">Say how it was</button><p class="dim">Great ones come back marked.${SHARE && runNames(r).length ? '' : ' Stays on this phone.'}</p>`;
+  return `${saidLine(q)}<button class="alt" data-w="rran" style="width:100%">Change what you said</button>${q.ks?.length && q.up ? `<p>This counts for the whole of ${esc(r.trailOf || pathsOf(r).names[0])}${mudOnly(q) ? ', whenever the ground is wet' : ''}.</p>` : ''}
+  ${q.up < 0 ? `<p><b>Tap the parts to avoid on the map.</b> ${b.length ? 'New routes will go around them.' : ''}</p>${b.length ? `<div class="chips">${b.map((z, i) => `<button data-rb="${i}" aria-label="Stop avoiding ${esc(z.n || 'this path')}">${esc(z.n || 'Path')}, mile ${(z.d / MI).toFixed(1)} ×</button>`).join('')}</div>` : ''}` : ''}
   ${q ? `<label for="rn">Note</label><input class="in" id="rn" value="${esc(q.note || '')}" placeholder="${q.up > 0 ? 'Great at 7am' : 'Too many strollers'}"><button class="txt" data-w="unran">Remove this rating</button>` : ''}`;
 }
 // The stretch around a tapped point: the same street, about 700 ft at most.
@@ -2138,9 +2138,9 @@ function ranMarks() { // avoided parts of the route on screen, in black with whi
 }
 // ---- liked routes come back when the start and distance fit. Drives count too when a drive is allowed.
 async function likedBack(o, lim) {
-  if (o.include?.length || o.area) return []; const seen = [], out = [];
+  if (o.include?.length || o.area) return []; const dup = [], out = [];
   for (const z of shapes()) {
-    const q = z.q; if (seen.some(s => z.c.filter(c => s.has(c)).length > z.c.length * .8)) continue; seen.push(z.near); if (q.up < 0 || q.fin || q.wkp || Math.abs(q.miles - o.miles) > 1) continue; // an older thumbs up doesn't outvote a newer thumbs down
+    const q = z.q; if (dup.some(s => z.c.filter(c => s.has(c)).length > z.c.length * .8)) continue; dup.push(z.near); if (q.up <= 0 || q.fin || q.wkp || Math.abs(q.miles - o.miles) > 1) continue; // an older thumbs up doesn't outvote a newer thumbs down
     const d = Math.hypot(z.at[0] - o.start[0], z.at[1] - o.start[1]), m = d < 300 ? 0 : mins([0, ...z.at]); if (m > lim) continue; const r = await ranRoute(q); if (!r) continue;
     out.push(Object.assign(r, m ? { mins: m, spot: q.spot || q.name } : { mins: undefined, spot: undefined })); if (out.length === 2) break;
   }
@@ -2152,33 +2152,31 @@ async function ranRoute(q) { // the rated route on the map that is loaded now, o
 // Adds liked routes to the list and lets verdicts move the order: a little up, or clearly down.
 function mixRan(L) {
   const sig = r => r.E.join(); for (const q of L) if (!routes.some(r => sig(r) === sig(q))) { const r = take(q, q); r.sc = drivenCost(q); routes.push(r); }
-  for (const r of routes) { const q = ranOf(r); if (q && !r.ranked) { r.ranked = 1; r.sc += q.up > 0 ? -.09 : q.why?.length && q.why.every(k => WETWHY.has(k)) ? 0 : .25; } if (!r.grounded) { r.grounded = 1; const c = groundCost(r); if (c) { r.sc += q && c > 0 && q.up < 0 ? Math.max(0, c - (r.ranked ? .25 : 0)) : c; r.ranked = 1; } } } if (routes.some(r => r.ranked)) routes.sort((a, b) => a.sc - b.sc); if (routes.length > 6) routes = routes.filter((r, i) => i < 6 || r.liked);
+  for (const r of routes) { const q = ranOf(r); if (q && !r.ranked) { r.ranked = 1; r.sc += q.up > 0 ? -.09 : q.up && !mudOnly(q) ? .25 : 0; } if (!r.grounded) { r.grounded = 1; const c = groundCost(r); if (c) { r.sc += q && c > 0 && q.up < 0 ? Math.max(0, c - (r.ranked ? .25 : 0)) : c; r.ranked = 1; } } } if (routes.some(r => r.ranked)) routes.sort((a, b) => a.sc - b.sc); if (routes.length > 6) routes = routes.filter((r, i) => i < 6 || r.liked);
 }
 // ---- the Saved screen lists what was rated
-const ranList = () => { const L = runsAll(); return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${q.up > 0 ? 'ok' : 'bad'}">${thumb(q.up, 18)}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${q.why?.length ? '<br>' + whySay(q.why) : ''}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
+const ranList = () => { const L = runsAll(); return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
 async function openRun(q, id, then = '') {
   const was = R(); await openRoute({ ...q, note: '' }); const r = R(); if (!r || r === was || screen !== 'detail') return;
   Object.assign(r, { mins: q.mins, spot: q.spot, lapName: q.lapName, trailOf: q.trailOf }); if (saved.routes[q.id]) { r.id = q.id; r.note = saved.routes[q.id].note; } rating = { id, r }; if (then) sec = then; render(); draw();
 }
 // ---- after a route goes to the watch, the app asks once how it was, the next time it's opened
 const askEl = document.createElement('div'); askEl.id = 'ranq'; askEl.hidden = true; askEl.setAttribute('role', 'dialog'); askEl.setAttribute('aria-label', 'How was your run?'); $('#app').append(askEl);
-view.addEventListener('click', e => { const r = R(); if (e.target.closest('button')?.dataset.a !== 'gpx' || !r) return; LS.set('asked', { sent: Date.now(), name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, ks: runNames(r), mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), id: r.id }); }, true);
+view.addEventListener('click', e => { const r = R(); if (e.target.closest('button')?.dataset.a !== 'gpx' || !r) return; LS.set('asked', { sent: Date.now(), name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, ks: runNames(r), tat: runSpot(r), mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), was: routeGuess(r), id: r.id }); }, true);
 const askDue = () => { const q = LS.get('asked', null), age = q ? Date.now() - q.sent : 0; return q && age > q.miles * S.pace * 6e4 * .8 && age < 10 * 864e5 ? q : null; }; // not before the run could be over, and not for ever
 function askShow() {
-  if (fb) return;   const q = askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-rq="${u}">${thumb(u)} ${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
+  if (fb) return; const q = askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[-1, 'Bad'], [0, 'OK'], [1, 'Great']].map(([u, t]) => `<button class="alt" data-rq="${u}">${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
 }
 askEl.onclick = async e => {
-  const b = e.target.closest('button')?.dataset; if (b && (b.why || b.fu)) return fbTap(b); const u = b?.rq, q = LS.get('asked', null); if (!u || !q) return; LS.set('asked', null); askShow(); if (u === 'x') return;
-  const { sent, ...v } = q, id = uid(); putRun(id, { ...v, t: sent, up: +u, note: '', why: [], bad: [] }); if (screen !== 'detail') render();
-  fb = { name: v.name, up: +u, why: [], set: x => putRun(id, { ...saved.runs[id], ...x, ...(x.up > 0 ? { bad: [] } : {}) }), spot: () => openRun(saved.runs[id], id, 'ran'), gone: () => { if (screen !== 'detail') render(); } }; fbShow();
+  const b = e.target.closest('button')?.dataset; if (b && (b.why || b.fu || b.fk)) return fbTap(b); const u = b?.rq, q = LS.get('asked', null); if (!u || !q) return; LS.set('asked', null); if (u === 'x') return askShow();
+  const { sent, was = {}, ...v } = q, id = uid(); putRun(id, { ...v, t: sent, up: +u, note: '', say: {}, was, why: [], off: [], bad: [] }); if (screen !== 'detail') render();
+  fbOpen({ name: v.name, up: +u, was, share: v.ks?.length, set: x => putRun(id, { ...saved.runs[id], ...x, ...(x.up > 0 ? { bad: [] } : {}) }), spot: () => { shareIt(saved.runs[id]); openRun(saved.runs[id], id, 'ran'); }, gone: () => { shareIt(saved.runs[id]); if (screen !== 'detail') render(); } });
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') askShow(); }); setTimeout(askShow, 0);
 view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset, r = R(); if (!d) return;
-  if (d.why && runNow(r)) { rate1(r, { why: whyFlip(runNow(r).why, d.why) }); const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; draw(); }
-  if (d.ru) { rate1(r, { up: +d.ru }); render(); draw(); }
   if (d.rb) { rate1(r, { bad: runNow(r).bad.filter((_, i) => i !== +d.rb) }); render(); draw(); }
-  if (d.w === 'unran' && runNow(r)) { dropRun(rating.id); rating = null; render(); draw(); }
+  if (d.w === 'unran' && runNow(r)) { shareIt(runNow(r), 1); dropRun(rating.id); rating = null; render(); draw(); }
   if (d.ro2) openRun(saved.runs[d.ro2], d.ro2);
   if (d.rx) { const q = saved.runs[d.rx]; dropRun(d.rx); render(); tip('Deleted.', 'Undo', () => { putRun(d.rx, q); render(); tip(''); }); }
 });
@@ -2211,34 +2209,55 @@ function wetAt(la, lo) {
 const wetHere = () => S.start ? wetAt(...ll(...S.start)) : '';
 
 // ---- what you said about a trail. Kept on this phone. It comes from rated runs (saved.runs) and from trail pages (saved.tfb), and holds for the whole trail.
-const WHYS = {
-  1: [['Ground', [['firm', 'Good footing'], ['dry', 'Dry after rain'], ['soft', 'Soft underfoot'], ['smooth', 'Smooth']]], ['Hills', [['flat', 'Nice and flat'], ['climb', 'Good hills']]], ['Around you', [['nocars', 'No cars'], ['quiet', 'Not crowded'], ['pretty', 'Beautiful'], ['shade', 'Shady'], ['safe', 'Felt safe'], ['lit', 'Well lit']]], ['Getting around', [['flow', 'Few stops'], ['clear', 'Easy to follow'], ['lot', 'Easy parking'], ['fast', 'Good for speed']]]],
-  [-1]: [['Ground', [['mud', 'Muddy'], ['slip', 'Slippery'], ['grass', 'Grass'], ['rock', 'Rocks or roots'], ['loose', 'Loose gravel'], ['uneven', 'Uneven']]], ['Hills', [['hilly', 'Too hilly'], ['steep', 'Too steep']]], ['Around you', [['cars', 'Cars too close'], ['crowd', 'Crowded'], ['dogs', 'Loose dogs'], ['unsafe', 'Felt unsafe'], ['dark', 'Too dark'], ['dull', 'Boring']]], ['Getting around', [['stops', 'Too many stops'], ['lost', 'Hard to follow'], ['closed', 'Closed or blocked'], ['nolot', 'Bad parking'], ['wrong', 'Not as described']]]]
+// { up: -1 bad, 0 OK, 1 great; say: rows the runner set; was: what the app thought; why: small things tapped; off: small things the app guessed that weren't so }
+const ROWS = {
+  surf: ['Surface', [['paved', 'Paved'], ['gravel', 'Gravel'], ['dirt', 'Dirt'], ['grass', 'Grass']]], // any number of these
+  wet: ['Ground', [['dry', 'Dry'], ['damp', 'Damp'], ['muddy', 'Muddy']]],
+  foot: ['Footing', [['smooth', 'Smooth'], ['uneven', 'Uneven'], ['rough', 'Rough']]],
+  hill: ['Hills', [['flat', 'Flat'], ['rolling', 'Rolling'], ['hilly', 'Hilly'], ['steep', 'Steep']]],
+  cars: ['Cars', [['none', 'None'], ['few', 'A few'], ['close', 'Too close']]],
+  ppl: ['People', [['quiet', 'Quiet'], ['some', 'Some'], ['crowded', 'Crowded']]]
 };
-const WETWHY = new Set(['mud', 'slip']), WHYNAME = Object.fromEntries([1, -1].flatMap(u => WHYS[u].flatMap(g => g[1]))), whySay = L => (L || []).map(k => WHYNAME[k]).filter(Boolean).map((s, i) => i ? s.toLowerCase() : s).join(', ');
-const whyChips = (up, on = []) => WHYS[up].map(([n, L]) => `<p class="whyh" id="wh-${n.replace(/\W/g, '')}">${n}</p><div class="chips whyc" role="group" aria-labelledby="wh-${n.replace(/\W/g, '')}">${L.map(([k, t]) => `<button data-why="${k}" aria-pressed="${on.includes(k)}">${t}</button>`).join('')}</div>`).join('');
-const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
+const SMALL = [['rock', 'Rocks or roots'], ['slip', 'Slippery'], ['loose', 'Loose gravel'], ['narrow', 'Narrow'], ['stops', 'Many stops'], ['lost', 'Hard to follow'], ['dogs', 'Loose dogs'], ['dark', 'Too dark'], ['unsafe', 'Felt unsafe'], ['closed', 'Closed or blocked'], ['nolot', 'Bad parking'], ['dull', 'Boring']], NICE = [['pretty', 'Beautiful'], ['shade', 'Shady'], ['soft', 'Soft underfoot'], ['fast', 'Good for speed'], ['lot', 'Easy parking']];
+const BADROW = { foot: ['rough'], hill: ['hilly', 'steep'], cars: ['close'], ppl: ['crowded'], surf: ['grass'] }, ROWSAY = { cars: { none: 'no cars', few: 'a few cars', close: 'cars too close' }, ppl: { some: 'some people' }, foot: { smooth: 'smooth footing', rough: 'rough footing' }, wet: { dry: 'dry ground' } };
+const LIKED2 = (up, n, all) => n ? [`${n > 1 && !all ? 'Most of ' : ''}${n} runner${n > 1 ? 's' : ''} ${up > 0 ? 'liked this' : up < 0 ? 'didn’t like this' : 'said OK'}`, up > 0 ? 'ok' : up < 0 ? 'bad' : 'dim'] : up > 0 ? [LIKED, 'ok'] : up < 0 ? [NOPE, 'bad'] : ['You said OK', 'dim'];
+const WHYNAME = Object.fromEntries([...SMALL, ...NICE]);
+const allOf = z => ({ ...(z.was || {}), ...(z.say || {}) }), whyOf = z => [...new Set([...(z.why || []), ...(z.was?.why || []).filter(k => !z.off?.includes(k))])];
+// What was said, in words: what the runner set or changed, and mud either way.
+function whySay(z) { const a = Object.entries(z.say || {}).flatMap(([k, v]) => [v].flat().map(q => ROWSAY[k]?.[q] || q)), all = allOf(z); if (z.up < 0 && all.wet === 'muddy' && !z.say?.wet) a.unshift('muddy'); const w = [...a, ...(z.why || []).map(k => WHYNAME[k]?.toLowerCase())].filter(Boolean).join(', '); return w && cap(w); }
 const tKey = n => siteKey(n || '').trim(), tNear = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
 let saidV = '', saidL = [], tfbV = 0;
 function said() { // newest first: { up, why, t, ks: names it holds for, at: [lat, lon] }
-  const v = runsV + '|' + tfbV; if (saidV !== v) { saidV = v; saidL = [...runsAll().filter(([, q]) => q.ks?.length && q.pts?.length).map(([, q]) => ({ up: q.up, why: q.why || [], t: q.t, ks: q.ks, at: q.pts[0] })), ...Object.values(saved.tfb || {})].sort((a, b) => b.t - a.t); } return saidL;
+  const v = runsV + '|' + tfbV; if (saidV !== v) { saidV = v; saidL = [...runsAll().filter(([, q]) => q.ks?.length && q.pts?.length).map(([, q]) => ({ ...q, at: q.pts[0] })), ...Object.values(saved.tfb || {})].sort((a, b) => b.t - a.t); } return saidL;
 }
 // A name like "Blue Trail" is used in many parks, so it only counts close by.
-const saidOf = (names, at) => { const K = names.filter(Boolean).map(tKey); return said().find(z => z.ks.some(k => K.includes(k) && tNear(z.at, at) < (COLOR1.test(k) ? 3 : 30))) || null; }, COLOR1 = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|loop|main|nature|river|lake|connector)( (trail|path|loop))?$/;
+const saidOf = (names, at) => { const K = names.filter(Boolean).map(tKey); return said().find(z => z.ks.some(k => K.includes(k) && nearBy(k, z.at, at))) || crowd(K, at); }, nearBy = (k, a, b) => tNear(a, b) < (COLOR1.test(k) ? 3 : 30), COLOR1 = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|loop|main|nature|river|lake|connector)( (trail|path|loop))?$/;
 // How far an opinion moves a trail: 0 is no change, and .5 is about 27 match points. Mud and slipping count only while the ground is wet.
-function saidCost(z, wet) { if (!z) return 0; if (z.up > 0) return z.why?.length ? -.05 : 0; const L = z.why || [], hard = L.filter(k => !WETWHY.has(k)); return Math.max(hard.some(k => k === 'closed' || k === 'unsafe') ? .5 : hard.length ? Math.min(.4, .2 + .06 * hard.length) : 0, wet && L.some(k => WETWHY.has(k)) ? .45 : 0); }
-const saidMud = z => z?.why?.some(k => WETWHY.has(k)) ? 1 : z?.why?.includes('dry') ? 0 : null; // 1 it gets muddy, 0 it doesn't, null no word
-const saidLine = z => !z ? '' : `<p class="ranl"><span class="${z.up > 0 ? 'ok' : 'bad'}">${thumb(z.up, 18)} ${z.up > 0 ? LIKED : NOPE}, ${runDay(z.t)}</span>${z.why?.length ? `<span class="dim">${whySay(z.why)}</span>` : ''}</p>`;
+// One marked bad only for mud is left alone on a dry day; one marked bad for no clear reason just ranks lower.
+function saidCost(z, wet) { return z?.crowd ? cost1(z, wet) * (z.crowd > 1 ? .8 : .5) : cost1(z, wet); } // one stranger's word counts half
+function cost1(z, wet) {
+  if (!z || !z.up) return 0; if (z.up > 0) return -.05; const y = z.say || {}, hard = Object.entries(BADROW).filter(([k, L]) => [y[k]].flat().some(v => L.includes(v))).length + (z.why || []).filter(k => k !== 'slip' && !NICE.some(n => n[0] === k)).length, mud = saidMud(z) === 1;
+  const dry = z.why?.some(k => k === 'closed' || k === 'unsafe') ? .5 : hard ? Math.min(.4, .2 + .06 * hard) : y.wet === 'muddy' || z.why?.includes('slip') ? 0 : .25; return Math.max(dry, wet && mud ? .45 : 0);
+}
+const mudOnly = z => z.up < 0 && saidMud(z) === 1 && !saidCost(z, '');
+const saidMud = z => { if (!z) return null; const a = allOf(z); return a.wet === 'muddy' || whyOf(z).includes('slip') ? 1 : z.say?.wet === 'dry' && z.was?.wet !== 'dry' && z.was?.wet ? 0 : null; }; // 1 it gets muddy, 0 it stayed dry when mud was expected, null no word
+// The trail as the runner found it: a corrected surface, footing or hills replaces what the map says.
+let seenV = '', seenM = new WeakMap();
+function seen(t) {
+  if (!said().length && !crowdN) return t; const v = saidV + '|' + crowdV; if (seenV !== v) { seenV = v; seenM = new WeakMap(); } let o = seenM.get(t); if (o) return o; o = t; const z = trailSaid(t), y = z?.crowd === 1 ? null : z?.say;
+  if (y && (y.surf?.length || y.foot || y.hill)) o = { ...t, ...(y.surf?.length ? { s: y.surf.map(k => k === 'gravel' ? 'packed gravel' : k) } : {}), ...(y.foot ? { hard: { smooth: 0, uneven: .25, rough: .6 }[y.foot] } : {}), ...(y.hill ? { ft: { flat: 15, rolling: 45, hilly: 110, steep: 210 }[y.hill] } : {}) }; seenM.set(t, o); return o;
+}
+const saidLine = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z); return `<p class="ranl${z.crowd ? ' crw' : ''}"><span class="${c}">${z.up ? thumb(z.up, 18) : ''} ${t}${z.crowd ? '' : ', ' + runDay(z.t)}</span>${w ? `<span class="dim">${w}</span>` : ''}</p>`; };
 
 // ---- trails in the list. How much of it turns to mud: grass, dirt, and anything the map doesn't describe.
 const trailSaid = t => saidOf([t.n, t.osm, t.within], [t.la, t.lo]), trailWet = t => wetAt(t.la, t.lo);
-function softOf(t) { const m = saidMud(trailSaid(t)); if (m != null) return m; if (OFTENWET.test(t.n)) return 1; const s = t.s || [], firm = k => k === 'paved' || k === 'packed gravel'; return !s.length ? 1 : firm(s[0]) ? s.length > 1 && !firm(s[1]) ? .3 : 0 : s.length > 1 && firm(s[1]) ? .7 : 1; }
+function softOf(t) { t = seen(t); const m = saidMud(trailSaid(t)); if (m != null) return m; if (OFTENWET.test(t.n)) return 1; const s = t.s || [], firm = k => k === 'paved' || k === 'packed gravel'; return !s.length ? 1 : firm(s[0]) ? s.length > 1 && !firm(s[1]) ? .3 : 0 : s.length > 1 && firm(s[1]) ? .7 : 1; }
 const OFTENWET = /croton aqueduct/i; // packed dirt that counts as good footing when it's dry
 const trailMud = t => { const w = trailWet(t), s = w && softOf(t); return s ? { all: s > .5, say: `${s > .5 ? 'Likely muddy' : 'Muddy in places'}, ${w}` } : null; };
 const mudChip = t => { const m = trailMud(t); return m ? `<span class="mud">${DROP}${m.say}</span>` : ''; };
 const DROP = '<svg class="bi drop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
 const wetHead = L => { const w = [...new Set(L.map(trailWet))]; return `Likely muddy today${w.length === 1 ? ', ' + w[0] : ''}`; };
-const saidShort = z => z ? `<span class="tf ${z.up > 0 ? 'ok' : 'bad'}">${z.up > 0 ? LIKED : NOPE}${z.why?.length ? ': ' + whySay(z.why).toLowerCase() : ''}</span>` : '';
+const saidShort = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z).toLowerCase(); return `<span class="tf ${c}">${t}${w ? ': ' + w : ''}</span>`; };
 // ---- routes
 // The named paths that make up much of a route, with the share of it they cover. Many good paths ("Poet's Walk") aren't counted as trails by the engine, so this goes by name.
 function pathsOf(r) {
@@ -2246,7 +2265,7 @@ function pathsOf(r) {
   const L = [...by].filter(z => z[1] > .25 * T).sort((a, b) => b[1] - a[1]); if (r.trail > .3 && r.trailName && !by.has(r.trailName)) L.push([r.trailName, r.trail * T]); return r.paths = { names: L.map(z => z[0]), share: Math.min(1, L.reduce((a, z) => a + z[1], 0) / (T || 1)) };
 }
 const routeNames = r => [...pathsOf(r).names, r.trailOf].filter(Boolean);
-const routeSaid = r => G && said().length ? saidOf(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : null;
+const routeSaid = r => G && (said().length || crowdN) ? saidOf(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : null;
 function routeMud(r) { // metres of the route that are likely muddy
   if (!wetHere()) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
 }
@@ -2254,29 +2273,96 @@ const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.m
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
 function groundCost(r) { const z = routeSaid(r), w = wetHere(), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
 
-// ---- one sheet for "How was it?": two taps are enough, and every tap is saved at once
-// fb: { name, up, why, set(x), spot() opens the map to mark a stretch, gone() }
-let fb = null;
+// ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
+const guessWet = (w, soft) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : S.start && rain[rainCell(...ll(...S.start))] ? 'dry' : '';
+function trailGuess(t) {
+  const s = t.s || [], w = trailWet(t), grass = s[0] === 'grass', wet = guessWet(w, softOf(t));
+  return tidyRows({ surf: s.map(k => k === 'packed gravel' ? 'gravel' : k).filter(k => k !== 'unpaved'), wet, foot: t.hard > .5 ? 'rough' : t.hard > .1 || grass ? 'uneven' : s.length && s[0] !== 'unpaved' ? 'smooth' : '', hill: hilly(t), cars: 'none', why: [t.hard > .1 && 'rock', wet === 'muddy' && (grass || t.ft >= 60) && 'slip'].filter(Boolean) });
+}
+function routeGuess(r) {
+  const T = r.cum.at(-1), K = pathsOf(r).names.map(tKey), at0 = ll(...r.P[0]), q = SITES.find(z => z.s && K.some(k => k === z.k || trailKey(r.trailOf || '') === trailKey(z.n || '')) && Math.hypot(z.at[0] - at0[0], z.at[1] - at0[1]) < .25), sh = [['paved', und(r, 0) + und(r, 1) + und(r, 4) + und(r, 5)], ['gravel', und(r, 2)], ['dirt', und(r, 3)]].filter(z => z[1] > .15 * T).sort((a, b) => b[1] - a[1]).map(z => z[0]);
+  const surf = q ? q.s.map(k => k === 'packed gravel' ? 'gravel' : k) : sh, up = r.climb / r.miles, l = routeMud(r) / T, wet = guessWet(wetHere(), l), street = 1 - r.off, soft = und(r, 3) > .4 * T;
+  return tidyRows({ surf, wet, foot: soft ? 'uneven' : und(r, 6) > .3 * T ? '' : 'smooth', hill: hilly({ ft: up }), cars: street < .05 ? 'none' : und(r, 4) > .15 * T || r.busy > .3 ? 'close' : 'few', ppl: crowdLen(r) > .2 * T ? 'some' : '', why: [wet === 'muddy' && up >= 60 && 'slip', (r.lights + r.crossings) / r.miles > 3 && 'stops'].filter(Boolean) });
+}
+const tidyRows = g => Object.fromEntries(Object.entries(g).filter(([, v]) => v?.length));
+
+// ---- one sheet for "How was it?": the app's guesses are outlined, so only what's wrong needs a tap. Every tap is saved at once.
+// fb: { name, up, say, was, why, off, set(x), spot() opens the map to mark a stretch, gone() }
+let fb = null; const fbOpen = f => { fb = { up: null, say: {}, was: {}, why: [], off: [], ...f }; askEl.scrollTop = 0; fbShow(); };
+const segRow = (k, n, L, on, mine) => `<div class="fr" role="group" aria-label="${n}"><span>${n}</span><div class="seg">${L.map(([v, t]) => `<button data-fk="${k}" data-fv="${v}" aria-pressed="${on.includes(v)}"${on.includes(v) && !mine ? ' class="gs"' : ''}>${t}</button>`).join('')}</div></div>`;
 function fbShow() {
-  askEl.hidden = !fb; if (!fb) return askShow(); const y = askEl.scrollTop;
-  askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b><div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-fu="${u}" aria-pressed="${fb.up === u}">${thumb(u)} ${t}</button>`).join('')}</div>${fb.up ? `<p class="dim whyt">${fb.up > 0 ? 'What was good?' : 'What was wrong?'} Tap any that fit.</p>${whyChips(fb.up, fb.why)}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : ''}<button class="go" data-fu="done">Done</button></div>` : '<button class="txt" data-fu="x">Not now</button>'}`; askEl.scrollTop = y;
+  askEl.hidden = !fb; if (!fb) return askShow(); const y = askEl.scrollTop, any = Object.keys(fb.was).length, chip = ([k, t]) => { const g = fb.was.why?.includes(k) && !fb.off.includes(k), m = fb.why.includes(k); return `<button data-why="${k}" aria-pressed="${g || m}"${g && !m ? ' class="gs"' : ''}>${t}</button>`; };
+  askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b>${segRow('up', 'Overall', [[-1, 'Bad'], [0, 'OK'], [1, 'Great']], [fb.up], 1)}
+  ${any ? '<p class="gkey"><i></i>Outlined is the app’s guess. Tap only what’s wrong.</p>' : ''}${Object.entries(ROWS).map(([k, [n, L]]) => segRow(k, n, L, [fb.say[k] ?? fb.was[k] ?? []].flat(), fb.say[k] != null)).join('')}
+  <p class="whyh">Small things that matter</p><div class="chips whyc" role="group" aria-label="Small things that matter">${[...(fb.up > 0 ? NICE : []), ...SMALL].map(chip).join('')}</div>
+  ${SHARE && fb.share ? '<p class="dim shn">Shared with other runners, without your name.</p>' : ''}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : fb.up == null ? '<button class="alt" data-fu="x">Not now</button>' : ''}<button class="go" data-fu="done"${fb.up == null && !fb.touched ? ' disabled' : ''}>Done</button></div>`; askEl.scrollTop = y;
 }
 function fbTap(d) {
-  if (d.why) { fb.why = whyFlip(fb.why, d.why); fb.set({ up: fb.up, why: fb.why }); return fbShow(); }
   if (d.fu === 'x') { fb = null; return fbShow(); } if (d.fu === 'spot') { const f = fb.spot; fb = null; fbShow(); return f(); }
   if (d.fu === 'done') { const f = fb; fb = null; fbShow(); f.gone?.(); return tip(fbNote(f)); }
-  const u = +d.fu; if (u !== fb.up) { fb.up = u; fb.why = []; fb.set({ up: u, why: [] }); } fbShow();
+  if (d.why) { const k = d.why, g = fb.was.why?.includes(k); if (g) fb.off = whyFlip(fb.off, k); else fb.why = whyFlip(fb.why, k); }
+  else if (d.fk === 'up') fb.up = +d.fv;
+  else if (d.fk === 'surf') { fb.say = { ...fb.say, surf: whyFlip(fb.say.surf ?? fb.was.surf ?? [], d.fv) }; if (!fb.say.surf.length) delete fb.say.surf; }
+  else if (d.fk) { const say = { ...fb.say }; if (say[d.fk] === d.fv) delete say[d.fk]; else say[d.fk] = d.fv; fb.say = say; }
+  fb.touched = 1; fb.set({ up: fb.up ?? 0, say: fb.say, was: fb.was, why: fb.why, off: fb.off }); fbShow();
 }
-const fbNote = f => f.up > 0 ? 'Saved. It will rank a little higher.' : f.why.length && f.why.every(k => WETWHY.has(k)) ? 'Saved. It ranks lower whenever the ground is wet.' : f.why.length ? f.why.some(k => WETWHY.has(k)) ? 'Saved. It ranks lower, and lower still when it’s wet.' : 'Saved. It will rank lower from now on.' : 'Saved.';
+const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
+const fbNote = f => { const z = { ...f, up: f.up ?? 0 }; return mudOnly(z) ? 'Saved. It ranks lower whenever the ground is wet.' : z.up < 0 ? saidMud(z) === 1 ? 'Saved. It ranks lower, and lower still when it’s wet.' : 'Saved. It ranks lower from now on.' : z.up > 0 ? 'Saved. It ranks a little higher.' : 'Saved.'; };
 function fbTrail(t) { // from a trail's own page, with no route needed
   const ks = [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], id = tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), q = saved.tfb?.[id];
-  fb = { name: t.n, up: q?.up || 0, why: q?.why || [], set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { render(); draw(); } }; fbShow();
+  fbOpen({ name: t.n, share: 1, was: trailGuess(t), ...(q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
 }
+function fbRoute(r) { const q = runNow(r), old = q && Date.now() - q.t < 1728e5 ? q : null; fbOpen({ name: r.name || label(r, sel), share: runNames(r).length, was: routeGuess(r), ...(old ? { up: old.up, say: old.say || {}, was: old.was || {}, why: old.why || [], off: old.off || [] } : {}), set: x => rate1(r, x), spot: () => { shareIt(runNow(r)); sec = 'ran'; render(); draw(); }, gone: () => { shareIt(runNow(r)); render(); draw(); } }); }
 view.addEventListener('click', e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(tIt);
-  if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; render(); tip(''); }); }
+  const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(tIt); if (d.w === 'rran' && R()) return fbRoute(R());
+  if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; shareIt(q, 1); render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; shareIt(q); render(); tip(''); }); }
 });
-const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${q.up > 0 ? 'ok' : 'bad'}">${thumb(q.up, 18)}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${q.why?.length ? '<br>' + whySay(q.why) : ''}<br><button class="txt" data-tfx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
+const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
+// ---- trail feedback shared with everyone who uses the app. What leaves the phone: the trail's name, its place to about half a mile, and the words tapped.
+// Never the run, where it started, the note, or a name. Ratings of streets have no trail name, so they stay on the phone.
+const SHARE = '', crowdOf = LS.get('crowd', {}); let crowdV = 0, crowdN = 0; // { "41,-74": { t, L: [{ at, day, ks, up, say, was, why, off }] } }
+const crowdAll = () => Object.values(crowdOf).flatMap(c => c.L); crowdN = SHARE ? crowdAll().length : 0;
+// Squares of one degree within half a degree of a place, so a trail over the line is still found.
+const crowdCells = (la, lo) => [...new Set([-.4, .4].flatMap(a => [-.4, .4].map(b => Math.floor(la + a) + ',' + Math.floor(lo + b))))];
+async function crowdGet(la, lo) {
+  if (!SHARE) return; const now = Date.now(), W = crowdCells(la, lo).filter(k => !(now - crowdOf[k]?.t < 36e5)); if (!W.length) return;
+  await Promise.all(W.map(async k => { try { const a = await fetch(`${SHARE}/near?c=${k}`, { signal: AbortSignal.timeout(8000) }); if (a.ok) crowdOf[k] = { t: now, L: await a.json() }; } catch { } }));
+  crowdV++; crowdN = crowdAll().length; const K = Object.entries(crowdOf).sort((a, b) => b[1].t - a[1].t); for (const [k] of K.slice(8)) delete crowdOf[k]; LS.set('crowd', crowdOf); return true;
+}
+const crowdSoon = (la, lo) => Promise.race([crowdGet(la, lo), new Promise(ok => setTimeout(ok, 1500))]); // never holds up a search
+// What other runners said about a trail, boiled down to one opinion. A row counts when most of them say it; with several runners, at least two must.
+const crowdMemo = new Map(); let crowdMemoV = -1;
+function crowd(K, at) {
+  if (!SHARE || !crowdN || !K.length) return null; if (crowdMemoV !== crowdV) { crowdMemoV = crowdV; crowdMemo.clear(); } const id = K.join('|') + at.map(v => v.toFixed(2)); if (crowdMemo.has(id)) return crowdMemo.get(id);
+  const L = crowdAll().filter(z => z.ks.some(k => K.includes(k) && nearBy(k, z.at, at))), n = L.length; let o = null;
+  if (n) {
+    const need = n === 1 ? 1 : Math.max(2, n / 2), most = f => { const c = {}; for (const z of L) for (const v of f(z)) c[v] = (c[v] || 0) + 1; return Object.entries(c).filter(e => e[1] >= need).sort((a, b) => b[1] - a[1]).map(e => e[0]); }, avg = L.reduce((a, z) => a + z.up, 0) / n, say = {}, was = {};
+    for (const k of ['foot', 'hill', 'cars', 'ppl']) { const v = most(z => z.say[k] ? [z.say[k]] : [])[0]; if (v) say[k] = v; } const s = most(z => z.say.surf || []); if (s.length) say.surf = s;
+    const M = L.map(saidMud), y = M.filter(v => v === 1).length, d = M.filter(v => v === 0).length; if (y && y >= d) say.wet = 'muddy'; else if (d > 1) { say.wet = 'dry'; was.wet = 'muddy'; }
+    o = { crowd: n, all: new Set(L.map(z => z.up)).size === 1, up: avg > .33 ? 1 : avg < -.33 ? -1 : 0, say, was, why: most(z => z.why).filter(k => k !== 'slip' || say.wet !== 'dry'), t: Math.max(...L.map(z => z.day)) * 864e5 + 432e5 };
+  }
+  crowdMemo.set(id, o); return o;
+}
+// ---- sending. One voice per trail per phone: saying it again replaces it. Kept in a queue until it gets through.
+const shareId = ks => { const k = [...ks].sort()[0], m = LS.get('shareids', {}); if (!m[k]) { m[k] = Array.from(crypto.getRandomValues(new Uint8Array(12)), v => v.toString(16).padStart(2, '0')).join(''); LS.set('shareids', m); } return m[k]; };
+function runSpot(r) { // a point on the named trail itself, never where the run started
+  const N = new Set(pathsOf(r).names), I = r.E.map((e, i) => N.has(G.names[G.edges.n[e]]) ? i : -1).filter(i => i >= 0); if (!I.length) return null; return ll(...r.P[r.at[I[I.length >> 1]]]).map(v => Math.round(v * 100) / 100);
+}
+function shareIt(q, gone) {
+  if (!SHARE || !q?.ks?.length) return; const at = q.tat || (q.pts ? null : q.at); if (!at) return; const id = shareId(q.ks), Q = LS.get('shareq', {});
+  Q[id] = gone ? { id, gone: 1 } : { id, ks: q.ks, la: Math.round(at[0] * 100) / 100, lo: Math.round(at[1] * 100) / 100, up: q.up, say: q.say || {}, was: q.was || {}, why: q.why || [], off: q.off || [] }; LS.set('shareq', Q); shareSend();
+}
+let sending = false;
+async function shareSend() {
+  if (!SHARE || sending) return; sending = true;
+  try {
+    for (let n = 0; n < 20; n++) {
+      const [id, z] = Object.entries(LS.get('shareq', {}))[0] || []; if (!id) break; const a = await fetch(SHARE + '/say', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(z), signal: AbortSignal.timeout(8000) });
+      if (!a.ok && a.status !== 400) break; const Q = LS.get('shareq', {}); if (JSON.stringify(Q[id]) === JSON.stringify(z)) { delete Q[id]; LS.set('shareq', Q); } // changed meanwhile: send again
+    }
+  } catch { } sending = false;
+}
+if (SHARE) { addEventListener('online', shareSend); setTimeout(shareSend, 3000); }
 // ---- website only: saved routes keep their line as places on the earth, so they open on any phone. The street numbers
 // in `E` only fit the map they came from; on another map the line is traced onto its streets (match.js).
 const enc5 = L => { let o = '', a = 0, b = 0; const put = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { o += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } o += String.fromCharCode(v + 63); }; for (const p of L) { const y = Math.round(p[0] * 1e5), x = Math.round(p[1] * 1e5); put(y - a); put(x - b); a = y; b = x; } return o; };

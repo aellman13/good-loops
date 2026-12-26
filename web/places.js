@@ -71,7 +71,7 @@ function openView() {
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
-async function enough() { const ok = await enoughMap(); if (ok && S.start) await rainSoon([ll(...S.start)]); return ok; } // the map, and whether the ground there is wet
+async function enough() { const ok = await enoughMap(); if (ok && S.start) await Promise.all([rainSoon([ll(...S.start)]), crowdSoon(...ll(...S.start))]); return ok; } // the map, and whether the ground there is wet
 async function enoughMap() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
   const n = S.startName, au = S.auto, old = S.region, oldO = M.origin, keepInc = S.include.map(p => [...ll(p.x, p.y), p.n]), area = S.area?.map(p => ll(...p)), bl = Object.values(saved['blocks_' + old] || {}).map(r => r.map(p => ll(...p))), av = Object.values(saved['avoid_' + old] || {}).map(a => ({ ...a, pts: a.pts.map(p => ll(...p)) }));

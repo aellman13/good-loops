@@ -12,7 +12,7 @@ async function trailsFind() {
   const c = ll(...S.start).map(v => Math.round(v * 20) / 20), want = driveKm(tMins) + 4, key = c.join(','); if (tl.key === key && tl.km >= want && !tl.err) return;
   const f = tl = { key, c, km: want, L: tl.key === key ? tl.L : null, err: '', p: '' }, show = () => { if (tl === f && screen === 'trails') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; draw(); } }, name = [1, 2, 3].map(i => key + '|' + (driveKm(TMINS[i - 1]) + 4)); let old = null;
   try { const b = await trailBox(); for (const n of name) { const r = await b.match(trailUrl(n)), j = r && await r.json(); if (j && j.v === 3 && j.km >= want) { old = j; break; } } } catch {}
-  const use = (L, km, part) => { f.part = !!part; f.km = km; f.L = L.map(tidyTrail); f.p = ''; show(); rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && show()); if (tl === f && screen === 'trails' && !$('#sheet').scrollTop) trailsFit(); };
+  const use = (L, km, part) => { f.part = !!part; f.km = km; f.L = L.map(tidyTrail); f.p = ''; show(); rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && show()); if (S.start) crowdGet(...ll(...S.start)).then(ok => ok && show()); if (tl === f && screen === 'trails' && !$('#sheet').scrollTop) trailsFit(); };
   if (old) { use(old.L, old.km); if (Date.now() - old.t < 30 * 864e5 || !navigator.onLine) return; }
   try {
     const say = (p, t) => { f.p = t; const e = $('#tlp'); if (e && tl === f && !f.L) e.textContent = t + '…'; };
@@ -30,14 +30,14 @@ const trailMin = t => { const m = driveMin(kmTo(t.la, t.lo)); return kmTo(t.la, 
 // surface is only recorded as "unpaved" or not at all, is Good at best. `ft` is the climb per mile. Weather isn't in here.
 const RATES = [null, ['Rough', '#b5532a'], ['OK', '#e8a317'], ['Good', '#7ab648'], ['Great', '#1b7434']];
 function rateOf(t) {
-  const ft = t.ft || 0, s = t.s || []; let p = (ft < 120 ? 0 : ft < 200 ? 1 : ft < 320 ? 2 : 3) + (t.hard > .5 ? 3 : t.hard > .2 ? 1 : 0);
+  t = seen(t);   const ft = t.ft || 0, s = t.s || []; let p = (ft < 120 ? 0 : ft < 200 ? 1 : ft < 320 ? 2 : 3) + (t.hard > .5 ? 3 : t.hard > .2 ? 1 : 0);
   if (!s.length || s[0] === 'unpaved' || s.includes('grass') || t.mi < 1) p = Math.max(p, 1); if (s[0] === 'grass') p = Math.max(p, 2); return Math.max(1, 4 - p);
 }
-const rateWhy = t => [groundOf(t) || 'surface not confirmed', hilly(t), t.hard > .5 ? 'rocky' : t.hard > .2 ? 'some rocky footing' : '', t.wet || '', t.mi < 1 ? 'short' : ''].filter(Boolean).join(', ');
+const rateWhy = t0 => { const t = seen(t0); return [groundOf(t) || 'surface not confirmed', hilly(t), t.hard > .5 ? 'rocky' : t.hard > .2 ? 'some rocky footing' : '', t.wet || '', t.mi < 1 ? 'short' : ''].filter(Boolean).join(', '); };
 const rateBar = t => { const n = rateOf(t); return `<span class="rate"><span class="rs" style="--c:${RATES[n][1]}" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span><b>${RATES[n][0]}</b><em>${rateWhy(t)}</em></span>`; };
-const isHike = t => rateOf(t) < 2 || rateOf(t) < 3 && (t.ft >= 175 || t.hard > .2);
+const isHike = t => rateOf(t) < 2 || rateOf(t) < 3 && (seen(t).ft >= 175 || seen(t).hard > .2);
 // Best for running first: the rating, then enough length, a short drive and gentle ground.
-const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) - .8 * trailMin(t) - Math.min(10, (t.ft || 0) / 10) - (t.park && !t.named ? 15 : 0) - (t.s?.length && t.s[0] !== 'unpaved' ? 0 : 12) - 100 * saidCost(trailSaid(t), trailWet(t));
+const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) - .8 * trailMin(t) - Math.min(10, (t.ft || 0) / 10) - (t.park && !t.named ? 15 : 0) - (seen(t).s?.length && seen(t).s[0] !== 'unpaved' ? 0 : 12) - 100 * saidCost(trailSaid(t), trailWet(t));
 const hilly = t => t.ft == null ? '' : t.ft < 25 ? 'flat' : t.ft < 60 ? 'rolling' : t.ft < 175 ? 'hilly' : 'steep';
 const groundOf = t => t.s?.length ? t.s.map(s => ({ 'packed gravel': 'gravel', unpaved: t.s.length > 1 ? 'unpaved' : 'unpaved, type unknown' }[s] || s)).join(' and ') : '';
 function trailLists() {

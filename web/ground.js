@@ -26,34 +26,55 @@ function wetAt(la, lo) {
 const wetHere = () => S.start ? wetAt(...ll(...S.start)) : '';
 
 // ---- what you said about a trail. Kept on this phone. It comes from rated runs (saved.runs) and from trail pages (saved.tfb), and holds for the whole trail.
-const WHYS = {
-  1: [['Ground', [['firm', 'Good footing'], ['dry', 'Dry after rain'], ['soft', 'Soft underfoot'], ['smooth', 'Smooth']]], ['Hills', [['flat', 'Nice and flat'], ['climb', 'Good hills']]], ['Around you', [['nocars', 'No cars'], ['quiet', 'Not crowded'], ['pretty', 'Beautiful'], ['shade', 'Shady'], ['safe', 'Felt safe'], ['lit', 'Well lit']]], ['Getting around', [['flow', 'Few stops'], ['clear', 'Easy to follow'], ['lot', 'Easy parking'], ['fast', 'Good for speed']]]],
-  [-1]: [['Ground', [['mud', 'Muddy'], ['slip', 'Slippery'], ['grass', 'Grass'], ['rock', 'Rocks or roots'], ['loose', 'Loose gravel'], ['uneven', 'Uneven']]], ['Hills', [['hilly', 'Too hilly'], ['steep', 'Too steep']]], ['Around you', [['cars', 'Cars too close'], ['crowd', 'Crowded'], ['dogs', 'Loose dogs'], ['unsafe', 'Felt unsafe'], ['dark', 'Too dark'], ['dull', 'Boring']]], ['Getting around', [['stops', 'Too many stops'], ['lost', 'Hard to follow'], ['closed', 'Closed or blocked'], ['nolot', 'Bad parking'], ['wrong', 'Not as described']]]]
+// { up: -1 bad, 0 OK, 1 great; say: rows the runner set; was: what the app thought; why: small things tapped; off: small things the app guessed that weren't so }
+const ROWS = {
+  surf: ['Surface', [['paved', 'Paved'], ['gravel', 'Gravel'], ['dirt', 'Dirt'], ['grass', 'Grass']]], // any number of these
+  wet: ['Ground', [['dry', 'Dry'], ['damp', 'Damp'], ['muddy', 'Muddy']]],
+  foot: ['Footing', [['smooth', 'Smooth'], ['uneven', 'Uneven'], ['rough', 'Rough']]],
+  hill: ['Hills', [['flat', 'Flat'], ['rolling', 'Rolling'], ['hilly', 'Hilly'], ['steep', 'Steep']]],
+  cars: ['Cars', [['none', 'None'], ['few', 'A few'], ['close', 'Too close']]],
+  ppl: ['People', [['quiet', 'Quiet'], ['some', 'Some'], ['crowded', 'Crowded']]]
 };
-const WETWHY = new Set(['mud', 'slip']), WHYNAME = Object.fromEntries([1, -1].flatMap(u => WHYS[u].flatMap(g => g[1]))), whySay = L => (L || []).map(k => WHYNAME[k]).filter(Boolean).map((s, i) => i ? s.toLowerCase() : s).join(', ');
-const whyChips = (up, on = []) => WHYS[up].map(([n, L]) => `<p class="whyh" id="wh-${n.replace(/\W/g, '')}">${n}</p><div class="chips whyc" role="group" aria-labelledby="wh-${n.replace(/\W/g, '')}">${L.map(([k, t]) => `<button data-why="${k}" aria-pressed="${on.includes(k)}">${t}</button>`).join('')}</div>`).join('');
-const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
+const SMALL = [['rock', 'Rocks or roots'], ['slip', 'Slippery'], ['loose', 'Loose gravel'], ['narrow', 'Narrow'], ['stops', 'Many stops'], ['lost', 'Hard to follow'], ['dogs', 'Loose dogs'], ['dark', 'Too dark'], ['unsafe', 'Felt unsafe'], ['closed', 'Closed or blocked'], ['nolot', 'Bad parking'], ['dull', 'Boring']], NICE = [['pretty', 'Beautiful'], ['shade', 'Shady'], ['soft', 'Soft underfoot'], ['fast', 'Good for speed'], ['lot', 'Easy parking']];
+const BADROW = { foot: ['rough'], hill: ['hilly', 'steep'], cars: ['close'], ppl: ['crowded'], surf: ['grass'] }, ROWSAY = { cars: { none: 'no cars', few: 'a few cars', close: 'cars too close' }, ppl: { some: 'some people' }, foot: { smooth: 'smooth footing', rough: 'rough footing' }, wet: { dry: 'dry ground' } };
+const LIKED2 = (up, n, all) => n ? [`${n > 1 && !all ? 'Most of ' : ''}${n} runner${n > 1 ? 's' : ''} ${up > 0 ? 'liked this' : up < 0 ? 'didn’t like this' : 'said OK'}`, up > 0 ? 'ok' : up < 0 ? 'bad' : 'dim'] : up > 0 ? [LIKED, 'ok'] : up < 0 ? [NOPE, 'bad'] : ['You said OK', 'dim'];
+const WHYNAME = Object.fromEntries([...SMALL, ...NICE]);
+const allOf = z => ({ ...(z.was || {}), ...(z.say || {}) }), whyOf = z => [...new Set([...(z.why || []), ...(z.was?.why || []).filter(k => !z.off?.includes(k))])];
+// What was said, in words: what the runner set or changed, and mud either way.
+function whySay(z) { const a = Object.entries(z.say || {}).flatMap(([k, v]) => [v].flat().map(q => ROWSAY[k]?.[q] || q)), all = allOf(z); if (z.up < 0 && all.wet === 'muddy' && !z.say?.wet) a.unshift('muddy'); const w = [...a, ...(z.why || []).map(k => WHYNAME[k]?.toLowerCase())].filter(Boolean).join(', '); return w && cap(w); }
 const tKey = n => siteKey(n || '').trim(), tNear = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
 let saidV = '', saidL = [], tfbV = 0;
 function said() { // newest first: { up, why, t, ks: names it holds for, at: [lat, lon] }
-  const v = runsV + '|' + tfbV; if (saidV !== v) { saidV = v; saidL = [...runsAll().filter(([, q]) => q.ks?.length && q.pts?.length).map(([, q]) => ({ up: q.up, why: q.why || [], t: q.t, ks: q.ks, at: q.pts[0] })), ...Object.values(saved.tfb || {})].sort((a, b) => b.t - a.t); } return saidL;
+  const v = runsV + '|' + tfbV; if (saidV !== v) { saidV = v; saidL = [...runsAll().filter(([, q]) => q.ks?.length && q.pts?.length).map(([, q]) => ({ ...q, at: q.pts[0] })), ...Object.values(saved.tfb || {})].sort((a, b) => b.t - a.t); } return saidL;
 }
 // A name like "Blue Trail" is used in many parks, so it only counts close by.
-const saidOf = (names, at) => { const K = names.filter(Boolean).map(tKey); return said().find(z => z.ks.some(k => K.includes(k) && tNear(z.at, at) < (COLOR1.test(k) ? 3 : 30))) || null; }, COLOR1 = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|loop|main|nature|river|lake|connector)( (trail|path|loop))?$/;
+const saidOf = (names, at) => { const K = names.filter(Boolean).map(tKey); return said().find(z => z.ks.some(k => K.includes(k) && nearBy(k, z.at, at))) || crowd(K, at); }, nearBy = (k, a, b) => tNear(a, b) < (COLOR1.test(k) ? 3 : 30), COLOR1 = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|loop|main|nature|river|lake|connector)( (trail|path|loop))?$/;
 // How far an opinion moves a trail: 0 is no change, and .5 is about 27 match points. Mud and slipping count only while the ground is wet.
-function saidCost(z, wet) { if (!z) return 0; if (z.up > 0) return z.why?.length ? -.05 : 0; const L = z.why || [], hard = L.filter(k => !WETWHY.has(k)); return Math.max(hard.some(k => k === 'closed' || k === 'unsafe') ? .5 : hard.length ? Math.min(.4, .2 + .06 * hard.length) : 0, wet && L.some(k => WETWHY.has(k)) ? .45 : 0); }
-const saidMud = z => z?.why?.some(k => WETWHY.has(k)) ? 1 : z?.why?.includes('dry') ? 0 : null; // 1 it gets muddy, 0 it doesn't, null no word
-const saidLine = z => !z ? '' : `<p class="ranl"><span class="${z.up > 0 ? 'ok' : 'bad'}">${thumb(z.up, 18)} ${z.up > 0 ? LIKED : NOPE}, ${runDay(z.t)}</span>${z.why?.length ? `<span class="dim">${whySay(z.why)}</span>` : ''}</p>`;
+// One marked bad only for mud is left alone on a dry day; one marked bad for no clear reason just ranks lower.
+function saidCost(z, wet) { return z?.crowd ? cost1(z, wet) * (z.crowd > 1 ? .8 : .5) : cost1(z, wet); } // one stranger's word counts half
+function cost1(z, wet) {
+  if (!z || !z.up) return 0; if (z.up > 0) return -.05; const y = z.say || {}, hard = Object.entries(BADROW).filter(([k, L]) => [y[k]].flat().some(v => L.includes(v))).length + (z.why || []).filter(k => k !== 'slip' && !NICE.some(n => n[0] === k)).length, mud = saidMud(z) === 1;
+  const dry = z.why?.some(k => k === 'closed' || k === 'unsafe') ? .5 : hard ? Math.min(.4, .2 + .06 * hard) : y.wet === 'muddy' || z.why?.includes('slip') ? 0 : .25; return Math.max(dry, wet && mud ? .45 : 0);
+}
+const mudOnly = z => z.up < 0 && saidMud(z) === 1 && !saidCost(z, '');
+const saidMud = z => { if (!z) return null; const a = allOf(z); return a.wet === 'muddy' || whyOf(z).includes('slip') ? 1 : z.say?.wet === 'dry' && z.was?.wet !== 'dry' && z.was?.wet ? 0 : null; }; // 1 it gets muddy, 0 it stayed dry when mud was expected, null no word
+// The trail as the runner found it: a corrected surface, footing or hills replaces what the map says.
+let seenV = '', seenM = new WeakMap();
+function seen(t) {
+  if (!said().length && !crowdN) return t; const v = saidV + '|' + crowdV; if (seenV !== v) { seenV = v; seenM = new WeakMap(); } let o = seenM.get(t); if (o) return o; o = t; const z = trailSaid(t), y = z?.crowd === 1 ? null : z?.say;
+  if (y && (y.surf?.length || y.foot || y.hill)) o = { ...t, ...(y.surf?.length ? { s: y.surf.map(k => k === 'gravel' ? 'packed gravel' : k) } : {}), ...(y.foot ? { hard: { smooth: 0, uneven: .25, rough: .6 }[y.foot] } : {}), ...(y.hill ? { ft: { flat: 15, rolling: 45, hilly: 110, steep: 210 }[y.hill] } : {}) }; seenM.set(t, o); return o;
+}
+const saidLine = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z); return `<p class="ranl${z.crowd ? ' crw' : ''}"><span class="${c}">${z.up ? thumb(z.up, 18) : ''} ${t}${z.crowd ? '' : ', ' + runDay(z.t)}</span>${w ? `<span class="dim">${w}</span>` : ''}</p>`; };
 
 // ---- trails in the list. How much of it turns to mud: grass, dirt, and anything the map doesn't describe.
 const trailSaid = t => saidOf([t.n, t.osm, t.within], [t.la, t.lo]), trailWet = t => wetAt(t.la, t.lo);
-function softOf(t) { const m = saidMud(trailSaid(t)); if (m != null) return m; if (OFTENWET.test(t.n)) return 1; const s = t.s || [], firm = k => k === 'paved' || k === 'packed gravel'; return !s.length ? 1 : firm(s[0]) ? s.length > 1 && !firm(s[1]) ? .3 : 0 : s.length > 1 && firm(s[1]) ? .7 : 1; }
+function softOf(t) { t = seen(t); const m = saidMud(trailSaid(t)); if (m != null) return m; if (OFTENWET.test(t.n)) return 1; const s = t.s || [], firm = k => k === 'paved' || k === 'packed gravel'; return !s.length ? 1 : firm(s[0]) ? s.length > 1 && !firm(s[1]) ? .3 : 0 : s.length > 1 && firm(s[1]) ? .7 : 1; }
 const OFTENWET = /croton aqueduct/i; // packed dirt that counts as good footing when it's dry
 const trailMud = t => { const w = trailWet(t), s = w && softOf(t); return s ? { all: s > .5, say: `${s > .5 ? 'Likely muddy' : 'Muddy in places'}, ${w}` } : null; };
 const mudChip = t => { const m = trailMud(t); return m ? `<span class="mud">${DROP}${m.say}</span>` : ''; };
 const DROP = '<svg class="bi drop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
 const wetHead = L => { const w = [...new Set(L.map(trailWet))]; return `Likely muddy today${w.length === 1 ? ', ' + w[0] : ''}`; };
-const saidShort = z => z ? `<span class="tf ${z.up > 0 ? 'ok' : 'bad'}">${z.up > 0 ? LIKED : NOPE}${z.why?.length ? ': ' + whySay(z.why).toLowerCase() : ''}</span>` : '';
+const saidShort = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z).toLowerCase(); return `<span class="tf ${c}">${t}${w ? ': ' + w : ''}</span>`; };
 // ---- routes
 // The named paths that make up much of a route, with the share of it they cover. Many good paths ("Poet's Walk") aren't counted as trails by the engine, so this goes by name.
 function pathsOf(r) {
@@ -61,7 +82,7 @@ function pathsOf(r) {
   const L = [...by].filter(z => z[1] > .25 * T).sort((a, b) => b[1] - a[1]); if (r.trail > .3 && r.trailName && !by.has(r.trailName)) L.push([r.trailName, r.trail * T]); return r.paths = { names: L.map(z => z[0]), share: Math.min(1, L.reduce((a, z) => a + z[1], 0) / (T || 1)) };
 }
 const routeNames = r => [...pathsOf(r).names, r.trailOf].filter(Boolean);
-const routeSaid = r => G && said().length ? saidOf(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : null;
+const routeSaid = r => G && (said().length || crowdN) ? saidOf(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : null;
 function routeMud(r) { // metres of the route that are likely muddy
   if (!wetHere()) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
 }
@@ -69,26 +90,48 @@ const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.m
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
 function groundCost(r) { const z = routeSaid(r), w = wetHere(), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
 
-// ---- one sheet for "How was it?": two taps are enough, and every tap is saved at once
-// fb: { name, up, why, set(x), spot() opens the map to mark a stretch, gone() }
-let fb = null;
+// ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
+const guessWet = (w, soft) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : S.start && rain[rainCell(...ll(...S.start))] ? 'dry' : '';
+function trailGuess(t) {
+  const s = t.s || [], w = trailWet(t), grass = s[0] === 'grass', wet = guessWet(w, softOf(t));
+  return tidyRows({ surf: s.map(k => k === 'packed gravel' ? 'gravel' : k).filter(k => k !== 'unpaved'), wet, foot: t.hard > .5 ? 'rough' : t.hard > .1 || grass ? 'uneven' : s.length && s[0] !== 'unpaved' ? 'smooth' : '', hill: hilly(t), cars: 'none', why: [t.hard > .1 && 'rock', wet === 'muddy' && (grass || t.ft >= 60) && 'slip'].filter(Boolean) });
+}
+function routeGuess(r) {
+  const T = r.cum.at(-1), K = pathsOf(r).names.map(tKey), at0 = ll(...r.P[0]), q = SITES.find(z => z.s && K.some(k => k === z.k || trailKey(r.trailOf || '') === trailKey(z.n || '')) && Math.hypot(z.at[0] - at0[0], z.at[1] - at0[1]) < .25), sh = [['paved', und(r, 0) + und(r, 1) + und(r, 4) + und(r, 5)], ['gravel', und(r, 2)], ['dirt', und(r, 3)]].filter(z => z[1] > .15 * T).sort((a, b) => b[1] - a[1]).map(z => z[0]);
+  const surf = q ? q.s.map(k => k === 'packed gravel' ? 'gravel' : k) : sh, up = r.climb / r.miles, l = routeMud(r) / T, wet = guessWet(wetHere(), l), street = 1 - r.off, soft = und(r, 3) > .4 * T;
+  return tidyRows({ surf, wet, foot: soft ? 'uneven' : und(r, 6) > .3 * T ? '' : 'smooth', hill: hilly({ ft: up }), cars: street < .05 ? 'none' : und(r, 4) > .15 * T || r.busy > .3 ? 'close' : 'few', ppl: crowdLen(r) > .2 * T ? 'some' : '', why: [wet === 'muddy' && up >= 60 && 'slip', (r.lights + r.crossings) / r.miles > 3 && 'stops'].filter(Boolean) });
+}
+const tidyRows = g => Object.fromEntries(Object.entries(g).filter(([, v]) => v?.length));
+
+// ---- one sheet for "How was it?": the app's guesses are outlined, so only what's wrong needs a tap. Every tap is saved at once.
+// fb: { name, up, say, was, why, off, set(x), spot() opens the map to mark a stretch, gone() }
+let fb = null; const fbOpen = f => { fb = { up: null, say: {}, was: {}, why: [], off: [], ...f }; askEl.scrollTop = 0; fbShow(); };
+const segRow = (k, n, L, on, mine) => `<div class="fr" role="group" aria-label="${n}"><span>${n}</span><div class="seg">${L.map(([v, t]) => `<button data-fk="${k}" data-fv="${v}" aria-pressed="${on.includes(v)}"${on.includes(v) && !mine ? ' class="gs"' : ''}>${t}</button>`).join('')}</div></div>`;
 function fbShow() {
-  askEl.hidden = !fb; if (!fb) return askShow(); const y = askEl.scrollTop;
-  askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b><div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-fu="${u}" aria-pressed="${fb.up === u}">${thumb(u)} ${t}</button>`).join('')}</div>${fb.up ? `<p class="dim whyt">${fb.up > 0 ? 'What was good?' : 'What was wrong?'} Tap any that fit.</p>${whyChips(fb.up, fb.why)}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : ''}<button class="go" data-fu="done">Done</button></div>` : '<button class="txt" data-fu="x">Not now</button>'}`; askEl.scrollTop = y;
+  askEl.hidden = !fb; if (!fb) return askShow(); const y = askEl.scrollTop, any = Object.keys(fb.was).length, chip = ([k, t]) => { const g = fb.was.why?.includes(k) && !fb.off.includes(k), m = fb.why.includes(k); return `<button data-why="${k}" aria-pressed="${g || m}"${g && !m ? ' class="gs"' : ''}>${t}</button>`; };
+  askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b>${segRow('up', 'Overall', [[-1, 'Bad'], [0, 'OK'], [1, 'Great']], [fb.up], 1)}
+  ${any ? '<p class="gkey"><i></i>Outlined is the app’s guess. Tap only what’s wrong.</p>' : ''}${Object.entries(ROWS).map(([k, [n, L]]) => segRow(k, n, L, [fb.say[k] ?? fb.was[k] ?? []].flat(), fb.say[k] != null)).join('')}
+  <p class="whyh">Small things that matter</p><div class="chips whyc" role="group" aria-label="Small things that matter">${[...(fb.up > 0 ? NICE : []), ...SMALL].map(chip).join('')}</div>
+  ${SHARE && fb.share ? '<p class="dim shn">Shared with other runners, without your name.</p>' : ''}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : fb.up == null ? '<button class="alt" data-fu="x">Not now</button>' : ''}<button class="go" data-fu="done"${fb.up == null && !fb.touched ? ' disabled' : ''}>Done</button></div>`; askEl.scrollTop = y;
 }
 function fbTap(d) {
-  if (d.why) { fb.why = whyFlip(fb.why, d.why); fb.set({ up: fb.up, why: fb.why }); return fbShow(); }
   if (d.fu === 'x') { fb = null; return fbShow(); } if (d.fu === 'spot') { const f = fb.spot; fb = null; fbShow(); return f(); }
   if (d.fu === 'done') { const f = fb; fb = null; fbShow(); f.gone?.(); return tip(fbNote(f)); }
-  const u = +d.fu; if (u !== fb.up) { fb.up = u; fb.why = []; fb.set({ up: u, why: [] }); } fbShow();
+  if (d.why) { const k = d.why, g = fb.was.why?.includes(k); if (g) fb.off = whyFlip(fb.off, k); else fb.why = whyFlip(fb.why, k); }
+  else if (d.fk === 'up') fb.up = +d.fv;
+  else if (d.fk === 'surf') { fb.say = { ...fb.say, surf: whyFlip(fb.say.surf ?? fb.was.surf ?? [], d.fv) }; if (!fb.say.surf.length) delete fb.say.surf; }
+  else if (d.fk) { const say = { ...fb.say }; if (say[d.fk] === d.fv) delete say[d.fk]; else say[d.fk] = d.fv; fb.say = say; }
+  fb.touched = 1; fb.set({ up: fb.up ?? 0, say: fb.say, was: fb.was, why: fb.why, off: fb.off }); fbShow();
 }
-const fbNote = f => f.up > 0 ? 'Saved. It will rank a little higher.' : f.why.length && f.why.every(k => WETWHY.has(k)) ? 'Saved. It ranks lower whenever the ground is wet.' : f.why.length ? f.why.some(k => WETWHY.has(k)) ? 'Saved. It ranks lower, and lower still when it’s wet.' : 'Saved. It will rank lower from now on.' : 'Saved.';
+const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
+const fbNote = f => { const z = { ...f, up: f.up ?? 0 }; return mudOnly(z) ? 'Saved. It ranks lower whenever the ground is wet.' : z.up < 0 ? saidMud(z) === 1 ? 'Saved. It ranks lower, and lower still when it’s wet.' : 'Saved. It ranks lower from now on.' : z.up > 0 ? 'Saved. It ranks a little higher.' : 'Saved.'; };
 function fbTrail(t) { // from a trail's own page, with no route needed
   const ks = [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], id = tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), q = saved.tfb?.[id];
-  fb = { name: t.n, up: q?.up || 0, why: q?.why || [], set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { render(); draw(); } }; fbShow();
+  fbOpen({ name: t.n, share: 1, was: trailGuess(t), ...(q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
 }
+function fbRoute(r) { const q = runNow(r), old = q && Date.now() - q.t < 1728e5 ? q : null; fbOpen({ name: r.name || label(r, sel), share: runNames(r).length, was: routeGuess(r), ...(old ? { up: old.up, say: old.say || {}, was: old.was || {}, why: old.why || [], off: old.off || [] } : {}), set: x => rate1(r, x), spot: () => { shareIt(runNow(r)); sec = 'ran'; render(); draw(); }, gone: () => { shareIt(runNow(r)); render(); draw(); } }); }
 view.addEventListener('click', e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(tIt);
-  if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; render(); tip(''); }); }
+  const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(tIt); if (d.w === 'rran' && R()) return fbRoute(R());
+  if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; shareIt(q, 1); render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; shareIt(q); render(); tip(''); }); }
 });
-const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${q.up > 0 ? 'ok' : 'bad'}">${thumb(q.up, 18)}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${q.why?.length ? '<br>' + whySay(q.why) : ''}<br><button class="txt" data-tfx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
+const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
