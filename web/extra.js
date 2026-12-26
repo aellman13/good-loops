@@ -191,10 +191,10 @@ function drawPics() {
 // The row of small photos on the route page itself, in mile order, then a tile for each Street View spot.
 function thumbs(r, job) {
   const el = $('#rtpics'); if (!el || R() !== r) return; const L = picList(job), sv = svSpots(r), x = el.scrollLeft;
-  el.innerHTML = satTiles(r) + (L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-t="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>'));
+  el.innerHTML = satTiles(r) + (L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-ttl="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>'));
   el.scrollLeft = x;
 }
-view.addEventListener('click', e => { const b = e.target.closest('[data-svt]'); if (!b) return; const [la, lo, h] = b.dataset.svt.split(',').map(Number); openSV(la, lo, h, b.dataset.t); });
+view.addEventListener('click', e => { const b = e.target.closest('[data-svt]'); if (!b) return; const [la, lo, h] = b.dataset.svt.split(',').map(Number); openSV(la, lo, h, b.dataset.ttl); });
 // Names each kind of ground beside its longest stretch of the route, so the colors need no key.
 function drawGround(r) {
   const T = r.cum.at(-1), far = r.ob ? T / 2 : T, best = new Map(); for (const z of r.under) { const a = z[1], b = Math.min(z[2], far); if (b - a > (best.get(z[0])?.[1] ?? 0) && (b - a) * scale > 46) best.set(z[0], [(a + b) / 2, b - a, a, b]); }

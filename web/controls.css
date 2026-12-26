@@ -103,3 +103,11 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 .fb3{margin-top:10px}.fbq{align-content:flex-start}.fbq.fbnew{animation:fbin .3s}@keyframes fbin{from{opacity:0}}.fbsp{display:block;margin:8px 0 0;padding:0;min-height:32px}
 .cmp td.watch{white-space:normal;line-height:1.2}.cmp td.watch span{text-align:end}
 .tfresh{position:sticky;bottom:calc(14px + env(safe-area-inset-bottom));z-index:3;display:block;width:100%;margin:10px 0 0;background:var(--ink);color:var(--bg);box-shadow:0 2px 14px #0005}
+
+/* how far off the distance asked for, and the bar shown while a route is edited */
+.miss{color:#9a5b00;font-weight:600}.cmp small.miss{display:block;font-size:11.5px;line-height:1;margin-top:-1px}@media(prefers-color-scheme:dark){.miss{color:#ffcf7a}}
+#ebar{position:absolute;left:12px;right:12px;top:12px;z-index:6;display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--bg);border-radius:var(--r);padding:8px 8px 8px 16px;box-shadow:0 2px 10px #0004;font:600 15px/1.15 Barlow,sans-serif}#ebar[hidden]{display:none}
+#ebar b{font-size:26px;font-weight:700;white-space:nowrap}#ebar b small{font-size:15px}#ebar span{opacity:.8}#ebar span.off{opacity:1;color:#ffcf7a}#ebar i{flex:1}
+#ebar button{border:0;border-radius:12px;min-height:44px;padding:0 14px;font:600 16px Barlow,sans-serif;background:#fff3;color:var(--bg)}#ebar button:disabled{opacity:.4}#ebar .ed{background:var(--bg);color:var(--ink);font-weight:700}
+body.editing .top,body.editing #rail,body.editing #tip{display:none!important}
+.list [data-lost]{display:block;padding:0;min-height:34px}

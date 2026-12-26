@@ -235,6 +235,8 @@ async function counts([s, w, n, e], opt) { // [vehicles a day, shoulder in feet,
   return L.length ? L : null;
 }
 
+// The height tiles hold wild points over some water (the Hudson reads -10,000 ft). Anything below sea level by more than a little takes the nearest good height on its row.
+function noHoles(o) { for (let r = 0; r < 256; r++) { let last = null; for (let i = r * 256; i < r * 256 + 256; i++) if (o[i] < -30) o[i] = last ?? NaN; else last = o[i]; last = 0; for (let i = r * 256 + 255; i >= r * 256; i--) if (Number.isNaN(o[i])) o[i] = last; else last = o[i]; } return o; }
 // ---- the builder
 const mph = t => { const m = /^(\d+)(.*)/.exec(t.maxspeed || ''); return m ? /mph/.test(m[2]) ? +m[1] : m[2].trim() === '' ? Math.round(m[1] * .6214) : 0 : 0; };
 function isTrail(t, h) {
@@ -403,7 +405,7 @@ async function build(center, half, opt) {
     C.a.push(idn.get(e.c[0])); C.b.push(idn.get(e.c.at(-1))); C.g.push(d.length ? d : 0); C.l.push(Math.round(e.L * 10) / 10); C.k.push(k); C.n.push(nm(t.name || ''));
     const h = [0, 1].map(z => e.h[z * 2] >= .6 * e.L ? 1 : e.h[z * 2 + 1] >= .6 * e.L ? 2 : 0).map((v, z) => v !== 1 && e.h2[z] >= .5 ? 1 : v), sws = t.sidewalk || t['sidewalk:both'] || '', road = k === 1 || (k >= 3 && k <= 6);
     const sd = !(k >= 1 && k <= 6) ? 0 : /^(both|left|right|yes|separate)$/.test(sws) || e.side >= .4 || (road && h.includes(1)) ? 0 : k === 2 ? 1 : k === 1 && s < 40 && !(h[0] === 2 && h[1] === 2) ? 1 : 2;
-    const sf_ = t.surface, sf = [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : PACK.has(sf_) || (T && (sf_ || t.highway === 'cycleway')) ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
+    const sf_ = t.surface, sf = [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : /^(sett|cobblestone|unhewn_cobblestone)/.test(sf_ || '') ? 1 : PACK.has(sf_) || (T && (sf_ || t.highway === 'cycleway')) ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
     C.f.push(sd | lit << 2 | sf << 4 | (k !== 8 && e.inf > .5 && !T) << 8 | uns << 9 | T << 10 | !!t.bridge << 11 | T << 12 | (s >= 45 && k >= 1) << 13 | (sf === 2 && !sf_) << 14);
     const m = along(e.g, e.L, [.5])[0], nf = funN(m[0], m[1]); C.q.push(Math.round(Math.max(e.pin, e.pnr * (k ? .8 : 1)) * 9) * 40 + Math.round(e.wf * 9) * 4 + Math.min(3, (nf >= 2) + (nf >= 5) + (nf >= 10)));
     const [vd, sh] = traffic(e, k); C.v.push(Math.round(vd / 100)); C.w.push(sh); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
@@ -434,6 +436,6 @@ async function build(center, half, opt) {
 }
 if (typeof module !== 'undefined') module.exports = { build, around, lotsBy, heights, trailLots, official, lotInfo, tidy, stations, oval, wide, counts, download, simplify, rings, sidesOf, mph, stopMarks };
 else {
-  const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o; };
+  const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return noHoles(o); };
   onmessage = async ({ data: m }) => { try { if (m.stations) return postMessage({ r: await stations(m.stations, { fetch: (...a) => fetch(...a) }) }); if (m.along) return postMessage({ r: await trailLots(m.along, m.center, m.box, m.near, { known: m.known, fetch: (...a) => fetch(...a) }) }); if (m.lotsBy) return postMessage({ r: await lotsBy(m.lotsBy, m.names, { known: m.known, fetch: (...a) => fetch(...a) }) }); if (m.heights) return postMessage({ r: await heights(m.heights, { tile }) }); if (m.around) return postMessage({ r: await around(m.center, m.around, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }) }); if (m.wide) return postMessage({ r: await wide(m.center, m.wide, { fetch: (...a) => fetch(...a) }) }); const r = await build(m.center, m.half, { known: m.known, fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };
 }

@@ -133,7 +133,7 @@ class Engine {
     dist[s] = 0; st[s] = T; pe[s] = -1;
     while (H.length) {
       const [d, u] = pop(); if (done[u] === T) continue; done[u] = T; const l = pl.get(u); if (l > half + tol) continue;
-      if (Math.abs(l - half) <= tol) { const k = Math.floor((Math.atan2(y[u] - y[s], x[u] - x[s]) / 2 / Math.PI + 1) * 16) % 16, q = d / l; if (!best[k] || q < best[k].q) best[k] = { q, u }; }
+      if (Math.abs(l - half) <= tol) { const k = Math.floor((Math.atan2(y[u] - y[s], x[u] - x[s]) / 2 / Math.PI + 1) * 16) % 16, q = d / l + Math.max(0, 2 * Math.abs(l - half) / MI - .05) * .9; if (!best[k] || q < best[k].q) best[k] = { q, u }; }
       for (let j = off[u]; j < off[u + 1]; j++) { const e = adj[j], v = a[e] === u ? b[e] : a[e]; if (done[v] === T) continue; const nd = d + w[e] * len[e] + (pe[u] >= 0 ? sig[u] * 14 : 0); if (nd < 1e9 && (st[v] !== T || nd < dist[v])) { dist[v] = nd; st[v] = T; pe[v] = e; pl.set(v, l + len[e]); push([nd, v]); } }
     }
     return best.filter(Boolean).sort((p, q) => p.q - q.q).slice(0, 8).map(({ u }) => { const o = []; let v = u; while (pe[v] >= 0) { const e = pe[v]; o.push(e); v = a[e] === v ? b[e] : a[e]; } return o.reverse(); });
@@ -147,7 +147,8 @@ class Engine {
   // near a target point pick a pleasant node to aim for
   aim(x, y, r) { let b = -1, bs = -1e9; this.near(x, y, r, (v, d) => { const s = this.nq[v] * 1.9 - d / r; if (s > bs && this.open(v) && (!this.p.area || inPoly(this.p.area, [this.x[v], this.y[v]]))) { bs = s; b = v; } }); return b >= 0 ? b : this.p.area ? -1 : this.nearNode(x, y); }
   loops(o, progress = () => {}) {
-    this.setPrefs(o); const D = o.miles * MI, tol = .5 * MI, S = this.nearNode(o.start[0], o.start[1]);
+    // tol is the most a route may miss by; the search keeps trying until one is within NEAR
+    this.setPrefs(o); const D = o.miles * MI, tol = .5 * MI, NEAR = .08 * MI, S = this.nearNode(o.start[0], o.start[1]);
     if (S < 0) return { error: 'No runnable street near that start.' };
     const End = o.end ? this.nearNode(o.end[0], o.end[1]) : S, musts = (o.include || []).map(p => this.nearNode(p[0], p[1])).filter(v => v >= 0), hold = new Set(musts);
     const C = [], X = v => [this.x[v], this.y[v]], sx = this.x[S], sy = this.y[S];
@@ -162,7 +163,7 @@ class Engine {
       jobs.forEach(([g, side, sl], n) => {
         const A = X(ord[g]), B = X(ord[g + 1]), dx = B[0] - A[0], dy = B[1] - A[1], d = Math.hypot(dx, dy) || 1, ux = d > 50 ? dx / d : Math.cos(n), uy = d > 50 ? dy / d : Math.sin(n);
         let h = Math.max(200, (D - L0) * .42);
-        for (let it = 0; it < 7; it++) { const px = A[0] + dx / 2 + side * -uy * h + ux * sl * h, py = A[1] + dy / 2 + side * ux * h + uy * sl * h, v = this.aim(px, py, Math.max(150, h * .3)); if (v < 0) break; const L = add([...ord.slice(0, g + 1), v, ...ord.slice(g + 1)]); if (!L) break; if (Math.abs(L - D) < tol * .8) break; const k = (D - L0) / Math.max(200, L - L0); h *= Math.max(.5, Math.min(1.7, k)); }
+        for (let it = 0; it < 8; it++) { const px = A[0] + dx / 2 + side * -uy * h + ux * sl * h, py = A[1] + dy / 2 + side * ux * h + uy * sl * h, v = this.aim(px, py, Math.max(150, h * .3)); if (v < 0) break; const L = add([...ord.slice(0, g + 1), v, ...ord.slice(g + 1)]); if (!L) break; if (Math.abs(L - D) < NEAR) break; const k = (D - L0) / Math.max(200, L - L0); h *= Math.max(.5, Math.min(1.7, k)); }
         progress((n + 1) / jobs.length);
       });
     } else {
@@ -171,9 +172,9 @@ class Engine {
         const hi = this.turnCost; for (let bi = 0; bi < NB; bi++) for (const [phi, rr] of shapes) {
           this.turnCost = n % 3 === 1 ? hi * .4 : hi; // mix simple and scenic candidates
           const th = bi / NB * 2 * Math.PI + phi * .3; let r = T * (phi ? .3 : .4);
-          for (let it = 0; it < 6; it++) {
+          for (let it = 0; it < 7; it++) {
             const tg = phi ? [th - phi, th + phi] : [th], vs = tg.map((q, j) => this.aim(sx + Math.cos(q) * r * (j ? rr : 1), sy + Math.sin(q) * r * (j ? rr : 1), Math.max(180, r * .28)));
-            if (vs.some(v => v < 0)) break; const L = add([S, ...vs, End], laps) / laps; if (!L) break; if (Math.abs(L * laps - D) < tol * .7) break; r *= Math.max(.55, Math.min(1.6, T / L));
+            if (vs.some(v => v < 0)) break; const L = add([S, ...vs, End], laps) / laps; if (!L) break; if (Math.abs(L * laps - D) < NEAR) break; r *= Math.max(.55, Math.min(1.6, T / L));
           }
           progress(++n / tot);
         }
@@ -192,11 +193,11 @@ class Engine {
         for (const H of hubs.slice(0, 4)) {
           const out = this.path(S, H); if (!out) continue; const lo = this.L(out);
           for (const k of [2, 3]) { const T = (D - 2 * lo) / k; if (T < (o.area ? 1800 : 3500) || k === 3 && o.miles < 11 && !o.area) continue;
-            for (let q = 0; q < 12; q++) { let r = T * .3; for (let it = 0; it < 5; it++) {
+            for (let q = 0; q < 12; q++) { let r = T * .3; for (let it = 0; it < 6; it++) {
               const th = q * 1.047, ph = q < 6 ? .55 : 1, vs = [th - ph, th + ph].map(z => this.aim(this.x[H] + Math.cos(z) * r, this.y[H] + Math.sin(z) * r, Math.max(180, r * .3))); if (vs.some(v => v < 0)) break;
               const lg = this.thread([H, ...vs, H]); if (!lg) break; const lap = this.trim(lg.flat(), H, new Set()), l = this.L(lap); if (!lap.length) break;
               let E = [...out]; for (let z = 0; z < k; z++) E = E.concat(lap); E = this.trim(E.concat([...out].reverse()), S, new Set()); const L = this.L(E);
-              if (Math.abs(L - D) <= tol) { C.push({ E, L, laps: k }); break; } r *= Math.max(.55, Math.min(1.6, T / l)); } } }
+              if (Math.abs(L - D) <= tol) { C.push({ E, L, laps: k }); if (Math.abs(L - D) < NEAR) break; } r *= Math.max(.55, Math.min(1.6, T / l)); } } }
         }
       }
       if (o.area && !o.end) for (const k of [2, 3, 4]) if (D / k > 1500) go(D / k, k, 10);
@@ -211,7 +212,7 @@ class Engine {
     const pick = []; for (const lim of [.45, .6, .75, .9]) for (const c of C) { if (pick.length === 3) break; if (pick.includes(c) || (c.laps > 1 && !o.area && pick.filter(p => p.laps > 1).length > (c.cir ? 1 : 0)) || (c.ob && (pick.filter(p => p.ob).length > 1 || pick.some(p => p.ob && ov(c, p) > .3)))) continue; const s = new Set(c.E); if (pick.every(p => { let m = 0; for (const e of new Set(p.E)) if (s.has(e)) m += this.len[e]; return m / Math.min(c.L, p.L) < lim; })) pick.push(c); }
     // what almost made it, and why it didn't
     const over = (c, p) => { const s = new Set(c.E); let m = 0; for (const e of new Set(p.E)) if (s.has(e)) m += this.len[e]; return m / Math.min(c.L, p.L); }, lost = [];
-    if (pick.length) { const W = pick[0].R, per = z => (z.lights * 1.5 + z.crossings * .5) / z.miles, pc = v => Math.round(v * 100) + '%', say = (c, why) => ({ miles: c.R.miles, top: c.R.trail > .4 && c.R.trailName ? [c.R.trailName] : c.R.top, ob: c.R.ob, score: c.score, why, c });
+    if (pick.length) { const W = pick[0].R, per = z => (z.lights * 1.5 + z.crossings * .5) / z.miles, pc = v => Math.round(v * 100) + '%', say = (c, why) => ({ miles: c.R.miles, top: c.R.trail > .4 && c.R.trailName ? [c.R.trailName] : c.R.top, ob: c.R.ob, score: c.score, why, c, r: Object.assign(c.R, { laps: c.laps, score: c.score, lapName: c.lapName, want: o.miles }) });
       const why = c => { const r = c.R, j = pick.findIndex(p => over(c, p) >= .6); if (j >= 0) return 'Nearly the same as route ' + (j + 1) + ', which scored better';
         return [[(per(r) - per(W)) / 2.5, `More stops: about ${Math.round((r.lights + r.crossings) / r.miles)} crossings a mile against ${Math.round((W.lights + W.crossings) / W.miles)}`], [(W.trail - r.trail) * 2.2, `Less trail: ${pc(r.trail)} against ${pc(W.trail)}`], [(r.climb / r.miles - W.climb / W.miles) / 35, `Hillier: ${Math.round(r.climb)} ft of climbing against ${Math.round(W.climb)}`], [(r.nosw - W.nosw) / 300, `${Math.round(r.nosw * 3.281 / 10) * 10} ft on roads with no sidewalk`], [(r.turns.length / r.miles - W.turns.length / W.miles) / 1.2, `More turns: ${r.turns.length} against ${W.turns.length}`], [(r.busy - W.busy) * 5, `More busy streets: ${pc(r.busy)} of the route`], [(r.detour - W.detour) * 2, 'Wanders and doubles back']].sort((a, b) => b[0] - a[0])[0][1]; };
       const seen = new Set(); for (const c of C) { if (lost.length === 2) break; if (pick.includes(c)) continue; const w = why(c); if (seen.has(w.slice(0, 10)) || lost.some(l => over(c, l.c) > .6)) continue; seen.add(w.slice(0, 10)); lost.push(say(c, w)); }
@@ -221,7 +222,7 @@ class Engine {
       const P = c.R.P, wx = Math.sin(o.wind * Math.PI / 180), wy = Math.cos(o.wind * Math.PI / 180), H = P.length; let half = 0, t = 0, d = 0; const tot = c.L;
       for (let i = 1; i < H; i++) { const dx = P[i][0] - P[i - 1][0], dy = P[i][1] - P[i - 1][1]; d += Math.hypot(dx, dy); const h = dx * wx + dy * wy; d < tot / 2 ? half += h : t += h; }
       if (half < t && !o.end) c.R = this.describe([...c.E].reverse(), S, o); }
-    return { routes: pick.map(c => Object.assign(c.R, { laps: c.laps, score: c.score, lapName: c.lapName })), tried: C.length, risky, lost };
+    return { routes: pick.map(c => Object.assign(c.R, { laps: c.laps, score: c.score, lapName: c.lapName, want: o.miles })), tried: C.length, risky, lost };
   }
   // Try trailheads within reach and keep the best route from each trail.
   drive(o, progress) {
@@ -239,6 +240,7 @@ class Engine {
     if (o.water && mi > 3) s += r.stops.some(p => p.t === 0) ? 0 : .25;
     if (o.toilet) s += r.stops.some(p => p.t === 1) ? 0 : .25;
     const g = r.climb / mi; if (o.hills === 'flat') s += g / 250; if (o.hills === 'hilly') s -= Math.min(.35, g / 250);
+    if (D) { const m = (c.L - D) / MI; s += Math.max(0, Math.abs(m) - .05) * (m < 0 ? 1.1 : .8); } // off the distance asked for: free within a twentieth of a mile, and short costs more than long
     return s;
   }
   isOB(E) { const n = E.length; if (n < 2 || n % 2) return false; for (let i = 0; i < n / 2; i++) if (E[i] !== E[n - 1 - i]) return false; return true; }
@@ -269,7 +271,7 @@ class Engine {
     const pt = d => { d = Math.max(0, Math.min(total, d)); let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = lo + hi >> 1; cum[m] <= d ? lo = m : hi = m; } const q = cum[hi] - cum[lo] ? (d - cum[lo]) / (cum[hi] - cum[lo]) : 0; return [P[lo][0] + q * (P[hi][0] - P[lo][0]), P[lo][1] + q * (P[hi][1] - P[lo][1])]; };
     const nameAhead = i => { let d = 0; for (let j = i; j < E.length && d < 140; j++) { if (this.nm[E[j]]) return this.names[this.nm[E[j]]]; d += this.len[E[j]]; } return this.park[E[Math.min(E.length - 1, i + 1)]] > .5 ? 'the park path' : 'the path'; };
     const turns = []; let ld = -99;
-    for (let i = 1; i < nodes.length - 1; i++) { const u = nodes[i]; if (this.off[u + 1] - this.off[u] < 3) continue; const d = cum[at[i]]; if (d - ld < 45) continue; const A = pt(d - 28), B = pt(d), C = pt(d + 28); let t = Math.atan2(C[1] - B[1], C[0] - B[0]) - Math.atan2(B[1] - A[1], B[0] - A[0]); while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; if (Math.abs(t) > (this.nm[E[i - 1]] && this.nm[E[i - 1]] === this.nm[E[i]] ? 1.5 : .75)) { turns.push({ d, dir: Math.abs(t) > 2.6 ? 'Turn around' : t > 0 ? 'Left' : 'Right', on: nameAhead(i), x: B[0], y: B[1] }); ld = d; } }
+    for (let i = 1; i < nodes.length - 1; i++) { const u = nodes[i]; if (this.off[u + 1] - this.off[u] < 3) continue; const d = cum[at[i]]; if (d - ld < 45) continue; const A = pt(d - 28), B = pt(d), C = pt(d + 28); let t = Math.atan2(C[1] - B[1], C[0] - B[0]) - Math.atan2(B[1] - A[1], B[0] - A[0]); while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; if (Math.abs(t) > (this.nm[E[i - 1]] && this.nm[E[i - 1]] === this.nm[E[i]] ? 1.5 : .75)) { turns.push({ d, dir: Math.abs(t) > 2.6 && E[i] === E[i - 1] ? 'Turn around' : (Math.abs(t) > 2.3 ? 'Sharp ' : '') + (t > 0 ? 'left' : 'right').replace(/^./, c => Math.abs(t) > 2.3 ? c : c.toUpperCase()), on: nameAhead(i), x: B[0], y: B[1] }); ld = d; } }
     // elevation, holding bridge decks level instead of dropping to the river
     const ev = nodes.map(u => this.el[u]); let i = 0; let bump = 0;
     while (i < E.length) { if (!(this.f[E[i]] >> 11 & 1)) { i++; continue; } let j = i; while (j < E.length && (this.f[E[j]] >> 11 & 1)) j++; const l = cum[at[j]] - cum[at[i]], big = l > 900 ? 34 : 0; if (big) bump++; for (let q = i + 1; q < j; q++) { const r = (cum[at[q]] - cum[at[i]]) / (l || 1); ev[q] = ev[i] + r * (ev[j] - ev[i]) + big * Math.sin(Math.PI * r); } i = j; }
