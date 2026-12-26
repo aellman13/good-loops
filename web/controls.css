@@ -1,4 +1,6 @@
 /* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
+/* settings, and the workout row on the plan list */
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}.one{display:grid;gap:var(--gap)}.wrow .rowb b{flex:1;min-width:0;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.setg{margin-top:12px}
 /* opening screen: the name, one Where to? box, then the one-tap starts. A first-time visitor sees a plain backdrop, not a town they aren't in */
 .whereto{width:100%;min-height:56px;display:flex;gap:10px;align-items:center;border:2px solid var(--ac);border-radius:var(--r);background:var(--ctl);padding:0 14px;margin:8px 0 10px;text-align:start}.whereto b{font-size:18px;flex:1}.whereto span{color:var(--dim)}.whereto .bi{flex:none}
 .openb{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--gap)}.openb.four{grid-template-columns:1fr 1fr}.openb .alt{padding:0 6px;overflow:hidden}.openb .alt span{overflow:hidden;text-overflow:ellipsis}

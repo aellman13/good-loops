@@ -77,7 +77,7 @@ function pinGo(k) {
 function pinSet(k, id) { for (const [i, p] of Object.entries(saved.places)) if (p.pin === k && i !== id) { const { pin, ...r } = p; store.put('places', i, r); } if (id) store.put('places', id, { ...saved.places[id], pin: k }); }
 { const base = setStart; setStart = function (x, y, n) { // the start chosen while pinning becomes that place
     if (!pinning) return base(x, y, n); const k = pinning, name = k === 'home' ? 'Home' : n && !/^your /.test(n) ? n : 'Second place', [la, lo] = ll(x, y), id = uid(); pinEnd();
-    store.put('places', id, { n: name, x, y, region: S.region, la, lo }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Saved.`); }; }
+    store.put('places', id, { n: name, x, y, region: S.region, la, lo }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Saved, Settings.`); }; }
 view.addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (b) pinGo(b.dataset.pin); });
 function openView() {
   const t = pinOf('two'); document.body.toggleAttribute('data-new', !been());

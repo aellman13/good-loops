@@ -86,7 +86,7 @@ patch('app.js', [
   ("line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]);", "{ const w = screen === 'results' && !r.wk && WAYS[wayOf(z)]; line(slice(r, a, b), 6, w ? w[1] : UNDER[z][1], 1, w ? [] : UNDER[z][2]); }"),
   ("<div>${dotm('#d22a20')}<span>No light, major", "<div><svg width=\"40\" height=\"16\"><rect y=\"1\" width=\"40\" height=\"14\" rx=\"7\" fill=\"${CROWD}\" opacity=\".5\"/></svg><span>Likely crowded (estimate)</span></div><div>${dotm('#d22a20')}<span>No light, major"),
   # fewer controls: see simple.js
-  ("night: S.night, easy: S.easy, trails", "night: night(), mud: !!(screen === 'detail' && R() ? wetOf(R()) : wetHere()), easy: S.easy, trails"),
+  ("night: S.night, easy: S.easy, trails", "night: night(), mud: !!(screen === 'detail' && R() ? wetOf(R()) : wetHere()), easy: S.simple ? 95 : 60, trails"),
   ("['Dirt or rough', ", "['Dirt, grass or rough', "),
   ("wind: S.wind === '' ? null : +S.wind", "wind: null"),
   ("!!S.night + !!S.water", "night() + !!S.water"), (" + !S.trails + (S.wind !== '');", " + !S.trails;"),
@@ -130,17 +130,19 @@ patch('app.js', [
   ("  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n", "  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n  ranMarks(); finMarks(C); drawMe(); if (stepping()) stepTop(r, C); else { drawPics(); if (r) runTop(r); }\n"),
   ("  if (moved) return; tap(x, y);", "  if (moved) return; if (trailListTap(x, y) || stepTap(x, y) || ranTap(x, y) || pinTap(p)) return; tap(x, y);"),
   ("placeholder=\"Name, like Kingston house\"", "placeholder=\"Name, like Home\""),
-  ("'<p>Loops you save will show up here with your notes.</p>'}`; }", "'<p>Loops you save will show up here with your notes.</p>'}${ranList()}${tfbList()}<p class=\"dim\">Saved on this device only.</p><button class=\"txt\" data-w=\"backup\" style=\"margin-inline-end:20px\">Copy to another device</button><button class=\"txt\" data-w=\"restore\">Add from a file</button>`; }"),
+  ("'<p>Loops you save will show up here with your notes.</p>'}`; }", "'<p>Loops you save will show up here with your notes.</p>'}${ranList()}${tfbList()}<p class=\"dim\">Saved on this phone only.</p>`; }"),
+  ("<h1>Saved loops</h1>", "<h1>Saved routes</h1>"),
+  ("<p>Loops you save will show up here with your notes.</p>", "<p>Routes you save will show up here with your notes.</p>"),
   # spoken directions, where to run, trips
   ('<h1>Plan a run</h1><button', '<h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Trails</button><button'),
-  ("detail, saved: savedView })", "detail, saved: savedView, work: workView, trip: tripView, far: farView, trails: trailsView, trail: trailView })"),
+  ("detail, saved: savedView })", "detail, saved: savedView, settings: settingsView, work: workView, trip: tripView, far: farView, trails: trailsView, trail: trailView })"),
   ("const L = Object.entries(saved.routes).sort((a, b) => b[1].t - a[1].t); view.innerHTML", "const L = byTrip(Object.entries(saved.routes)); view.innerHTML"),
-  ('data-a="plan">New loop</button></div>', 'data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>'),
+  ('data-a="plan">New loop</button></div>', 'data-a="plan">New loop</button></div><div class="two"><button class="alt" data-w="trip">Plan a trip</button><button class="alt" data-w="settings">Settings</button></div>'),
   ("L.map(([id, r]) => `<li><b>", "L.map(([id, r], i) => `${tripHead(L, i)}<li><b>"),
   ("  else rows.push(['How busy',", "  else { const t = r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, '')), w = t && (t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft` : 'Not recorded'); if (REG[S.region].dyn && t) { rows.push(['Trail width', w]); if (t.lit != null) rows.push(['Trail lights', t.lit > .8 ? 'Lit' : t.lit < .2 ? 'None' : 'In places']); if (t.rough) rows.push(['Surface', 'Rough in places']); } }\n  if (!g) rows.push(['How busy',"),
   # workouts from intervals.icu
   ("function results() {\n", "function results() {\n  if (R()?.wk) return workResults();\n"),
-  ("<button class=\"go\" data-a=\"find\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>", "<div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"go\" data-a=\"find\" style=\"flex:1;width:auto\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : findWord()}</button><button class=\"alt\" data-w=\"work\" style=\"flex:none;min-height:54px\">Workouts</button></div>"),
+  ("<button class=\"go\" data-a=\"find\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>", "<div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"go\" data-a=\"find\" style=\"flex:1;width:auto\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : findWord()}</button></div>"),
   ("  if (r && screen !== 'plan') {\n    line(r.P, 10, C.ink);", "  if (stepping()) stepPaint(r, C); else if (r && screen !== 'plan') {\n    line(r.P, 10, C.ink);"),
   ("  if (S.start && !(r?.spot && screen === 'detail')) dot(", "  if (S.start && !opening && !(r && screen === 'detail')) dot("),
   ("{ nx = acc + 90; const X = (sx(a[0])", "{ nx = acc + (screen === 'detail' ? 150 : 90); const X = (sx(a[0])"),
@@ -164,7 +166,6 @@ patch('app.js', [
   # the start and every saved place sit in the dropdown above this row
   # the plan screen is one list: start, distance, drive, finish. Saving the start is in the start's own list
   ("""  <div class="chips one"><span class="from">From <b>${esc(S.startName)}</b></span>${myPlaces().filter(([, p]) => !same(p)).map(([id, p]) => `<button data-pl="${esc(id)}">${esc(p.n)}</button>`).join('')}${naming ? '' : myPlaces().some(([, p]) => same(p)) ? '<button data-a="unplace">Remove</button>' : '<button data-a="name">Save start</button>'}</div>\n""", ""),
-  ('id="easy" min="0" max="100" value="${S.easy}">', 'id="easy" min="0" max="100" value="${S.easy}" style="--v:${S.easy / 100}">'),
   ("""<p class="dim">${esc(searched)}</p>\n""", """${topLine()}\n"""),
   ("const col = [['Match', r => match(r) ?? '–'],", "const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []),"),
   (", ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'None']] : [])], r0", "], r0"),
@@ -199,7 +200,7 @@ patch('app.js', [
   # any place, not only the three built towns
   ("function setStart(x, y, n) { ", "function setStart(x, y, n) { opening = false; "),
   ("if (!REG[S.region]) S.region = 'brooklyn';", "if (!REG[S.region] && !/^m/.test(S.region)) S.region = 'brooklyn';"),
-  ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "<div class=\"grp\">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}</div>"),
+  ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "<div class=\"grp\">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${workRow()}</div>"),
   ("if (d.rg) return d.rg !== S.region && load(d.rg);", "if (d.rg) { going++; opening = false; S.auto = false; keep(); return d.rg !== S.region ? load(d.rg) : render(); }"),
   ("have[id] ||= await Promise.all([r.g, r.m]", "have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m]"),
   ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);"),
@@ -208,7 +209,6 @@ patch('app.js', [
   ("function render() { if (!G) return;", "function render() { if (!G || making) return; document.body.dataset.s = screen; panelH(); railH(); if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
   ("async function findLoops() {\n", "async function findLoops() {\n  if (oneWay()) return oneLoops();\n  if (S.drive) return mixLoops();\n  if (!await enough()) return;\n"),
   ("REG[r.region || 'brooklyn'].n}${r.note", "esc(r.town || (REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n)}${r.note"),
-  ("<p class=\"dim\">Saved on this device only.</p>", "<p class=\"dim\">Saved on this device only.</p>${mapList()}${paceRow()}"),
   ("(73.95 + s * ha)", "(-REG[S.region].at[1] + s * ha)"),
   ("minute: '2-digit', timeZone: 'America/New_York' })", "minute: '2-digit', timeZone: REG[S.region].dyn ? undefined : 'America/New_York' })"),
   ("if (r.bridge) o.push(", "if (r.bridge && REG[S.region].river) o.push("),
@@ -216,7 +216,7 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'controls.js').read_text() + (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text().replace('__LOTS__', json.dumps(json.loads((here / 'parking.json').read_text()), ensure_ascii=False)) + (here / 'route.js').read_text() + (here / 'start.js').read_text() + (here / 'time.js').read_text() + (here / 'finish.js').read_text().replace('__STATIONS__', (here / 'stations.json').read_text().strip()) + (here / 'compare.js').read_text() + (here / 'names.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'steps.js').read_text() + (here / 'play.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + (here / 'search.js').read_text() + (here / 'picks.js').read_text().replace('__PICKS__', json.dumps(json.loads((here / 'picks.json').read_text()), ensure_ascii=False)) + (here / 'trails.js').read_text().replace('__SITES__', json.dumps(json.loads((here / 'trail-sites.json').read_text()), ensure_ascii=False)) + (here / 'layers.js').read_text() + (here / 'panel.js').read_text() + (here / 'simple.js').read_text() + (here / 'ran.js').read_text() + (here / 'ground.js').read_text() + (here / 'shared.js').read_text().replace('__SHARE__', SHARE) + (here / 'lines.js').read_text() + (here / 'history.js').read_text() + (here / 'near.js').read_text() + "// ---- start\n"),
+  ("// ---- start\n", (here / 'controls.js').read_text() + (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text().replace('__LOTS__', json.dumps(json.loads((here / 'parking.json').read_text()), ensure_ascii=False)) + (here / 'route.js').read_text() + (here / 'start.js').read_text() + (here / 'time.js').read_text() + (here / 'finish.js').read_text().replace('__STATIONS__', (here / 'stations.json').read_text().strip()) + (here / 'compare.js').read_text() + (here / 'names.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'steps.js').read_text() + (here / 'play.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + (here / 'search.js').read_text() + (here / 'settings.js').read_text() + (here / 'picks.js').read_text().replace('__PICKS__', json.dumps(json.loads((here / 'picks.json').read_text()), ensure_ascii=False)) + (here / 'trails.js').read_text().replace('__SITES__', json.dumps(json.loads((here / 'trail-sites.json').read_text()), ensure_ascii=False)) + (here / 'layers.js').read_text() + (here / 'panel.js').read_text() + (here / 'simple.js').read_text() + (here / 'ran.js').read_text() + (here / 'ground.js').read_text() + (here / 'shared.js').read_text().replace('__SHARE__', SHARE) + (here / 'lines.js').read_text() + (here / 'history.js').read_text() + (here / 'near.js').read_text() + "// ---- start\n"),
 ])
 patch('engine.js', [
   # after rain, dirt, grass and unrecorded paths cost twice as much, so routes keep to firm ground when they can
@@ -247,8 +247,10 @@ patch('app.js', [
   ("(r.name || r.top[0] || 'loop').replace(/[^\\w]+/g, '-')", "(r.name || r.top[0] || 'loop').replace(/[^\\p{L}\\p{N}]+/gu, '-')"),
   ("`What lost (${lost.length})`", "`${lost.length} route${lost.length > 1 ? 's' : ''} left out, and why`"),
   ("['trails', 'Trails first']", "['trails', 'Prefer trails']"),
-  ('<label for="easy">Easy to follow</label>', '<label for="easy">Turns</label>'),
-  ("<span>Better streets</span><span>Fewer turns</span>", "<span>Best streets</span><span>Fewest turns</span>"),
+  ('<label for="easy">Easy to follow</label><input type="range" id="easy" min="0" max="100" value="${S.easy}"><div class="row sp dim"><span>Better streets</span><span>Fewer turns</span></div>', "${icu.key ? '' : `<label>Planned workouts</label><button class=\"alt\" data-w=\"work\" style=\"width:100%\">Workouts</button><p class=\"dim\">For people who plan in intervals.icu.</p>`}"),
+  ("['coffee', 'Coffee at the end']].map(", "['coffee', 'Coffee at the end'], ['simple', 'Fewer turns']].map("),
+  ("!!S.coffee + !S.trails", "!!S.coffee + !!S.simple + !S.trails"),
+  ("S.miles = Math.max(3, Math.min(20, Math.round(Math.hypot(t[1]", "S.miles = Math.max(LO_MI, Math.min(HI_MI, Math.round(Math.hypot(t[1]"),
   (" ft shoulder` : ''].filter(Boolean); return `<div", " ft shoulder` : '', crowds(R()).some(z => z[0] < pop.d1 && z[1] > pop.d0) ? 'likely crowded, with shops, cafés or sights close by' : ''].filter(Boolean); return `<div"),
   ("route${routes.length === 1 ? '' : 's'}</h1>", "route${routes.length === 1 ? '' : 's'}${routes.length > 1 && routes.every((r, i) => !i || (match(routes[i - 1]) ?? 0) >= (match(r) ?? 0)) ? ', best first' : ''}</h1>"),
 ])
@@ -257,7 +259,7 @@ import re
 def swap(rx, to):
     s = (out / 'app.js').read_text(); s, n = re.subn(rx, to, s); assert n, f'nothing matches {rx}'; (out / 'app.js').write_text(s)
 swap(r'<button class="txt" ([^<>]*?)>(?:Back|Change|New loop)</button></div>', r'''<button class="bk" \1 aria-label="Back">${bi('back')}</button></div>''')
-for word, name in (('Near me', 'gps'), ('Home', 'home'), ('Trails', 'tree'), ('Workouts', 'watch'), ('Plan a trip', 'trip'), ('Send a link', 'link'), ('Reverse it', 'swap'), ('Delete', 'bin'), ('On the map', 'map'), ('Save', 'save'), ('Search', 'find'), ('Try again', 'again'), ('Copy to another device', 'copy'), ('Add from a file', 'file'), ('Avoid this', 'ban')): swap(rf'(<button [^<>]*)>{word}</button>', rf"\1>${{bi('{name}')}}{word}</button>")
+for word, name in (('Near me', 'gps'), ('Home', 'home'), ('Trails', 'tree'), ('Workouts', 'watch'), ('Plan a trip', 'trip'), ('Settings', 'tune'), ('Send a link', 'link'), ('Reverse it', 'swap'), ('Delete', 'bin'), ('On the map', 'map'), ('Save', 'save'), ('Search', 'find'), ('Try again', 'again'), ('Copy to another device', 'copy'), ('Add from a file', 'file'), ('Avoid this', 'ban')): swap(rf'(<button [^<>]*)>{word}</button>', rf"\1>${{bi('{name}')}}{word}</button>")
 patch('app.js', [("${edit ? 'Done' : 'Edit'}</button>", "${edit ? 'Done' : bi('edit') + 'Edit'}</button>"), ("${r.id ? 'Saved' : 'Save'}</button>", "${bi('save')}${r.id ? 'Saved' : 'Save'}</button>")])
 swap(r'data-a="saved">Saved', r'''data-a="saved">${bi('save')}Saved''')
 patch('index.html', [(".grab{display:none}}\n</style>", ".grab{display:none}}\n" + (here / 'controls.css').read_text() + "</style>")])
