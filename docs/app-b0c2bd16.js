@@ -373,7 +373,7 @@ async function loadMap(id) {
   if (S.region !== id) { const p = S.per[id] || {}; S.start = p.start || null; S.startName = p.startName || ''; S.include = p.include || []; S.area = p.area || null; }
   S.region = id; [G, M] = have[id]; cells.clear(); streets = null; open = ''; routes = []; sel = -1; undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; addTracks(id); prep();
   if (!S.start) { S.start = [(r.at[1] - M.origin[0]) * M.origin[2], (r.at[0] - M.origin[1]) * M.origin[3]]; S.startName = r.sn; }
-  keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); if (!placeBack()) render(); draw(); lineFill(id); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);
+  keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); if (!placeBack()) render(); draw(); lineFill(id); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);
 }
 window.__set = (x, y, s) => { off = [x, y]; scale = s; draw(); };
 // ---- website only: small shared pieces for the look in controls.css
@@ -449,18 +449,49 @@ const STY = {
 };
 let web = '', styWant = '', gmapGL = null, styTok = 0; const ownCredit = $('#credit').innerHTML;
 function syncWeb() { if (!gmapGL) return; const [la, lo] = ll(...off); gmapGL.jumpTo({ center: [lo, la], zoom: Math.log2(scale * 40075016.686 * Math.cos(la * Math.PI / 180) / 512) }); }
-async function setStyle(k, quiet) {
-  const tok = ++styTok, back = () => { if (tok !== styTok) return; web = ''; $('#gl').hidden = true; $('#credit').innerHTML = ownCredit; styWant = ''; layPanel(); draw(); }; styWant = STY[k] ? k : '';
-  if (!STY[k]) { LS.set('style', ''); return back(); }
-  if (!quiet) tip('Loading ' + STY[k].n.toLowerCase() + ' map…', '', null, true);
-  try {
-    if (!gmapGL) { const { Map: GL } = await import('./vendor/maplibre-gl.mjs'); if (tok !== styTok) return; $('#gl').hidden = false; gmapGL = new GL({ container: 'gl', style: STY[k].s(), interactive: false, attributionControl: false, fadeDuration: 0, minZoom: 0, maxZoom: 22 }); }
-    else { $('#gl').hidden = false; gmapGL.resize(); gmapGL.setStyle(STY[k].s()); }
-    syncWeb();
-    await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('slow')), 15000), chk = () => { if (tok !== styTok || gmapGL.isStyleLoaded() && gmapGL.areTilesLoaded()) { clearTimeout(t); gmapGL.off('idle', chk); ok(); } }; gmapGL.on('idle', chk); gmapGL.once('error', e => { if (!gmapGL.isStyleLoaded()) { clearTimeout(t); no(e.error); } }); });
-    if (tok !== styTok) return; web = k; LS.set('style', k); $('#credit').innerHTML = STY[k].c; if (!quiet) tip(STY[k].n + ' map.'); draw();
-  } catch { back(); if (!quiet) tip('That map didn’t load. Back to the built-in one.'); }
+// MapLibre calls a map loaded even when its streets failed to arrive, and never asks again: that is a blank beige map.
+// So failures are counted here. The app's own map shows until everything in view has arrived, and what failed is asked for again after 1, 2, 4... up to 30 seconds,
+// or right away when the phone is back online or the app is back on screen.
+let styT = 0, styStall = 0, styTry = 0, styDead = false, styQuiet = true; const styBad = new Map(); // failed tile -> its source
+const styOwn = () => { if (web) { web = ''; $('#credit').innerHTML = ownCredit; draw(); } };
+function styDrop() { clearTimeout(styT); clearTimeout(styStall); styT = styStall = 0; styBad.clear(); styDead = false; const m = gmapGL; gmapGL = null; try { m?.remove(); } catch { } $('#gl').replaceChildren(); }
+function styFail() {
+  clearTimeout(styStall); if (!styWant || styT) return;
+  if (styTry || styDead) styOwn(); // a tile or two missing from a map that works gets one quick try first
+  if (!styQuiet) { styQuiet = true; tip(`The ${STY[styWant].n.toLowerCase()} map isn’t loading. Still trying.`); }
+  styT = setTimeout(styAgain, Math.min(30000, 1000 * 2 ** styTry++));
 }
+function styAgain() {
+  if (document.hidden) return; clearTimeout(styT); styT = 0; if (!styWant) return; if (styDead || !gmapGL) return styMake();
+  const by = new Map(); for (const [t, id] of styBad) by.set(id, [...(by.get(id) || []), t.tileID.canonical]); styBad.clear(); syncWeb(); styMoved(); for (const [id, L] of by) gmapGL.refreshTiles(id, L); gmapGL.triggerRepaint();
+}
+const styBusy = () => !gmapGL.isStyleLoaded() || !gmapGL.areTilesLoaded();
+function styCheck() {
+  if (!gmapGL || styDead || styBusy()) return; clearTimeout(styStall);
+  for (const t of styBad.keys()) if (t.state !== 'errored' || t.aborted) styBad.delete(t); if (styBad.size) return styFail();
+  clearTimeout(styT); styT = styTry = 0; if (web === styWant) return;
+  web = styWant; LS.set('style', web); $('#credit').innerHTML = STY[web].c; if (!styQuiet) tip(STY[web].n + ' map.'); styQuiet = true; draw();
+}
+// Nothing arriving for 15 seconds counts as a failure too.
+function styMoved() { clearTimeout(styStall); styStall = setTimeout(() => { if (!gmapGL || styDead) return; if (!styBusy()) return styCheck(); styDead = true; styFail(); }, 15000); }
+async function styMake() {
+  const tok = ++styTok; styDrop();
+  try {
+    const { Map: GL } = await import('./vendor/maplibre-gl.mjs'); if (tok !== styTok) return; $('#gl').hidden = false;
+    const m = gmapGL = new GL({ container: 'gl', style: STY[styWant].s(), interactive: false, attributionControl: false, fadeDuration: 0, minZoom: 0, maxZoom: 22 }), on = (n, f) => m.on(n, e => { if (m === gmapGL) f(e); }), dead = () => { styDead = true; clearTimeout(styT); styT = 0; styFail(); };
+    let up = false; on('style.load', () => { up = true; }); on('idle', styCheck); on('dataloading', styMoved); on('data', styMoved); on('webglcontextlost', dead);
+    on('error', e => { if (styDead) return; if (e.tile) { styBad.set(e.tile, e.sourceId); setTimeout(styCheck, 300); } else if (e.sourceId || !up) dead(); });
+    syncWeb(); styMoved();
+  } catch { if (tok === styTok) { styDead = true; styFail(); } }
+}
+async function setStyle(k, quiet) {
+  styTok++; styTry = 0; styQuiet = !!quiet; styWant = STY[k] ? k : ''; styOwn();
+  if (!styWant) { LS.set('style', ''); styDrop(); $('#gl').hidden = true; return layPanel(); }
+  if (!quiet) tip('Loading ' + STY[k].n.toLowerCase() + ' map…', '', null, true);
+  await styMake();
+}
+const styBack = () => { if (styT && !document.hidden) { styTry = 0; styAgain(); } };
+addEventListener('online', styBack); addEventListener('pageshow', styBack); document.addEventListener('visibilitychange', styBack);
 new ResizeObserver(() => gmapGL?.resize()).observe($('#map'));
 // ---- photos along the route, from Wikimedia Commons. Loaded by the phone when the section is reached, never stored.
 // Two searches: photos taken near points along the route, and, on a named trail, photos that name the trail.
