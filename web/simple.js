@@ -32,6 +32,6 @@ function darkRow(r) {
 // ---- easy pace, set once on the Saved screen
 const paceText = () => { const s = Math.round(S.pace * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class="dim">For run times and sunset</small></span><span class="row"><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></span></div>`;
-view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); });
+view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));

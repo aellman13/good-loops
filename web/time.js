@@ -6,13 +6,16 @@ function setMin(m) { S.time = Math.max(20, Math.min(maxMin(), m)); S.miles = Mat
 function minNow() { if (S.tp !== S.pace || S.tm == null) setMin(S.time); else if (S.tm !== S.miles) { S.time = Math.max(20, Math.min(maxMin(), Math.round(S.miles * S.pace / 5) * 5)); S.tm = S.miles; } return S.time; }
 function distRow() {
   const t = byTime(), v = t ? minNow() : S.miles, what = t ? 'Minutes' : 'Miles';
-  return `<div class="dist"><button class="unit" data-w="unit" aria-label="Plan by ${t ? 'miles' : 'minutes'} instead"><b class="${t ? '' : 'on'}">Miles</b><b class="${t ? 'on' : ''}">Time</b></button><span class="stp"><button class="step" data-d="-1" aria-label="${t ? 'Five minutes' : 'Half a mile'} less">−</button><span class="num"><span id="mi">${v}</span><small>${t ? 'min' : 'mi'}</small></span><button class="step" data-d="1" aria-label="${t ? 'Five minutes' : 'Half a mile'} more">+</button></span><input type="range" id="${t ? 'mins' : 'miles'}" min="${t ? 20 : 3}" max="${t ? maxMin() : 20}" step="${t ? 5 : .5}" value="${v}" style="--v:${t ? (v - 20) / (maxMin() - 20) : (v - 3) / 17}" aria-label="${what}"></div>`;
+  const step = (d, w, c) => `<button class="step" data-d="${d}" aria-label="${t ? 'Five minutes' : 'Half a mile'} ${w}">${c}</button>`;
+  const num = `${step(-1, 'less', '−')}<span class="num"><span id="mi">${v}</span><small>${t ? 'min' : 'mi'}</small></span>${step(1, 'more', '+')}`, open = rowOpen === 'dist', [a, z] = t ? [20, maxMin()] : [3, 20];
+  const unit = `<button class="unit" data-w="unit" aria-label="Plan by ${t ? 'miles' : 'minutes'} instead"><b class="${t ? '' : 'on'}">Miles</b><b class="${t ? 'on' : ''}">Time</b></button>`;
+  return `<div class="dist">${rowBtn(t ? 'Time' : 'Distance', '', 'dist', `${what}: ${v}. Slider, and miles or time`)}<span class="stp">${open ? unit : num}</span>${open ? `<div class="dopen"><div class="big">${num}</div><input type="range" id="${t ? 'mins' : 'miles'}" min="${a}" max="${z}" step="${t ? 5 : .5}" value="${v}" style="--v:${(v - a) / (z - a)}" aria-label="${what}"><div class="ends"><span>${a}</span><span>${z} ${t ? 'min' : 'mi'}</span></div>${t ? `<div class="atp"><span>Your easy pace</span><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></div>` : ''}</div>` : ''}</div>`;
 }
 const findWord = () => byTime() ? `Find routes<small>, about ${S.miles.toFixed(1)} mi</small>` : 'Find routes';
 function distShow() { const b = view.querySelector('[data-a=find]'); const g = $(byTime() ? '#mins' : '#miles'); $('#mi').textContent = byTime() ? S.time : S.miles; if (g) fillBar(g); if (b && !busy) b.innerHTML = findWord(); }
 function stepDist(d) { // in place, so a fast tap never lands on a button being redrawn
   if (byTime()) setMin(minNow() + d * 5); else { S.miles = Math.max(3, Math.min(20, Math.round(S.miles * 2 + d) / 2)); keep(); }
-  if (msg) { msg = ''; return plan(); } $(byTime() ? '#mins' : '#miles').value = byTime() ? S.time : S.miles; distShow();
+  if (msg) { msg = ''; return plan(); } const g = $(byTime() ? '#mins' : '#miles'); if (g) g.value = byTime() ? S.time : S.miles; distShow();
 }
 view.addEventListener('input', e => { if (e.target.id === 'mins') { setMin(+e.target.value); distShow(); } });
 view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w !== 'unit') return; if (byTime()) { S.by = 'mi'; S.miles = Math.max(3, Math.min(20, Math.round(S.miles * 2) / 2)); keep(); } else { S.by = 'min'; setMin(Math.round(S.miles * S.pace / 5) * 5); } msg = ''; plan(); });

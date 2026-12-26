@@ -136,7 +136,7 @@ patch('app.js', [
   ("function results() {\n", "function results() {\n  if (R()?.wk) return workResults();\n"),
   ("<button class=\"go\" data-a=\"find\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>", "<div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"go\" data-a=\"find\" style=\"flex:1;width:auto\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : findWord()}</button><button class=\"alt\" data-w=\"work\" style=\"flex:none;min-height:54px\">Workouts</button></div>"),
   ("  if (r && screen !== 'plan') {\n    line(r.P, 10, C.ink);", "  if (stepping()) stepPaint(r, C); else if (r && screen !== 'plan') {\n    line(r.P, 10, C.ink);"),
-  ("  if (S.start && !(r?.spot && screen === 'detail')) dot(", "  if (S.start && !(r && screen === 'detail')) dot("),
+  ("  if (S.start && !(r?.spot && screen === 'detail')) dot(", "  if (S.start && !opening && !(r && screen === 'detail')) dot("),
   ("{ nx = acc + 90; const X = (sx(a[0])", "{ nx = acc + (screen === 'detail' ? 150 : 90); const X = (sx(a[0])"),
   ("    line(r.P, 10, C.ink); line(r.P, 7.5, C.bg);", "    startPaint(r);\n    if (!r.wk) for (const [a, b] of crowds(r)) line(slice(r, a, b), 20, CROWD, .5);\n    line(r.P, 10, C.ink); line(r.P, 7.5, C.bg);"),
   ("if (h.h < 24) stretch(h.d); else if (pop)", "if (h.h < 24) R().wk && !edit && !pop ? stepOpen(h.d) : stretch(h.d); else if (pop)"),
@@ -237,7 +237,7 @@ import re
 def swap(rx, to):
     s = (out / 'app.js').read_text(); s, n = re.subn(rx, to, s); assert n, f'nothing matches {rx}'; (out / 'app.js').write_text(s)
 swap(r'<button class="txt" ([^<>]*?)>(?:Back|Change|New loop)</button></div>', r'''<button class="bk" \1 aria-label="Back">${bi('back')}</button></div>''')
-for word, name in (('Near me', 'gps'), ('Trails', 'tree'), ('Workouts', 'watch'), ('Plan a trip', 'trip'), ('Search a town or address', 'find'), ('Send a link', 'link'), ('Reverse it', 'swap'), ('Delete', 'bin'), ('On the map', 'map')): swap(rf'(<button (?!class="go")[^<>]*)>{word}</button>', rf"\1>${{bi('{name}')}}{word}</button>")
+for word, name in (('Near me', 'gps'), ('Trails', 'tree'), ('Workouts', 'watch'), ('Plan a trip', 'trip'), ('Send a link', 'link'), ('Reverse it', 'swap'), ('Delete', 'bin'), ('On the map', 'map'), ('Save', 'save'), ('Search', 'find'), ('Try again', 'again'), ('Copy to another device', 'copy'), ('Add from a file', 'file'), ('Avoid this', 'ban')): swap(rf'(<button [^<>]*)>{word}</button>', rf"\1>${{bi('{name}')}}{word}</button>")
 patch('app.js', [("${edit ? 'Done' : 'Edit'}</button>", "${edit ? 'Done' : bi('edit') + 'Edit'}</button>"), ("${r.id ? 'Saved' : 'Save'}</button>", "${bi('save')}${r.id ? 'Saved' : 'Save'}</button>")])
 swap(r'data-a="saved">Saved', r'''data-a="saved">${bi('save')}Saved''')
 patch('index.html', [(".grab{display:none}}\n</style>", ".grab{display:none}}\n" + (here / 'controls.css').read_text() + "</style>")])
