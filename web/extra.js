@@ -55,10 +55,10 @@ const STY = {
   streets: { n: 'Streets', c: '<a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', s: () => 'https://tiles.openfreemap.org/styles/liberty' },
   photo: { n: 'Aerial', c: 'Aerial: <a href="https://basemap.nationalmap.gov/">USGS</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', s: () => ({ version: 8, sources: { u: { type: 'raster', tiles: ['https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}'], tileSize: 256, maxzoom: 16 } }, layers: [{ id: 'u', type: 'raster', source: 'u' }] }) }
 };
-let web = '', gmapGL = null, styTok = 0; const ownCredit = $('#credit').innerHTML;
+let web = '', styWant = '', gmapGL = null, styTok = 0; const ownCredit = $('#credit').innerHTML;
 function syncWeb() { if (!gmapGL) return; const [la, lo] = ll(...off); gmapGL.jumpTo({ center: [lo, la], zoom: Math.log2(scale * 40075016.686 * Math.cos(la * Math.PI / 180) / 512) }); }
 async function setStyle(k, quiet) {
-  const tok = ++styTok, back = () => { if (tok !== styTok) return; web = ''; $('#gl').hidden = true; $('#credit').innerHTML = ownCredit; mapBtn.setAttribute('aria-pressed', false); draw(); };
+  const tok = ++styTok, back = () => { if (tok !== styTok) return; web = ''; $('#gl').hidden = true; $('#credit').innerHTML = ownCredit; styWant = ''; layPanel(); draw(); }; styWant = STY[k] ? k : '';
   if (!STY[k]) { LS.set('style', ''); return back(); }
   if (!quiet) tip('Loading ' + STY[k].n.toLowerCase() + ' map…', '', null, true);
   try {
@@ -66,10 +66,9 @@ async function setStyle(k, quiet) {
     else { $('#gl').hidden = false; gmapGL.resize(); gmapGL.setStyle(STY[k].s()); }
     syncWeb();
     await new Promise((ok, no) => { const t = setTimeout(() => no(new Error('slow')), 15000), chk = () => { if (tok !== styTok || gmapGL.isStyleLoaded() && gmapGL.areTilesLoaded()) { clearTimeout(t); gmapGL.off('idle', chk); ok(); } }; gmapGL.on('idle', chk); gmapGL.once('error', e => { if (!gmapGL.isStyleLoaded()) { clearTimeout(t); no(e.error); } }); });
-    if (tok !== styTok) return; web = k; LS.set('style', k); $('#credit').innerHTML = STY[k].c; mapBtn.setAttribute('aria-pressed', true); if (!quiet) tip(STY[k].n + ' map.'); draw();
+    if (tok !== styTok) return; web = k; LS.set('style', k); $('#credit').innerHTML = STY[k].c; if (!quiet) tip(STY[k].n + ' map.'); draw();
   } catch { back(); if (!quiet) tip('That map didn’t load. Back to the built-in one.'); }
 }
-mapBtn.onclick = () => { if (!G) return; const o = ['', 'streets', 'photo']; setStyle(o[(o.indexOf(web) + 1) % 3]); };
 new ResizeObserver(() => gmapGL?.resize()).observe($('#map'));
 // ---- photos along the route, from Wikimedia Commons. Loaded by the phone when the section is reached, never stored.
 // Two searches: photos taken near points along the route, and, on a named trail, photos that name the trail.
