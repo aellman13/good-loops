@@ -36,3 +36,5 @@ const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class=
 view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
+// A map menu that reaches over the panel closes when the panel is touched.
+$('#sheet').addEventListener('pointerdown', () => { if (!layEl.hidden) layOpen(false); if (!$('#adjm').hidden) adjMenu(false); if (!$('#key').hidden) keyShut(); });

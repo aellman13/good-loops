@@ -2,7 +2,9 @@
 // in `E` only fit the map they came from; on another map the line is traced onto its streets (match.js).
 const enc5 = L => { let o = '', a = 0, b = 0; const put = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { o += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } o += String.fromCharCode(v + 63); }; for (const p of L) { const y = Math.round(p[0] * 1e5), x = Math.round(p[1] * 1e5); put(y - a); put(x - b); a = y; b = x; } return o; };
 function dec5(s) { const o = []; let i = 0, a = 0, b = 0; const get = () => { let r = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; if (!(c >= 0) || k > 30) throw new Error('line'); r |= (c & 31) << k; k += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { a += get(); b += get(); o.push([a / 1e5, b / 1e5]); } return o; }
-const lineOf = r => enc5(r.P.map(p => ll(...p))), lineSave = r => ({ line: lineOf(r), town: REG[S.region].n });
+const lineOf = r => enc5(r.P.map(p => ll(...p))), lineSave = r => ({ line: lineOf(r), town: townIn(M, ...r.P[0], REG[S.region].n), tk: 1 });
+// The town a saved route says it is in: the nearest city or town on its map, not the map's own name (the Kingston map reaches New Paltz and Rhinebeck).
+function townIn(m, x, y, fb) { const T = m.towns || [], near = k => T.filter(t => t[3] < k).map(t => [Math.hypot(t[1] - x, t[2] - y), t[0]]).sort((a, b) => a[0] - b[0])[0]; return (near(2) || near(3) || [0, fb])[1]; }
 // The line of a saved route from its street numbers, or null when they don't fit this map.
 function chainOf(g, m, E, s) {
   const n = g.nodes, e = g.edges, o = [], put = (x, y) => o.push([y / m.origin[3] + m.origin[1], x / m.origin[2] + m.origin[0]]); let v = s; if (!E?.length || n.x[s] == null) return null; put(n.x[s] / 2, n.y[s] / 2);
@@ -11,7 +13,7 @@ function chainOf(g, m, E, s) {
 }
 // Routes and places saved before this had no line or position. Add them while the map they fit is at hand.
 function lineFill(id, g = G, m = M) {
-  for (const [k, r] of Object.entries(saved.routes)) if (!r.line && (r.region || 'brooklyn') === id) { try { const L = chainOf(g, m, JSON.parse(r.E), r.s); if (L) store.put('routes', k, { ...r, line: enc5(L), town: REG[id].n }); } catch {} }
+  for (const [k, r] of Object.entries(saved.routes)) if ((r.region || 'brooklyn') === id && (!r.line || !r.tk)) { try { const L = r.line ? dec5(r.line) : chainOf(g, m, JSON.parse(r.E), r.s); if (L) store.put('routes', k, { ...r, line: r.line || enc5(L), town: townIn(m, (L[0][1] - m.origin[0]) * m.origin[2], (L[0][0] - m.origin[1]) * m.origin[3], REG[id].n), tk: 1 }); } catch {} }
   for (const [k, p] of Object.entries(saved.places)) if (p.la == null && p.region === id) store.put('places', k, { ...p, la: p.y / m.origin[3] + m.origin[1], lo: p.x / m.origin[2] + m.origin[0] });
 }
 async function lineAll() { const ids = new Set([...Object.values(saved.routes).filter(r => !r.line).map(r => r.region || 'brooklyn'), ...Object.values(saved.places).filter(p => p.la == null).map(p => p.region)]); for (const id of ids) { const r = REG[id]; if (!r) continue; try { lineFill(id, ...(have[id] || (r.dyn ? await getMap(id) : await Promise.all([r.g, r.m].map(f => fetch(f).then(q => q.json())))))); } catch {} } }

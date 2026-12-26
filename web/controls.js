@@ -4,6 +4,13 @@ const bi = n => `<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d=
 // the colored part of a slider follows the thumb
 const fillBar = e => e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min));
 document.addEventListener('input', e => { if (e.target.type === 'range') fillBar(e.target); });
+// A slider moves only when the finger goes sideways. A scroll that happens to start on one puts it back where it was.
+{ let t = null; const el = () => t && document.getElementById(t.id), back = () => { const e = el(); if (e && e.value !== t.v) { e.value = t.v; t.mine = true; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); t.mine = false; } };
+  document.addEventListener('touchstart', e => { const r = e.target; t = r.type === 'range' && r.id ? { id: r.id, v: r.value, x: e.touches[0].clientX, y: e.touches[0].clientY, k: 0 } : null; }, { passive: true, capture: true });
+  document.addEventListener('touchmove', e => { if (!t || t.k) return; const dx = Math.abs(e.touches[0].clientX - t.x), dy = Math.abs(e.touches[0].clientY - t.y); if (dx < 8 && dy < 8) return; t.k = dy > dx ? 2 : 1; if (t.k === 2) back(); }, { passive: true, capture: true });
+  for (const n of ['input', 'change']) document.addEventListener(n, e => { if (t?.k === 2 && !t.mine && e.target.id === t.id) { e.stopImmediatePropagation(); if (e.target.value !== t.v) back(); } }, true);
+  for (const n of ['touchend', 'touchcancel']) document.addEventListener(n, () => { if (t?.k === 2) { back(); const z = t; setTimeout(() => { if (t === z) t = null; }, 400); } else t = null; }, { passive: true, capture: true });
+}
 document.addEventListener('touchstart', () => {}, { passive: true }); // iPhones only show the pressed look on pages that listen for touches
 // the plan list: one line per row. The whole row is the target, and distance and drive open their controls under the line, one at a time
 const pickRow = (word, val, id, say, L) => `<div class="pick"><span>${word}</span><span class="gv"><b>${val}</b>${bi('down')}</span><select id="${id}" aria-label="${say}">${L.map(([v, t, on]) => `<option value="${esc(String(v))}" ${on ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;

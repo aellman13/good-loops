@@ -22,7 +22,7 @@ async function tripSave() {
     trip.busy = `Finding ${m} mile routes…`; if (screen === 'trip') tripView();
     const r = await ask('loops', { o: { ...prefs(), miles: m, places: undefined } }); if (tok !== going || S.region !== home) return;
     if (r.error || r.risky) { none.push(m); continue; }
-    r.routes.slice(0, 2).forEach((q, i) => { take(q, q); store.put('routes', uid(), { name: label(q, i), note: '', miles: q.miles, E: JSON.stringify(q.E), s: q.s, laps: q.laps || 1, region: home, t: Date.now() + count, map: M.date, trip: n }); count++; });
+    r.routes.slice(0, 2).forEach((q, i) => { take(q, q); store.put('routes', uid(), { name: label(q, i), note: '', miles: q.miles, E: JSON.stringify(q.E), s: q.s, laps: q.laps || 1, region: home, t: Date.now() + count, map: M.date, trip: n, ...(q.P ? lineSave(q) : { town: townIn(M, ...S.start, REG[home].n), tk: 1 }) }); count++; });
   } } catch { none.push('some'); } finally { trip.busy = ''; busy = false; if (screen === 'trip') tripView(); }
   Object.assign(trip, { n: '', at: null, hits: null, q: '' }); go('saved'); tip(count ? `${n} is saved: ${count} route${count === 1 ? '' : 's'}.${none.length ? ` No good route for ${none.join(' or ')} mi.` : ''}` : 'No good routes from there. Try a different start or distance.');
 }

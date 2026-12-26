@@ -205,7 +205,7 @@ patch('app.js', [
   ("zoom(Math.max(scale, s)); $('#sheet').classList.add('min'); draw();", "zoom(Math.max(scale, s)); draw();"),
   ("function render() { if (!G) return;", "function render() { if (!G || making) return; document.body.dataset.s = screen; panelH(); railH(); if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
   ("async function findLoops() {\n", "async function findLoops() {\n  if (oneWay()) return oneLoops();\n  if (S.drive) return mixLoops();\n  if (!await enough()) return;\n"),
-  ("REG[r.region || 'brooklyn'].n}${r.note", "(REG[r.region || 'brooklyn'] || { n: r.town || 'map not on this phone' }).n}${r.note"),
+  ("REG[r.region || 'brooklyn'].n}${r.note", "esc(r.town || (REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n)}${r.note"),
   ("<p class=\"dim\">Saved on this device only.</p>", "<p class=\"dim\">Saved on this device only.</p>${mapList()}${paceRow()}"),
   ("(73.95 + s * ha)", "(-REG[S.region].at[1] + s * ha)"),
   ("minute: '2-digit', timeZone: 'America/New_York' })", "minute: '2-digit', timeZone: REG[S.region].dyn ? undefined : 'America/New_York' })"),
