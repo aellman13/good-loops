@@ -34,13 +34,14 @@ async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
   const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z), soft: z[3] || 0 })).sort((a, b) => a.soft - b.soft || a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
+  await rainSoon(spots.map(z => ll(...z.p))); for (const z of spots) z.mud = !!wetAt(...ll(...z.p));
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();
   try {
     const foot = await ask('loops', { o }, say('Comparing routes on foot…', 0, cut)), car = spots.length ? await ask('drive', { o: { ...o, spots, mix: 1 } }, say('Checking trailheads…', cut, 1)) : { error: 1 }, rec = await recs(o, S.mins), liked = await likedBack(o, S.mins); busy = false; if (tok !== hintTok) return;
     const A = foot.error ? [] : foot.routes, C = (car.routes || []).filter(q => !A.some(r => r.trail > .5 && trailKey(r.trailName) === trailKey(q.trailOf) && r.score <= q.score + q.mins * COST)), cost = q => q.score + (q.mins || 0) * COST, by = (a, b) => cost(a) - cost(b);
     const must = [...[...A].sort(by).slice(0, 2), ...[...C].sort(by).slice(0, 1)], L = [...must, ...[...A, ...C].sort(by).filter(q => !must.includes(q)).slice(0, 5 - must.length)].sort(by); // always the best two on foot and the best drive
     if (!L.length && !rec.length && !liked.length) { msg = foot.error; go('plan'); return; }
-    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
+    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); await rainSoon([...routes, ...rec, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }

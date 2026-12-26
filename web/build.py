@@ -84,7 +84,7 @@ patch('app.js', [
   ("line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]);", "{ const w = screen === 'results' && !r.wk && WAYS[wayOf(z)]; line(slice(r, a, b), 6, w ? w[1] : UNDER[z][1], 1, w ? [] : UNDER[z][2]); }"),
   ("<div>${dotm('#d22a20')}<span>No light, major", "<div><svg width=\"40\" height=\"16\"><rect y=\"1\" width=\"40\" height=\"14\" rx=\"7\" fill=\"${CROWD}\" opacity=\".5\"/></svg><span>Likely crowded (estimate)</span></div><div>${dotm('#d22a20')}<span>No light, major"),
   # fewer controls: see simple.js
-  ("night: S.night, easy: S.easy, trails", "night: night(), mud: !!wetHere(), easy: S.easy, trails"),
+  ("night: S.night, easy: S.easy, trails", "night: night(), mud: !!(screen === 'detail' && R() ? wetOf(R()) : wetHere()), easy: S.easy, trails"),
   ("['Dirt or rough', ", "['Dirt, grass or rough', "),
   ("wind: S.wind === '' ? null : +S.wind", "wind: null"),
   ("!!S.night + !!S.water", "night() + !!S.water"), (" + !S.trails + (S.wind !== '');", " + !S.trails;"),
@@ -179,7 +179,7 @@ patch('app.js', [
   ("const label = (r, i) => r.lapName || r.trailOf || r.trailName && r.trail > .4 && r.trailName.replace(/^The /, '') || r.top[0] || 'Route ' + (i + 1);", ""), # names.js
   ('aria-label="Open route ${i + 1}">${i + 1}.', 'aria-label="Open route ${i + 1}${PICK[r.pick] ? \', recommended by runners\' : \'\'}">${recIcon(r)}${i + 1}.'),
   ("Math.round(p * 100) + '%'; }); busy = false; if (r.error) {", "Math.round(p * 100) + '%'; }), rec = await recs(o, 30), liked = await likedBack(o, 0), near = rec.filter(q => !q.mins), away = rec.filter(q => q.mins && drivenCost(q) < 1.65 && !near.some(n => n.pick === q.pick && n.score < q.score + .25)).sort((a, b) => drivenCost(a) - drivenCost(b)).slice(0, 2); busy = false; if (tok !== hintTok) return; if (r.error && near.length + liked.length) Object.assign(r, { routes: [], error: null }); if (r.error) {"),
-  ("routes = r.routes.map(q => take(q, q)); lost", "routes = r.routes.map(q => take(q, q)); mixRecs(near); mixRan(liked); lost"),
+  ("routes = r.routes.map(q => take(q, q)); lost", "routes = r.routes.map(q => take(q, q)); await rainSoon([...routes, ...near, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(near); mixRan(liked); lost"),
   ("hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3);", "hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away];"),
   ("<li><b>${esc(q.trailOf)}</b>, ${q.mins} min away", "<li>${recIcon(q)}<b>${esc(label(q, 0))}</b>, ${q.mins} min away"),
   ("if (old === r) r.sc = r.score;", "r.sc = old !== r && old?.sc != null && old.score != null ? r.score + old.sc - old.score : r.score;"), # an edit keeps the cost of the drive
@@ -218,6 +218,7 @@ patch('app.js', [
 ])
 patch('engine.js', [
   # after rain, dirt, grass and unrecorded paths cost twice as much, so routes keep to firm ground when they can
+  ("spots: undefined, start: s.p,", "spots: undefined, mud: s.mud ?? o.mud, start: s.p,"), # each trailhead by its own rain
   ("[1, 1.6, 1.6, 1.04][sf]", "[1, 1.6, p.mud ? 3.2 : 1.6, 1.04][sf]"),
   # an edited, reversed or reopened route is scored again, so it never shows without a match
   ("      postMessage({ id: m.id, r });", "      if (r?.E && ['drag', 'around', 'reverse', 'describe', 'match'].includes(m.op)) r.score = E.rank({ E: r.E, R: r, L: E.L(r.E), laps: m.laps || 1, cir: m.cir }, o);\n      postMessage({ id: m.id, r });"),

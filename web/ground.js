@@ -1,16 +1,16 @@
 // ---- website only: the ground under a trail today. Recent rain, and what you said about a trail after running it.
 // Rain is only used to judge the ground: no forecast is fetched or shown. Open-Meteo is free and needs no key.
-// It gets a place rounded to about 10 miles, never the exact start. With no answer the app works as if it were dry and says nothing.
+// It gets places rounded to about 5 miles, never the exact start. With no answer the app works as if it were dry and says nothing.
 const MUD = 4, DRAIN = .6 ** (1 / 24); // mm of water still in the top of the ground that makes it muddy; what is left after an hour of draining (40% goes in a day)
 let rain = LS.get('rain', {}), rainJob = null, rainNo = 0; // cell -> { t: when asked, w: mm still held, d: the start of the last hour of a rainy day }
-const rainCell = (la, lo) => (Math.round(la * 5) / 5).toFixed(1) + ',' + (Math.round(lo * 5) / 5).toFixed(1), rainOld = k => !(rain[k] && Date.now() - rain[k].t < 72e5);
+const rainCell = (la, lo) => (Math.round(la * 10) / 10).toFixed(1) + ',' + (Math.round(lo * 10) / 10).toFixed(1), rainOld = k => !(rain[k] && Date.now() - rain[k].t < 36e5);
 // Hours of rain and drying up to now: the ground takes the rain in, drains, and dries as fast as the sun and wind allow, so mud lasts longer in winter.
 function soak(h, off, now = Date.now()) {
   let w = 0, last = 0; const day = new Map(); h.time.forEach((t, i) => { if (t * 1e3 > now) return; const p = h.precipitation[i] || 0; w = Math.max(0, Math.min(30, w + p) * DRAIN - (h.et0_fao_evapotranspiration[i] || 0)); const k = Math.floor((t - 1 + off) / 86400), s = (day.get(k) || 0) + p; day.set(k, s); if (s >= 2.5) last = Math.max(last, t); });
   return { w: Math.round(w * 10) / 10, d: last * 1e3 };
 }
-async function rainAsk(pts) { // fills in the cells that are missing or over two hours old
-  const need = [...new Set(pts.map(p => rainCell(...p)))].filter(rainOld).slice(0, 24); if (!need.length || !navigator.onLine || Date.now() < rainNo) return false; const c = need.map(k => k.split(','));
+async function rainAsk(pts) { // fills in the cells that are missing or over an hour old
+  const need = [...new Set(pts.map(p => rainCell(...p)))].filter(rainOld).slice(0, 100); if (!need.length || !navigator.onLine || Date.now() < rainNo) return false; const c = need.map(k => k.split(','));
   try {
     const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 8000), r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.map(z => z[0])}&longitude=${c.map(z => z[1])}&hourly=precipitation,et0_fao_evapotranspiration&past_days=7&forecast_days=1&timezone=auto&timeformat=unixtime`, { signal: stop.signal }).finally(() => clearTimeout(tm)); if (!r.ok) throw 0;
     const L = [await r.json()].flat(); L.forEach((j, i) => { rain[need[i]] = { t: Date.now(), ...soak(j.hourly, j.utc_offset_seconds || 0) }; }); for (const [k, z] of Object.entries(rain)) if (Date.now() - z.t > 864e5) delete rain[k]; LS.set('rain', rain); return true;
@@ -20,10 +20,14 @@ async function rainAsk(pts) { // fills in the cells that are missing or over two
 const rainGet = pts => rainJob = (rainJob || Promise.resolve()).then(() => rainAsk(pts)), rainSoon = pts => Promise.race([rainGet(pts), new Promise(ok => setTimeout(ok, 2500))]);
 // Is the ground wet here? What to say about it, or ''.
 function wetAt(la, lo) {
-  const z = rain[rainCell(la, lo)]; if (!z || Date.now() - z.t > 432e5 || z.w < MUD) return ''; const n = z.d ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z.d - 1).setHours(0, 0, 0, 0)) / 864e5) : 9;
+  const z = rain[rainCell(la, lo)]; if (!z || Date.now() - z.t > 216e5 || z.w < MUD) return ''; const n = z.d ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z.d - 1).setHours(0, 0, 0, 0)) / 864e5) : 9;
   return n < 1 ? 'rained today' : n === 1 ? 'rained yesterday' : n < 7 ? 'rained ' + new Date(z.d - 1).toLocaleDateString('en-US', { weekday: 'long' }) : 'wet week';
 }
 const wetHere = () => S.start ? wetAt(...ll(...S.start)) : '';
+// A route is judged by the rain at its own middle, which can be a drive away from the start you typed. If nobody asked about that place yet, ask and redraw.
+const routeMid = r => ll(...at(r, (r.cum ||= cumul(r.P)).at(-1) / 2)), wetOf = r => { const p = routeMid(r); if (rainOld(rainCell(...p))) rainLate(p); return wetAt(...p); };
+let lateP = [], lateT = 0;
+function rainLate(p) { lateP.push(p); lateT ||= setTimeout(async () => { const L = lateP; lateP = []; const ok = await rainGet(L); lateT = 0; if (ok && !busy && !pop && (screen === 'detail' || screen === 'results')) { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }, 50); }
 
 // ---- what you said about a trail. Kept on this phone. It comes from rated runs (saved.runs) and from trail pages (saved.tfb), and holds for the whole trail.
 // { up: -1 bad, 0 OK, 1 great; say: rows the runner set; was: what the app thought; why: small things tapped; off: small things the app guessed that weren't so }
@@ -84,21 +88,21 @@ function pathsOf(r) {
 const routeNames = r => [...pathsOf(r).names, r.trailOf].filter(Boolean);
 const routeSaid = r => G && (said().length || crowdN) ? saidOf(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : null;
 function routeMud(r) { // metres of the route that are likely muddy
-  if (!wetHere()) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
+  if (!wetOf(r)) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
 }
-const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetHere()}`; };
+const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetOf(r)}`; };
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
-function groundCost(r) { const z = routeSaid(r), w = wetHere(), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
+function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
 
 // ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
-const guessWet = (w, soft) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : S.start && rain[rainCell(...ll(...S.start))] ? 'dry' : '';
+const guessWet = (w, soft, p) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : rain[rainCell(...p)] ? 'dry' : '';
 function trailGuess(t) {
-  const s = t.s || [], w = trailWet(t), grass = s[0] === 'grass', wet = guessWet(w, softOf(t));
+  const s = t.s || [], w = trailWet(t), grass = s[0] === 'grass', wet = guessWet(w, softOf(t), [t.la, t.lo]);
   return tidyRows({ surf: s.map(k => k === 'packed gravel' ? 'gravel' : k).filter(k => k !== 'unpaved'), wet, foot: t.hard > .5 ? 'rough' : t.hard > .1 || grass ? 'uneven' : s.length && s[0] !== 'unpaved' ? 'smooth' : '', hill: hilly(t), cars: 'none', why: [t.hard > .1 && 'rock', wet === 'muddy' && (grass || t.ft >= 60) && 'slip'].filter(Boolean) });
 }
 function routeGuess(r) {
   const T = r.cum.at(-1), K = pathsOf(r).names.map(tKey), at0 = ll(...r.P[0]), q = SITES.find(z => z.s && K.some(k => k === z.k || trailKey(r.trailOf || '') === trailKey(z.n || '')) && Math.hypot(z.at[0] - at0[0], z.at[1] - at0[1]) < .25), sh = [['paved', und(r, 0) + und(r, 1) + und(r, 4) + und(r, 5)], ['gravel', und(r, 2)], ['dirt', und(r, 3)]].filter(z => z[1] > .15 * T).sort((a, b) => b[1] - a[1]).map(z => z[0]);
-  const surf = q ? q.s.map(k => k === 'packed gravel' ? 'gravel' : k) : sh, up = r.climb / r.miles, l = routeMud(r) / T, wet = guessWet(wetHere(), l), street = 1 - r.off, soft = und(r, 3) > .4 * T;
+  const surf = q ? q.s.map(k => k === 'packed gravel' ? 'gravel' : k) : sh, up = r.climb / r.miles, l = routeMud(r) / T, wet = guessWet(wetOf(r), l, routeMid(r)), street = 1 - r.off, soft = und(r, 3) > .4 * T;
   return tidyRows({ surf, wet, foot: soft ? 'uneven' : und(r, 6) > .3 * T ? '' : 'smooth', hill: hilly({ ft: up }), cars: street < .05 ? 'none' : und(r, 4) > .15 * T || r.busy > .3 ? 'close' : 'few', ppl: crowdLen(r) > .2 * T ? 'some' : '', why: [wet === 'muddy' && up >= 60 && 'slip', (r.lights + r.crossings) / r.miles > 3 && 'stops'].filter(Boolean) });
 }
 const tidyRows = g => Object.fromEntries(Object.entries(g).filter(([, v]) => v?.length));

@@ -28,7 +28,7 @@ const NOTES = [
 const middle = L => { const a = [...L].sort((x, y) => x - y), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
 function watchFor(r) {
   const rv = ranTag(r), road = und(r, 4), X = new Set(r.xings.filter(z => z.risk === 2).map(z => Math.round(z.x / 30) + ',' + Math.round(z.y / 30))).size, w = crowdLen(r), known = r.trail > .3 && short(r.trailName)?.[3];
-  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (mudSay(r)) return routeMud(r) > .5 * r.cum.at(-1) ? 'Likely muddy' : 'Muddy in places'; if (saidCost(routeSaid(r), wetHere()) > .1) return 'You didn’t like it'; if (road > 25) return mi(road) + ' in the street'; if (X) return X > 1 ? X + ' risky crossings' : 'Risky crossing';
+  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (mudSay(r)) return routeMud(r) > .5 * r.cum.at(-1) ? 'Likely muddy' : 'Muddy in places'; if (saidCost(routeSaid(r), wetOf(r)) > .1) return 'You didn’t like it'; if (road > 25) return mi(road) + ' in the street'; if (X) return X > 1 ? X + ' risky crossings' : 'Risky crossing';
   const low = lowWhy(r).replace('beside', 'by'); if (low) return low; if (w > 250) return `Crowds for ${mi(w)}`; if (known && known !== 'Crowds unknown') return BRIEF[known] || known;
   const far = NOTES.map(f => [(f.v(r) - middle(routes.map(f.v))) / f.t, f]).sort((a, b) => b[0] - a[0])[0]; return far[0] >= 1 ? far[1].say(r) : stopsPer(r) >= 4 ? `${Math.round(stopsPer(r))} stops a mile` : '';
 }

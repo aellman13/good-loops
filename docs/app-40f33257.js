@@ -65,7 +65,7 @@ let dl = null; (async () => { try { dl = await window.claude?.use?.('downloads')
 // ---- worker
 let jid = 0; const jobs = {};
 const ask = (op, x = {}, onp) => new Promise((ok, no) => { const id = ++jid; jobs[id] = { ok, no, onp }; W.postMessage({ id, op, rg: S.region, ...x }); });
-const prefs = () => ({ miles: S.miles, hills: S.hills, night: night(), mud: !!wetHere(), easy: S.easy, trails: S.trails, water: S.water, toilet: S.toilet, wind: null, start: S.start, include: S.include.map(p => [p.x, p.y]), area: S.area, blocks: Object.values(saved[rk('blocks')]), avoid: Object.values(saved[rk('avoid')]).flatMap(a => a.pts).concat(badPts()) });
+const prefs = () => ({ miles: S.miles, hills: S.hills, night: night(), mud: !!(screen === 'detail' && R() ? wetOf(R()) : wetHere()), easy: S.easy, trails: S.trails, water: S.water, toilet: S.toilet, wind: null, start: S.start, include: S.include.map(p => [p.x, p.y]), area: S.area, blocks: Object.values(saved[rk('blocks')]), avoid: Object.values(saved[rk('avoid')]).flatMap(a => a.pts).concat(badPts()) });
 const ll = (x, y) => [y / M.origin[3] + M.origin[1], x / M.origin[2] + M.origin[0]];
 // ---- messages
 let tt; function tip(t, btn, fn, sticky) { clearTimeout(tt); tipEl.hidden = !t; if (!t) return; tipEl.querySelector('span').textContent = t; const b = tipEl.querySelector('button'); b.hidden = !btn; b.textContent = btn || ''; b.onclick = fn || null; if (!sticky) tt = setTimeout(() => { tipEl.hidden = true; }, 6000); }
@@ -321,7 +321,7 @@ async function findLoops() {
   const spots = (lim, n) => (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, n > 8 ? 3 : 1)).filter(z => z.m <= lim).sort((a, b) => a.m - b.m).slice(0, n);
   hint = null; const tok = ++hintTok;
   if (S.drive) { o.spots = spots(S.mins, 14); if (!o.spots.length) { busy = false; msg = 'No trailheads that close. Try a longer trip.'; return plan(); } }
-  try { const r = await ask(S.drive ? 'drive' : 'loops', { o }, p => { const b = view.querySelector('.go'); if (b) b.textContent = (S.drive ? 'Checking trailheads… ' : 'Comparing loops… ') + Math.round(p * 100) + '%'; }), rec = await recs(o, 30), liked = await likedBack(o, 0), near = rec.filter(q => !q.mins), away = rec.filter(q => q.mins && drivenCost(q) < 1.65 && !near.some(n => n.pick === q.pick && n.score < q.score + .25)).sort((a, b) => drivenCost(a) - drivenCost(b)).slice(0, 2); busy = false; if (tok !== hintTok) return; if (r.error && near.length + liked.length) Object.assign(r, { routes: [], error: null }); if (r.error) { msg = r.error; go('plan'); return; } routes = r.routes.map(q => take(q, q)); mixRecs(near); mixRan(liked); lost = r.lost || []; searched = S.drive ? `Driving up to ${S.mins} min from ${S.startName}` : `On foot from ${S.startName}`; sel = 0; undo = []; go('results');
+  try { const r = await ask(S.drive ? 'drive' : 'loops', { o }, p => { const b = view.querySelector('.go'); if (b) b.textContent = (S.drive ? 'Checking trailheads… ' : 'Comparing loops… ') + Math.round(p * 100) + '%'; }), rec = await recs(o, 30), liked = await likedBack(o, 0), near = rec.filter(q => !q.mins), away = rec.filter(q => q.mins && drivenCost(q) < 1.65 && !near.some(n => n.pick === q.pick && n.score < q.score + .25)).sort((a, b) => drivenCost(a) - drivenCost(b)).slice(0, 2); busy = false; if (tok !== hintTok) return; if (r.error && near.length + liked.length) Object.assign(r, { routes: [], error: null }); if (r.error) { msg = r.error; go('plan'); return; } routes = r.routes.map(q => take(q, q)); await rainSoon([...routes, ...near, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(near); mixRan(liked); lost = r.lost || []; searched = S.drive ? `Driving up to ${S.mins} min from ${S.startName}` : `On foot from ${S.startName}`; sel = 0; undo = []; go('results');
     if (!S.drive && !r.risky) { const sp = spots(Math.max(30, S.mins), 7); if (sp.length) ask('drive', { o: { ...o, spots: sp } }).then(d => { if (tok !== hintTok) return; hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away]; if (!hint.length) hint = []; if (screen === 'results') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }).catch(() => {}); } if (r.risky) tip('No clean route from here. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); else if (routes.length < 3 && !S.drive) tip(routes.length === 1 ? 'Only one route here is worth running.' : 'Only two routes here are worth running.'); requestAnimationFrame(fitAll); } catch (e) { busy = false; msg = 'Something broke while comparing loops. Try again.'; render(); }
 }
 function gpx(r) { const c = r.cum, T = c.at(-1), pts = []; let last = null; r.P.forEach((p, i) => { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5 && i < r.P.length - 1) return; last = p; const [a, b] = ll(p[0], p[1]), z = r.prof[Math.round(c[i] / T * (r.prof.length - 1))] / 3.281; pts.push(`<trkpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><ele>${z.toFixed(1)}</ele></trkpt>`); }); const n = esc(r.name || `${r.top[0] || REG[S.region].n} ${r.miles.toFixed(1)} mi`); return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Good Loops" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${n}</name></metadata><trk><name>${n}</name><type>running</type><trkseg>${pts.join('')}</trkseg></trk></gpx>`; }
@@ -897,7 +897,7 @@ function roadIn(r) {
 // Three facts in place of a sentence: the drive (or where it starts), the parking (or the crossings), and the footing. Each opens what it names.
 function facts(r) {
   const f = footFact(r), soft = softStart(r), busy = r.xings.filter(z => !z.light).length, cell = (cap_, v, d, w) => `<button ${d}${w ? ' class="w"' : ''}><span>${cap_}</span><b>${esc(v)}</b></button>`;
-  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft === 1 ? 'Parking unsure' : soft ? 'Parking likely' : 'Parking' + (/^\d+ spaces?/.exec(infoAt(r)) || []).map(t => ', ' + t).join(''), soft === 1 ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${mudSay(r) ? cell('Likely muddy', f.bad ? f.t : cap(wetHere()), f.bad ? 'data-f="haz"' : 'data-sec="trail"', 1) : cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
+  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'To the start'}</span><b>Google Maps</b></a>${r.spot ? cell(soft === 1 ? 'Parking unsure' : soft ? 'Parking likely' : 'Parking' + (/^\d+ spaces?/.exec(infoAt(r)) || []).map(t => ', ' + t).join(''), soft === 1 ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${mudSay(r) ? cell('Likely muddy', f.bad ? f.t : cap(wetOf(r)), f.bad ? 'data-f="haz"' : 'data-sec="trail"', 1) : cell('Watch for', f.t, 'data-f="haz"', f.bad)}</div>`;
 }
 // Satellite close-ups, always first in the photo row: the start, and the roughest stretch or the far end. Photos of a trail are often of the road beside it.
 const SAT = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/16/';
@@ -1059,7 +1059,7 @@ const NOTES = [
 const middle = L => { const a = [...L].sort((x, y) => x - y), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
 function watchFor(r) {
   const rv = ranTag(r), road = und(r, 4), X = new Set(r.xings.filter(z => z.risk === 2).map(z => Math.round(z.x / 30) + ',' + Math.round(z.y / 30))).size, w = crowdLen(r), known = r.trail > .3 && short(r.trailName)?.[3];
-  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (mudSay(r)) return routeMud(r) > .5 * r.cum.at(-1) ? 'Likely muddy' : 'Muddy in places'; if (saidCost(routeSaid(r), wetHere()) > .1) return 'You didn’t like it'; if (road > 25) return mi(road) + ' in the street'; if (X) return X > 1 ? X + ' risky crossings' : 'Risky crossing';
+  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (mudSay(r)) return routeMud(r) > .5 * r.cum.at(-1) ? 'Likely muddy' : 'Muddy in places'; if (saidCost(routeSaid(r), wetOf(r)) > .1) return 'You didn’t like it'; if (road > 25) return mi(road) + ' in the street'; if (X) return X > 1 ? X + ' risky crossings' : 'Risky crossing';
   const low = lowWhy(r).replace('beside', 'by'); if (low) return low; if (w > 250) return `Crowds for ${mi(w)}`; if (known && known !== 'Crowds unknown') return BRIEF[known] || known;
   const far = NOTES.map(f => [(f.v(r) - middle(routes.map(f.v))) / f.t, f]).sort((a, b) => b[0] - a[0])[0]; return far[0] >= 1 ? far[1].say(r) : stopsPer(r) >= 4 ? `${Math.round(stopsPer(r))} stops a mile` : '';
 }
@@ -1212,13 +1212,14 @@ async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
   const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z), soft: z[3] || 0 })).sort((a, b) => a.soft - b.soft || a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
+  await rainSoon(spots.map(z => ll(...z.p))); for (const z of spots) z.mud = !!wetAt(...ll(...z.p));
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();
   try {
     const foot = await ask('loops', { o }, say('Comparing routes on foot…', 0, cut)), car = spots.length ? await ask('drive', { o: { ...o, spots, mix: 1 } }, say('Checking trailheads…', cut, 1)) : { error: 1 }, rec = await recs(o, S.mins), liked = await likedBack(o, S.mins); busy = false; if (tok !== hintTok) return;
     const A = foot.error ? [] : foot.routes, C = (car.routes || []).filter(q => !A.some(r => r.trail > .5 && trailKey(r.trailName) === trailKey(q.trailOf) && r.score <= q.score + q.mins * COST)), cost = q => q.score + (q.mins || 0) * COST, by = (a, b) => cost(a) - cost(b);
     const must = [...[...A].sort(by).slice(0, 2), ...[...C].sort(by).slice(0, 1)], L = [...must, ...[...A, ...C].sort(by).filter(q => !must.includes(q)).slice(0, 5 - must.length)].sort(by); // always the best two on foot and the best drive
     if (!L.length && !rec.length && !liked.length) { msg = foot.error; go('plan'); return; }
-    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
+    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); await rainSoon([...routes, ...rec, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }
@@ -2183,17 +2184,17 @@ view.addEventListener('click', e => {
 view.addEventListener('change', e => { if (e.target.id === 'rn') rate1(R(), { note: e.target.value.trim() }); });
 // ---- website only: the ground under a trail today. Recent rain, and what you said about a trail after running it.
 // Rain is only used to judge the ground: no forecast is fetched or shown. Open-Meteo is free and needs no key.
-// It gets a place rounded to about 10 miles, never the exact start. With no answer the app works as if it were dry and says nothing.
+// It gets places rounded to about 5 miles, never the exact start. With no answer the app works as if it were dry and says nothing.
 const MUD = 4, DRAIN = .6 ** (1 / 24); // mm of water still in the top of the ground that makes it muddy; what is left after an hour of draining (40% goes in a day)
 let rain = LS.get('rain', {}), rainJob = null, rainNo = 0; // cell -> { t: when asked, w: mm still held, d: the start of the last hour of a rainy day }
-const rainCell = (la, lo) => (Math.round(la * 5) / 5).toFixed(1) + ',' + (Math.round(lo * 5) / 5).toFixed(1), rainOld = k => !(rain[k] && Date.now() - rain[k].t < 72e5);
+const rainCell = (la, lo) => (Math.round(la * 10) / 10).toFixed(1) + ',' + (Math.round(lo * 10) / 10).toFixed(1), rainOld = k => !(rain[k] && Date.now() - rain[k].t < 36e5);
 // Hours of rain and drying up to now: the ground takes the rain in, drains, and dries as fast as the sun and wind allow, so mud lasts longer in winter.
 function soak(h, off, now = Date.now()) {
   let w = 0, last = 0; const day = new Map(); h.time.forEach((t, i) => { if (t * 1e3 > now) return; const p = h.precipitation[i] || 0; w = Math.max(0, Math.min(30, w + p) * DRAIN - (h.et0_fao_evapotranspiration[i] || 0)); const k = Math.floor((t - 1 + off) / 86400), s = (day.get(k) || 0) + p; day.set(k, s); if (s >= 2.5) last = Math.max(last, t); });
   return { w: Math.round(w * 10) / 10, d: last * 1e3 };
 }
-async function rainAsk(pts) { // fills in the cells that are missing or over two hours old
-  const need = [...new Set(pts.map(p => rainCell(...p)))].filter(rainOld).slice(0, 24); if (!need.length || !navigator.onLine || Date.now() < rainNo) return false; const c = need.map(k => k.split(','));
+async function rainAsk(pts) { // fills in the cells that are missing or over an hour old
+  const need = [...new Set(pts.map(p => rainCell(...p)))].filter(rainOld).slice(0, 100); if (!need.length || !navigator.onLine || Date.now() < rainNo) return false; const c = need.map(k => k.split(','));
   try {
     const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 8000), r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.map(z => z[0])}&longitude=${c.map(z => z[1])}&hourly=precipitation,et0_fao_evapotranspiration&past_days=7&forecast_days=1&timezone=auto&timeformat=unixtime`, { signal: stop.signal }).finally(() => clearTimeout(tm)); if (!r.ok) throw 0;
     const L = [await r.json()].flat(); L.forEach((j, i) => { rain[need[i]] = { t: Date.now(), ...soak(j.hourly, j.utc_offset_seconds || 0) }; }); for (const [k, z] of Object.entries(rain)) if (Date.now() - z.t > 864e5) delete rain[k]; LS.set('rain', rain); return true;
@@ -2203,10 +2204,14 @@ async function rainAsk(pts) { // fills in the cells that are missing or over two
 const rainGet = pts => rainJob = (rainJob || Promise.resolve()).then(() => rainAsk(pts)), rainSoon = pts => Promise.race([rainGet(pts), new Promise(ok => setTimeout(ok, 2500))]);
 // Is the ground wet here? What to say about it, or ''.
 function wetAt(la, lo) {
-  const z = rain[rainCell(la, lo)]; if (!z || Date.now() - z.t > 432e5 || z.w < MUD) return ''; const n = z.d ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z.d - 1).setHours(0, 0, 0, 0)) / 864e5) : 9;
+  const z = rain[rainCell(la, lo)]; if (!z || Date.now() - z.t > 216e5 || z.w < MUD) return ''; const n = z.d ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(z.d - 1).setHours(0, 0, 0, 0)) / 864e5) : 9;
   return n < 1 ? 'rained today' : n === 1 ? 'rained yesterday' : n < 7 ? 'rained ' + new Date(z.d - 1).toLocaleDateString('en-US', { weekday: 'long' }) : 'wet week';
 }
 const wetHere = () => S.start ? wetAt(...ll(...S.start)) : '';
+// A route is judged by the rain at its own middle, which can be a drive away from the start you typed. If nobody asked about that place yet, ask and redraw.
+const routeMid = r => ll(...at(r, (r.cum ||= cumul(r.P)).at(-1) / 2)), wetOf = r => { const p = routeMid(r); if (rainOld(rainCell(...p))) rainLate(p); return wetAt(...p); };
+let lateP = [], lateT = 0;
+function rainLate(p) { lateP.push(p); lateT ||= setTimeout(async () => { const L = lateP; lateP = []; const ok = await rainGet(L); lateT = 0; if (ok && !busy && !pop && (screen === 'detail' || screen === 'results')) { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }, 50); }
 
 // ---- what you said about a trail. Kept on this phone. It comes from rated runs (saved.runs) and from trail pages (saved.tfb), and holds for the whole trail.
 // { up: -1 bad, 0 OK, 1 great; say: rows the runner set; was: what the app thought; why: small things tapped; off: small things the app guessed that weren't so }
@@ -2267,21 +2272,21 @@ function pathsOf(r) {
 const routeNames = r => [...pathsOf(r).names, r.trailOf].filter(Boolean);
 const routeSaid = r => G && (said().length || crowdN) ? saidOf(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : null;
 function routeMud(r) { // metres of the route that are likely muddy
-  if (!wetHere()) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
+  if (!wetOf(r)) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
 }
-const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetHere()}`; };
+const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetOf(r)}`; };
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
-function groundCost(r) { const z = routeSaid(r), w = wetHere(), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
+function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
 
 // ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
-const guessWet = (w, soft) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : S.start && rain[rainCell(...ll(...S.start))] ? 'dry' : '';
+const guessWet = (w, soft, p) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : rain[rainCell(...p)] ? 'dry' : '';
 function trailGuess(t) {
-  const s = t.s || [], w = trailWet(t), grass = s[0] === 'grass', wet = guessWet(w, softOf(t));
+  const s = t.s || [], w = trailWet(t), grass = s[0] === 'grass', wet = guessWet(w, softOf(t), [t.la, t.lo]);
   return tidyRows({ surf: s.map(k => k === 'packed gravel' ? 'gravel' : k).filter(k => k !== 'unpaved'), wet, foot: t.hard > .5 ? 'rough' : t.hard > .1 || grass ? 'uneven' : s.length && s[0] !== 'unpaved' ? 'smooth' : '', hill: hilly(t), cars: 'none', why: [t.hard > .1 && 'rock', wet === 'muddy' && (grass || t.ft >= 60) && 'slip'].filter(Boolean) });
 }
 function routeGuess(r) {
   const T = r.cum.at(-1), K = pathsOf(r).names.map(tKey), at0 = ll(...r.P[0]), q = SITES.find(z => z.s && K.some(k => k === z.k || trailKey(r.trailOf || '') === trailKey(z.n || '')) && Math.hypot(z.at[0] - at0[0], z.at[1] - at0[1]) < .25), sh = [['paved', und(r, 0) + und(r, 1) + und(r, 4) + und(r, 5)], ['gravel', und(r, 2)], ['dirt', und(r, 3)]].filter(z => z[1] > .15 * T).sort((a, b) => b[1] - a[1]).map(z => z[0]);
-  const surf = q ? q.s.map(k => k === 'packed gravel' ? 'gravel' : k) : sh, up = r.climb / r.miles, l = routeMud(r) / T, wet = guessWet(wetHere(), l), street = 1 - r.off, soft = und(r, 3) > .4 * T;
+  const surf = q ? q.s.map(k => k === 'packed gravel' ? 'gravel' : k) : sh, up = r.climb / r.miles, l = routeMud(r) / T, wet = guessWet(wetOf(r), l, routeMid(r)), street = 1 - r.off, soft = und(r, 3) > .4 * T;
   return tidyRows({ surf, wet, foot: soft ? 'uneven' : und(r, 6) > .3 * T ? '' : 'smooth', hill: hilly({ ft: up }), cars: street < .05 ? 'none' : und(r, 4) > .15 * T || r.busy > .3 ? 'close' : 'few', ppl: crowdLen(r) > .2 * T ? 'some' : '', why: [wet === 'muddy' && up >= 60 && 'slip', (r.lights + r.crossings) / r.miles > 3 && 'stops'].filter(Boolean) });
 }
 const tidyRows = g => Object.fromEntries(Object.entries(g).filter(([, v]) => v?.length));
@@ -2496,7 +2501,7 @@ new MutationObserver(placeSync).observe(view, { childList: true }); new Mutation
 (async () => {
   try {
     view.innerHTML = '<h1>Plan a loop</h1><p class="dim">Loading streets, parks and sidewalks. This takes a few seconds the first time.</p>';
-    W = new Worker('engine-bcea2a44.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
+    W = new Worker('engine-69e5857b.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
     await boot();
   } catch (err) { console.error(err); G = null; view.innerHTML = '<h1>The map didn’t load</h1><p>Check your connection and reopen this page.</p>'; tip(''); }
 })();
