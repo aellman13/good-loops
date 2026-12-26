@@ -10,7 +10,7 @@ Object.assign(Engine.prototype, {
         crowd += (this.fun[e] * .5 + (this.park[e] > .5 ? .35 : 0) + (this.f[e] >> 10 & 1 ? .35 : 0)) * q; const n = this.names[this.nm[e]]; if (n) nm[n] = (nm[n] || 0) + q; if (!at && d + l >= (a + b) / 2) at = [this.x[N[i]], this.y[N[i]]];
       } d += l; });
     if (!L) return null; const top = Object.entries(nm).sort((p, q) => q[1] - p[1])[0];
-    return { W, cross, turn, up: up * 3.281, path: path / L, dark: dark / L, crowd: crowd / L, at, name: top && top[1] > L * .35 ? top[0] : '', bad: bad / L + Math.max(0, Math.max(up, down) / L - .005) * 14 + cross / (L / 1000) * .2 + turn / (L / 1000) * .03 + Math.max(0, crowd / L) * .1 * (o.early ? .5 : 1) };
+    return { W, cross, turn, up: up * 3.281, path: path / L, dark: dark / L, crowd: crowd / L, at, name: top && top[1] > L * .35 ? top[0] : '', bad: bad / L + Math.max(0, Math.max(up, down) / L - .01) * 9 + cross / (L / 1000) * .2 + turn / (L / 1000) * .03 + Math.max(0, crowd / L) * .18 * (o.early ? .5 : 1) };
   },
   // Easy miles that end at v: a loop back past the start, then the way over. Short ones are one padded jog.
   easyTo(S, v, want, o) {
@@ -41,9 +41,9 @@ Object.assign(Engine.prototype, {
       const out = []; this.setPrefs(p0);
       for (const c of C) { const d1 = c.d1 ?? c.L - Math.max(cool, c.home), d0 = c.d0 ?? Math.max(0, d1 - span), f = this.fastPart(c.E, S, d0, d1, o); if (!f || d0 < warm * .6) continue; const R = this.describe(c.E, S, o); if (R.fast > 100) continue;
         const like = (o.fav || []).some(([x, y, r]) => Math.hypot(f.at[0] - x, f.at[1] - y) < r), over = Math.max(0, Math.abs(c.L - goal) - 300) / 1609;
-        const score = .3 + f.bad + (R.lights * 1.5 + R.crossings * .5) / R.miles * .025 + R.nosw / c.L * .5 + R.detour * .2 + over * .12 + Math.max(0, c.home - cool) / 1609 * .12 + Math.max(0, (c.laps || 0) - 5) * .04 + (c.uturns || 0) * .04 + ((o.fav || []).length ? .15 : 0) - (like ? c.lap && o.lap ? .4 : .15 : 0);
-        out.push({ R, W: f.W, score, wk: { kind: 'fast', long: 1, n: o.n, d0, d1, len: c.len || d1 - d0, name: c.lap || f.name, cross: f.cross, path: f.path, dark: f.dark, way: d0, home: c.L - d1, end: c.home, at: f.at, laps: c.ring ? (d1 - d0) / c.ring : 0, ring: c.ring || 0, all: c.laps || 0, to: c.to, past: c.past, uturns: c.uturns || 0, up: f.up, crowd: f.crowd, whole: !c.ring && !c.len, liked: like } }); }
-      return out.sort((a, b) => a.score - b.score);
+        const last = this.fastPart(c.E, S, d1 - (d1 - d0) * .4, d1, o), score = .3 + f.bad * .7 + (last || f).bad * .3 + (R.lights * 1.5 + R.crossings * .5) / R.miles * .025 + R.nosw / c.L * .5 + R.detour * .2 + over * .12 + Math.max(0, c.home - cool) / 1609 * .12 + Math.max(0, (c.laps || 0) - 5) * .04 + (c.uturns || 0) * .04 + ((o.fav || []).length ? .15 : 0) - (like ? c.lap && o.lap ? .4 : .15 : 0);
+        out.push({ R, W: f.W, extra: c.L - goal, score, wk: { kind: 'fast', long: 1, gr: o.n > 1 ? this.grades(c.E, S, d0, o) : null, wc: this.wcAt(c.E, S, d0), n: o.n, d0, d1, len: c.len || d1 - d0, name: c.lap || f.name, cross: f.cross, path: f.path, dark: f.dark, way: d0, home: c.L - d1, end: c.home, at: f.at, laps: c.ring ? (d1 - d0) / c.ring : 0, ring: c.ring || 0, all: c.laps || 0, to: c.to, past: c.past, uturns: c.uturns || 0, up: f.up, crowd: f.crowd, whole: !c.ring && !c.len, liked: like } }); }
+      const near1 = out.filter(z => z.extra < EXTRA); return (near1.length ? near1 : out.sort((a, b) => a.extra - b.extra).slice(0, 1)).sort((a, b) => a.score - b.score);
     };
     const share = (A, B) => { const s = new Set(A); let m = 0, t = 0; for (const e of new Set(B)) { t += this.len[e]; if (s.has(e)) m += this.len[e]; } return m / t; }, same = (p, q) => share(p.W, q.W) > .5 && share(p.R.E, q.R.E) > .5;
     const foot = from(S0, true), pick = []; for (const z of foot) { if (pick.length === 3 || z.score > foot[0].score + .8) break; if (!pick.some(p => same(p, z))) pick.push(z); }

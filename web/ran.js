@@ -25,13 +25,13 @@ let rating = null; // { id, r } of the run being rated on this screen
 function runNow(r) { if (rating?.r === r && saved.runs[rating.id]) return saved.runs[rating.id]; const q = ranOf(r); rating = q ? { id: q.id, r } : null; return q ? saved.runs[q.id] : null; }
 function rate1(r, x) { // a verdict on a run from more than two days ago is a new run
   let q = runNow(r); if (x.up && q && Date.now() - q.t > 1728e5) q = null;
-  if (!q) { rating = { id: uid(), r }; q = { t: Date.now(), up: 1, note: '', name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, mins: r.mins, pts: thin5(r), line: lineOf(r), bad: [], ...(r.id ? { id: r.id } : {}) }; }
+  if (!q) { rating = { id: uid(), r }; q = { t: Date.now(), up: 1, note: '', name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), bad: [], ...(r.id ? { id: r.id } : {}) }; }
   putRun(rating.id, { ...q, ...x, ...(x.up > 0 ? { bad: [] } : {}) }); LS.set('asked', null); askShow();
 }
 function ranView(r) {
   const q = runNow(r), b = q?.bad || [];
   return `<div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-ru="${u}" aria-pressed="${q?.up === u}">${thumb(u)} ${t}</button>`).join('')}</div>
-  ${!q ? '<p class="dim">Liked routes come back marked. Stays on this phone.</p>' : q.up < 0 ? `<p><b>Tap the parts to avoid on the map.</b> ${b.length ? 'New routes will go around them.' : 'With none tapped, this route just ranks lower.'}</p>${b.length ? `<div class="chips">${b.map((z, i) => `<button data-rb="${i}" aria-label="Stop avoiding ${esc(z.n || 'this path')}">${esc(z.n || 'Path')}, mile ${(z.d / MI).toFixed(1)} ×</button>`).join('')}</div>` : ''}` : '<p>Saved. It will come back marked, and rank a little higher.</p>'}
+  ${!q ? `<p class="dim">${r.wk ? 'How was the spot for your workout? Good ones come up first next time.' : 'Liked routes come back marked.'} Stays on this phone.</p>` : q.up < 0 ? `<p><b>Tap the parts to avoid on the map.</b> ${b.length ? 'New routes will go around them.' : r.wk ? 'With none tapped, this spot just ranks lower for workouts.' : 'With none tapped, this route just ranks lower.'}</p>${b.length ? `<div class="chips">${b.map((z, i) => `<button data-rb="${i}" aria-label="Stop avoiding ${esc(z.n || 'this path')}">${esc(z.n || 'Path')}, mile ${(z.d / MI).toFixed(1)} ×</button>`).join('')}</div>` : ''}` : `<p>${r.wk ? 'Saved. This spot will rank higher for your next workout like this.' : 'Saved. It will come back marked, and rank a little higher.'}</p>`}
   ${q ? `<label for="rn">Note</label><input class="in" id="rn" value="${esc(q.note || '')}" placeholder="${q.up > 0 ? 'Great at 7am' : 'Too many strollers'}"><button class="txt" data-w="unran">Remove this rating</button>` : ''}`;
 }
 // The stretch around a tapped point: the same street, about 700 ft at most.
@@ -49,7 +49,7 @@ function ranMarks() { // avoided parts of the route on screen, in black with whi
 async function likedBack(o, lim) {
   if (o.include?.length || o.area) return []; const seen = [], out = [];
   for (const z of shapes()) {
-    const q = z.q; if (seen.some(s => z.c.filter(c => s.has(c)).length > z.c.length * .8)) continue; seen.push(z.near); if (q.up < 0 || q.fin || Math.abs(q.miles - o.miles) > 1) continue; // an older thumbs up doesn't outvote a newer thumbs down
+    const q = z.q; if (seen.some(s => z.c.filter(c => s.has(c)).length > z.c.length * .8)) continue; seen.push(z.near); if (q.up < 0 || q.fin || q.wkp || Math.abs(q.miles - o.miles) > 1) continue; // an older thumbs up doesn't outvote a newer thumbs down
     const d = Math.hypot(z.at[0] - o.start[0], z.at[1] - o.start[1]), m = d < 300 ? 0 : mins([0, ...z.at]); if (m > lim) continue; const r = await ranRoute(q); if (!r) continue;
     out.push(Object.assign(r, m ? { mins: m, spot: q.spot || q.name } : { mins: undefined, spot: undefined })); if (out.length === 2) break;
   }
@@ -71,15 +71,15 @@ async function openRun(q, id, then = '') {
 }
 // ---- after a route goes to the watch, the app asks once how it was, the next time it's opened
 const askEl = document.createElement('div'); askEl.id = 'ranq'; askEl.hidden = true; askEl.setAttribute('role', 'dialog'); askEl.setAttribute('aria-label', 'How was your run?'); $('#app').append(askEl);
-view.addEventListener('click', e => { const r = R(); if (e.target.closest('button')?.dataset.a !== 'gpx' || !r) return; LS.set('asked', { sent: Date.now(), name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, mins: r.mins, pts: thin5(r), line: lineOf(r), id: r.id }); }, true);
+view.addEventListener('click', e => { const r = R(); if (e.target.closest('button')?.dataset.a !== 'gpx' || !r) return; LS.set('asked', { sent: Date.now(), name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), id: r.id }); }, true);
 const askDue = () => { const q = LS.get('asked', null), age = q ? Date.now() - q.sent : 0; return q && age > q.miles * S.pace * 6e4 * .8 && age < 10 * 864e5 ? q : null; }; // not before the run could be over, and not for ever
 function askShow() {
-  const q = askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}?</b><div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-rq="${u}">${thumb(u)} ${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
+  const q = askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[1, 'Liked it'], [-1, 'Didn’t like it']].map(([u, t]) => `<button class="alt" data-rq="${u}">${thumb(u)} ${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
 }
 askEl.onclick = async e => {
   const u = e.target.closest('button')?.dataset.rq, q = LS.get('asked', null); if (!u || !q) return; LS.set('asked', null); askShow(); if (u === 'x') return;
   const { sent, ...v } = q, id = uid(); putRun(id, { ...v, t: sent, up: +u, note: '', bad: [] }); if (screen !== 'detail') render();
-  if (u === '-1') await openRun(saved.runs[id], id, 'ran'); else tip('Saved. It will come back marked.', 'Add a note', () => { tip(''); openRun(saved.runs[id], id, 'ran'); });
+  if (u === '-1') await openRun(saved.runs[id], id, 'ran'); else tip(v.wkp ? 'Saved. This spot will rank higher next time.' : 'Saved. It will come back marked.', 'Add a note', () => { tip(''); openRun(saved.runs[id], id, 'ran'); });
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') askShow(); }); setTimeout(askShow, 0);
 view.addEventListener('click', e => {
