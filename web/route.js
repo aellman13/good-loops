@@ -50,7 +50,7 @@ function mileList(r) {
   return `<ol class="list">${notes.map(n => `<li><b>Mile ${n.m}${n.len < .85 ? ` (last ${n.len.toFixed(1)})` : ''}</b><br>${[cap(n.g.map(z => UNDER[z][0].toLowerCase()).join(', then ') || 'path') + (n.on.length ? ', ' + n.on.map(esc).join(' and ') : ''), n.up < 30 ? 'Flat' : `Up ${Math.round(n.up)} ft`, n.li + n.cr ? [n.li ? `${n.li} light${n.li > 1 ? 's' : ''}` : '', n.cr ? `${n.cr} crossing${n.cr > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') : '', n.water > .5 ? 'By water' : '', n.loud ? 'Loud' : '', n.stops.includes(1) ? 'Bathroom' : '', n.stops.includes(0) ? 'Water' : '', ...n.flags.map(f => `<b class="w">${esc(f)}</b>`)].filter(Boolean).join(' · ')}</li>`).join('')}</ol>${r.ob ? '<p class="dim">Then the same in reverse.</p>' : ''}`;
 }
 const SECS = {
-  work: ['Workout', r => workBox(r)],
+  work: ['Workout', r => wbar(r.wk.w, r) + wsay(r.wk.w) + workBox(r)],
   pick: ['Why this route', r => recBox(r)],
   hills: ['Terrain and hills', r => `<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg><ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', r => dl2(company(r))],
@@ -70,7 +70,7 @@ function detail() {
     const k = r.wk, tg = tags(r);
     view.innerHTML = `<div class="rt"><div class="row sp"><h1>${r.name ? esc(r.name) : esc(label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb${recRow(r)}</p>
-  ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b><span>${wkey(FAST)}${k.kind === 'hill' ? 'Uphill' : 'Fast'}, miles ${(k.d0 / MI).toFixed(1)} to ${(Math.min(k.d1, T) / MI).toFixed(1)}</span></button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
+  ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>
   ${r.spot ? `<p class="park"><b>P</b><a href="https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Park at ${esc(r.spot)}</a><span>, ${r.mins} min drive</span></p>` : ''}
   <div id="rtpics" class="thumbs"></div>
