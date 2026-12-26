@@ -34,7 +34,7 @@ function tags(r) {
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
   const c = crowdLen(r); if (c > 250) o.push([`${sq(CROWD)}Likely crowded ${mi(c)}`, 1]); else o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']);
   const w = !s && r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, ''))?.w; if (s ? s[1] !== 'Width unknown' : w) o.push([s ? s[1] : (w[0] === w[1] ? w[0] : w.join(' to ')) + ' ft wide']);
-  if (r.spot) o.push(['Parking at start']); if (darkTag(r)) o.push([darkTag(r), 1]); return o;
+  if (darkTag(r)) o.push([darkTag(r), 1]); return o;
 }
 // Which miles each kind falls on.
 const milesOf = L => { const m = d => (d / MI).toFixed(1), k = L.filter(z => z[1] - z[0] > 25); return `mile${k.length === 1 && m(k[0][0]) === m(k[0][1]) ? '' : 's'} ` + k.slice(0, 5).map(([a, b]) => m(a) === m(b) ? m(a) : `${m(a)} to ${m(b)}`).join(', ') + (k.length > 5 ? `, and ${k.length - 5} more` : ''); };
@@ -61,6 +61,7 @@ const SECS = {
   trail: ['On the ground', ground],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
+  start: ['Where to start', startView],
   dirs: ['Directions', r => `${voiceRow()}${spokenRow(r)}<h2>Turns</h2><ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
   ran: ['Ran it', r => ranView(r)],
   more: ['More', (r, la, lo) => `<button class="alt" data-sec="ran" style="width:100%">I ran this. How was it?</button><label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">Save</button><button class="alt" data-a="rev">Reverse it</button><button class="alt" data-w="rlink">Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
@@ -77,11 +78,10 @@ function detail() {
     view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="txt" data-a="${placeFrom(r)}">Back</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
-  <p class="gist">${gistLine(r, true)}</p>
+  ${facts(r)}
   ${ranLine(r)}
-  ${r.spot ? `<p class="park"><b>P</b><a href="https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Park at ${esc(r.spot)}</a><span>, ${r.mins} min drive</span></p>` : ''}
   ${rideRow(r)}
-  <div id="rtpics" class="thumbs"></div>
+  <div id="rtpics" class="thumbs">${satTiles(r)}</div>
   <button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
   <div class="secs">${['cross', 'dirs', 'photos', 'more'].map(s => `<button data-sec="${s}">${SECS[s][0]}</button>`).join('')}</div>

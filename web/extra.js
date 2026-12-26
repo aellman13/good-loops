@@ -145,7 +145,7 @@ function setPins(r, job) {
 }
 function drawPics() {
   pinHits = [...finBox]; const r = screen === 'detail' && R(); if (!r || edit) return;
-  if (r.spot) { const X = sx(r.P[0][0]), Y = sy(r.P[0][1]); pinHits.push([X, Y, 12, null]); cx.font = '700 12.5px Barlow,sans-serif'; const t = 'Park here', w = cx.measureText(t).width + 14, left = X + 16 + w > vw - 62, a = left ? X - 16 - w : X + 16; cx.beginPath(); cx.roundRect(a, Y - 11, w, 22, 11); cx.fillStyle = '#d22a20'; cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, a + 7, Y + .5); pinHits.push([a + w / 2, Y, w / 2, null]); }
+  startMarks(r);
   if (pinsOf !== r) return drawGround(r);
   // photos first so they win the room, then Street View dots where there is space
   for (const p of [...pins.filter(p => p.z), ...pins.filter(p => p.sv)]) {
@@ -160,23 +160,24 @@ function drawPics() {
 // The row of small photos on the route page itself, in mile order, then a tile for each Street View spot.
 function thumbs(r, job) {
   const el = $('#rtpics'); if (!el || R() !== r) return; const L = picList(job), sv = svSpots(r), x = el.scrollLeft;
-  el.innerHTML = L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-t="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>');
+  el.innerHTML = satTiles(r) + (L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-t="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>'));
   el.scrollLeft = x;
 }
 view.addEventListener('click', e => { const b = e.target.closest('[data-svt]'); if (!b) return; const [la, lo, h] = b.dataset.svt.split(',').map(Number); openSV(la, lo, h, b.dataset.t); });
 // Names each kind of ground beside its longest stretch of the route, so the colors need no key.
 function drawGround(r) {
-  const T = r.cum.at(-1), far = r.ob ? T / 2 : T, best = new Map(); for (const z of r.under) { const a = z[1], b = Math.min(z[2], far); if (b - a > (best.get(z[0])?.[1] ?? 0) && (b - a) * scale > 46) best.set(z[0], [(a + b) / 2, b - a]); }
+  const T = r.cum.at(-1), far = r.ob ? T / 2 : T, best = new Map(); for (const z of r.under) { const a = z[1], b = Math.min(z[2], far); if (b - a > (best.get(z[0])?.[1] ?? 0) && (b - a) * scale > 46) best.set(z[0], [(a + b) / 2, b - a, a, b]); }
   cx.font = '600 12.5px Barlow,sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'left';
   const sh = r.trail > .3 && short(r.trailName), u = surfaces(r), one = sh && u[0] && u[0][1] / T > .85; // the same name the tag under the chart uses
-  for (const [i, [d]] of [...best].sort((a, b) => b[1][1] - a[1][1]).slice(0, 3)) {
-    const t = one && sh[2] !== 'Mixed surface' ? sh[2] : UNAME[i], w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
+  for (const [i, [d, , d0, d1]] of [...best].sort((a, b) => (b[0] === 3 || b[0] === 4) - (a[0] === 3 || a[0] === 4) || b[1][1] - a[1][1]).slice(0, 3)) { // the ones that could hurt get first pick of the room
+    const bad = i === 3 || i === 4, t = (one && sh[2] !== 'Mixed surface' ? sh[2] : UNAME[i]) + (bad ? ', ' + milesAt(d0, d1) : ''), w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
     // try each side of the line, then further along it
-    const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25]].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
+    const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25], ...(bad ? [[1, .12], [-1, .12], [1, -.12], [-1, -.12], [1, .4], [-1, .4], [1, -.4], [-1, -.4]] : [])].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
     if (!spot) continue; const [a, b] = spot; pinHits.push([a + w / 2, b + 11, w / 2, null]);
-    cx.beginPath(); cx.roundRect(a, b, w, 22, 11); cx.fillStyle = 'rgba(255,255,255,.94)'; cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 4; cx.fill(); cx.shadowBlur = 0;
+    cx.beginPath(); cx.roundRect(a, b, w, 22, 11); cx.fillStyle = 'rgba(255,255,255,.94)'; cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 4; cx.fill(); cx.shadowBlur = 0; if (bad) { cx.lineWidth = 2; cx.strokeStyle = HZ; cx.stroke(); }
     cx.beginPath(); cx.roundRect(a + 7, b + 6, 10, 10, 3); cx.fillStyle = UNDER[i][1]; cx.fill(); cx.fillStyle = '#13201b'; cx.fillText(t, a + 22, b + 11.5);
   }
+  steepMarks(r);
 }
 // On the route page the key lists only what this route and its map show.
 $('#keyb').addEventListener('click', () => {
@@ -192,7 +193,7 @@ function openPic(i) {
 }
 view.addEventListener('click', e => { const a = e.target.closest('[data-pic]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); openPic(+a.dataset.pic); });
 const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.dataset.on && R()) photos(R()); }, { root: $('#sheet'), rootMargin: '200px' });
-new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').childElementCount && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
+new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').querySelector('[data-pic],.svt,p') && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
 // ---- saved items live in this browser only, so they can be carried to another device as a file
 async function backup() { await lineAll(); const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
 function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } runsV++; render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }

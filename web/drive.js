@@ -33,7 +33,7 @@ function reachBox() {
 async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
-  const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
+  const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z), soft: z[3] || 0 })).sort((a, b) => a.soft - b.soft || a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();
   try {
     const foot = await ask('loops', { o }, say('Comparing routes on foot…', 0, cut)), car = spots.length ? await ask('drive', { o: { ...o, spots, mix: 1 } }, say('Checking trailheads…', cut, 1)) : { error: 1 }, rec = await recs(o, S.mins), liked = await likedBack(o, S.mins); busy = false; if (tok !== hintTok) return;
@@ -45,9 +45,12 @@ async function mixLoops() {
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }
 async function farPick(t) {
-  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start from the closest parking recorded beside the trail
-  const T = (M.trails || []).filter(z => trailKey(z.n) === trailKey(t.n)).flatMap(z => z.starts), P = T.sort((a, b) => Math.hypot(a[1] - S.start[0], a[2] - S.start[1]) - Math.hypot(b[1] - S.start[0], b[2] - S.start[1]))[0];
-  if (P && Math.hypot(P[1] - S.start[0], P[2] - S.start[1]) < 6000) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
-  await findLoops(); if (!P && screen === 'results') tip('No parking is recorded by this trail, so check before you drive.', 'OK', () => tip(''), true);
+  const [la, lo] = ll(...S.start), m = t.m ?? driveMin(Math.hypot(t.la - la, (t.lo - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
+  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
+  const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), P = startsOf(t.n).filter(z => d(z) < 6000).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0];
+  if (P) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
+  await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, m);
+  sel = Math.max(0, routes.findIndex(r => trailKey(r.trailName) === trailKey(t.n))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
+  if (!P) tip('No road or parking is on the map beside this trail, so check how to reach it before you drive.', 'OK', () => tip(''), true);
 }
 view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'faragain') { far.key = ''; farFind(); render(); } if (d?.w === 'farpick') farPick(far.L[d.i]); });

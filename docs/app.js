@@ -127,10 +127,11 @@ function paint() {
   if (screen === 'results') { const w = weakShut(); routes.forEach((r, i) => { if (i !== sel && !w.includes(i)) { line(r.P, 6.5, C.bg, .9); line(r.P, 4, lineCol(i)); } }); }
   const r = R();
   if (stepping()) stepPaint(r, C); else if (r && screen !== 'plan') {
+    startPaint(r);
     if (!r.wk) for (const [a, b] of crowds(r)) line(slice(r, a, b), 20, CROWD, .5);
     line(r.P, 10, C.ink); line(r.P, 7.5, C.bg); cx.lineCap = 'butt'; for (const [z, a, b] of r.under) { const w = screen === 'results' && !r.wk && WAYS[wayOf(z)]; line(slice(r, a, b), 6, w ? w[1] : UNDER[z][1], 1, w ? [] : UNDER[z][2]); } cx.lineCap = 'round';
     const cum = r.cum ||= cumul(r.P); let nx = 70, acc = 0; if (r.wk) workLines(r, C);
-    cx.fillStyle = C.ink; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], d = (cum[i] - cum[i - 1]) * scale; acc += d; if (acc > nx && d > 3 && !onWork(r, i)) { nx = acc + 90; const X = (sx(a[0]) + sx(b[0])) / 2, Y = (sy(a[1]) + sy(b[1])) / 2, t = Math.atan2(sy(b[1]) - sy(a[1]), sx(b[0]) - sx(a[0])); cx.save(); cx.translate(X, Y); cx.rotate(t); cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-5, -7); cx.lineTo(-5, 7); cx.closePath(); cx.lineWidth = 2; cx.strokeStyle = C.bg; cx.stroke(); cx.fill(); cx.restore(); } }
+    cx.fillStyle = C.ink; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], d = (cum[i] - cum[i - 1]) * scale; acc += d; if (acc > nx && d > 3 && !onWork(r, i)) { nx = acc + (screen === 'detail' ? 150 : 90); const X = (sx(a[0]) + sx(b[0])) / 2, Y = (sy(a[1]) + sy(b[1])) / 2, t = Math.atan2(sy(b[1]) - sy(a[1]), sx(b[0]) - sx(a[0])); cx.save(); cx.translate(X, Y); cx.rotate(t); cx.beginPath(); cx.moveTo(8, 0); cx.lineTo(-5, -7); cx.lineTo(-5, 7); cx.closePath(); cx.lineWidth = 2; cx.strokeStyle = C.bg; cx.stroke(); cx.fill(); cx.restore(); } }
     for (const z of shownX(r)) { const X = sx(z.x), Y = sy(z.y), on = xsel === z;
       if (z.light) { cx.beginPath(); cx.roundRect(X - 5.5, Y - 10, 11, 20, 4); cx.fillStyle = '#13201b'; cx.fill(); cx.lineWidth = on ? 3 : 1.5; cx.strokeStyle = '#fff'; cx.stroke(); ['#e2574c', '#e9b23a', '#4fbf6b'].forEach((c, i) => { cx.beginPath(); cx.arc(X, Y - 5.5 + i * 5.5, 2, 0, 7); cx.fillStyle = c; cx.fill(); }); }
       else { cx.beginPath(); cx.arc(X, Y, on ? 12 : 10, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 4; cx.strokeStyle = XC[z.risk]; cx.stroke(); cx.fillStyle = '#13201b'; cx.font = '700 14px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText('!', X, Y + .5); } }
@@ -144,7 +145,7 @@ function paint() {
   if (screen === 'results' && routes.length > 1) { const put = [], w = weakShut(); routes.forEach((q, i) => { q.badge = null; if (w.includes(i)) return; const c = q.cum ||= cumul(q.P); let b = null; for (const f of [.5, .35, .65, .25, .75, .15, .85]) { const d = c[c.length - 1] * f; let k = 0; while (k < c.length - 1 && c[k] < d) k++; const p = q.P[k]; if (!put.some(z => Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 30) && routes.every((o, j) => j === i || !o.P.some((z, n) => n % 4 === 0 && Math.hypot(z[0] - p[0], z[1] - p[1]) * scale < 12))) { b = p; break; } b ||= p; } put.push(b); q.badge = b; badge(b, i); }); }
   if (r?.wk && screen !== 'plan' && !(stepping() && wst.i != null)) workMarks(r, C);
   if (r?.spot && screen !== 'plan') dot(r.P[0][0], r.P[0][1], 10, C.red, C.bg, 'P');
-  if (S.start && !(r?.spot && screen === 'detail')) dot(S.start[0], S.start[1], 10, C.ink, C.bg, 'S');
+  if (S.start && !(r && screen === 'detail')) dot(S.start[0], S.start[1], 10, C.ink, C.bg, 'S');
   if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }
   ranMarks(); finMarks(C); drawMe(); if (stepping()) stepTop(r, C); else drawPics();
 }
@@ -531,7 +532,7 @@ function setPins(r, job) {
 }
 function drawPics() {
   pinHits = [...finBox]; const r = screen === 'detail' && R(); if (!r || edit) return;
-  if (r.spot) { const X = sx(r.P[0][0]), Y = sy(r.P[0][1]); pinHits.push([X, Y, 12, null]); cx.font = '700 12.5px Barlow,sans-serif'; const t = 'Park here', w = cx.measureText(t).width + 14, left = X + 16 + w > vw - 62, a = left ? X - 16 - w : X + 16; cx.beginPath(); cx.roundRect(a, Y - 11, w, 22, 11); cx.fillStyle = '#d22a20'; cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, a + 7, Y + .5); pinHits.push([a + w / 2, Y, w / 2, null]); }
+  startMarks(r);
   if (pinsOf !== r) return drawGround(r);
   // photos first so they win the room, then Street View dots where there is space
   for (const p of [...pins.filter(p => p.z), ...pins.filter(p => p.sv)]) {
@@ -546,23 +547,24 @@ function drawPics() {
 // The row of small photos on the route page itself, in mile order, then a tile for each Street View spot.
 function thumbs(r, job) {
   const el = $('#rtpics'); if (!el || R() !== r) return; const L = picList(job), sv = svSpots(r), x = el.scrollLeft;
-  el.innerHTML = L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-t="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>');
+  el.innerHTML = satTiles(r) + (L.map((z, i) => `<button data-pic="${i}" aria-label="Photo, ${esc(picCap(z)[0])}"><img src="${esc(z[1].i.small || z[1].i.thumburl)}" alt="" loading="lazy"><span>${z[0] == null ? 'Trail' : (z[0] / MI).toFixed(1) + ' mi'}</span></button>`).join('') + sv.map(z => `<button class="svt" data-svt="${z.slice(2).join(',')}" data-t="${esc(`Mile ${(z[0] / MI).toFixed(1)}: ${z[1]}`)}"><b>Street View</b><span>${(z[0] / MI).toFixed(1)} mi</span></button>`).join('') || (job.done ? '' : '<p class="dim">Looking for photos…</p>'));
   el.scrollLeft = x;
 }
 view.addEventListener('click', e => { const b = e.target.closest('[data-svt]'); if (!b) return; const [la, lo, h] = b.dataset.svt.split(',').map(Number); openSV(la, lo, h, b.dataset.t); });
 // Names each kind of ground beside its longest stretch of the route, so the colors need no key.
 function drawGround(r) {
-  const T = r.cum.at(-1), far = r.ob ? T / 2 : T, best = new Map(); for (const z of r.under) { const a = z[1], b = Math.min(z[2], far); if (b - a > (best.get(z[0])?.[1] ?? 0) && (b - a) * scale > 46) best.set(z[0], [(a + b) / 2, b - a]); }
+  const T = r.cum.at(-1), far = r.ob ? T / 2 : T, best = new Map(); for (const z of r.under) { const a = z[1], b = Math.min(z[2], far); if (b - a > (best.get(z[0])?.[1] ?? 0) && (b - a) * scale > 46) best.set(z[0], [(a + b) / 2, b - a, a, b]); }
   cx.font = '600 12.5px Barlow,sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'left';
   const sh = r.trail > .3 && short(r.trailName), u = surfaces(r), one = sh && u[0] && u[0][1] / T > .85; // the same name the tag under the chart uses
-  for (const [i, [d]] of [...best].sort((a, b) => b[1][1] - a[1][1]).slice(0, 3)) {
-    const t = one && sh[2] !== 'Mixed surface' ? sh[2] : UNAME[i], w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
+  for (const [i, [d, , d0, d1]] of [...best].sort((a, b) => (b[0] === 3 || b[0] === 4) - (a[0] === 3 || a[0] === 4) || b[1][1] - a[1][1]).slice(0, 3)) { // the ones that could hurt get first pick of the room
+    const bad = i === 3 || i === 4, t = (one && sh[2] !== 'Mixed surface' ? sh[2] : UNAME[i]) + (bad ? ', ' + milesAt(d0, d1) : ''), w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
     // try each side of the line, then further along it
-    const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25]].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
+    const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25], ...(bad ? [[1, .12], [-1, .12], [1, -.12], [-1, -.12], [1, .4], [-1, .4], [1, -.4], [-1, -.4]] : [])].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
     if (!spot) continue; const [a, b] = spot; pinHits.push([a + w / 2, b + 11, w / 2, null]);
-    cx.beginPath(); cx.roundRect(a, b, w, 22, 11); cx.fillStyle = 'rgba(255,255,255,.94)'; cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 4; cx.fill(); cx.shadowBlur = 0;
+    cx.beginPath(); cx.roundRect(a, b, w, 22, 11); cx.fillStyle = 'rgba(255,255,255,.94)'; cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 4; cx.fill(); cx.shadowBlur = 0; if (bad) { cx.lineWidth = 2; cx.strokeStyle = HZ; cx.stroke(); }
     cx.beginPath(); cx.roundRect(a + 7, b + 6, 10, 10, 3); cx.fillStyle = UNDER[i][1]; cx.fill(); cx.fillStyle = '#13201b'; cx.fillText(t, a + 22, b + 11.5);
   }
+  steepMarks(r);
 }
 // On the route page the key lists only what this route and its map show.
 $('#keyb').addEventListener('click', () => {
@@ -578,7 +580,7 @@ function openPic(i) {
 }
 view.addEventListener('click', e => { const a = e.target.closest('[data-pic]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); openPic(+a.dataset.pic); });
 const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.dataset.on && R()) photos(R()); }, { root: $('#sheet'), rootMargin: '200px' });
-new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').childElementCount && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
+new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').querySelector('[data-pic],.svt,p') && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
 // ---- saved items live in this browser only, so they can be carried to another device as a file
 async function backup() { await lineAll(); const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
 function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } runsV++; render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }
@@ -586,7 +588,7 @@ view.addEventListener('click', e => { const a = e.target.closest('button')?.data
 if (LS.get('style', '')) setTimeout(() => setStyle(LS.get('style', ''), true), 1500);
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
-const MV = 4; // raise when new maps hold more than old ones; unused old maps are then made again
+const MV = 5; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -732,7 +734,7 @@ function tags(r) {
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
   const c = crowdLen(r); if (c > 250) o.push([`${sq(CROWD)}Likely crowded ${mi(c)}`, 1]); else o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']);
   const w = !s && r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, ''))?.w; if (s ? s[1] !== 'Width unknown' : w) o.push([s ? s[1] : (w[0] === w[1] ? w[0] : w.join(' to ')) + ' ft wide']);
-  if (r.spot) o.push(['Parking at start']); if (darkTag(r)) o.push([darkTag(r), 1]); return o;
+  if (darkTag(r)) o.push([darkTag(r), 1]); return o;
 }
 // Which miles each kind falls on.
 const milesOf = L => { const m = d => (d / MI).toFixed(1), k = L.filter(z => z[1] - z[0] > 25); return `mile${k.length === 1 && m(k[0][0]) === m(k[0][1]) ? '' : 's'} ` + k.slice(0, 5).map(([a, b]) => m(a) === m(b) ? m(a) : `${m(a)} to ${m(b)}`).join(', ') + (k.length > 5 ? `, and ${k.length - 5} more` : ''); };
@@ -759,6 +761,7 @@ const SECS = {
   trail: ['On the ground', ground],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
+  start: ['Where to start', startView],
   dirs: ['Directions', r => `${voiceRow()}${spokenRow(r)}<h2>Turns</h2><ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
   ran: ['Ran it', r => ranView(r)],
   more: ['More', (r, la, lo) => `<button class="alt" data-sec="ran" style="width:100%">I ran this. How was it?</button><label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">Save</button><button class="alt" data-a="rev">${bi('swap')}Reverse it</button><button class="alt" data-w="rlink">${bi('link')}Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
@@ -775,11 +778,10 @@ function detail() {
     view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="bk" data-a="${placeFrom(r)}" aria-label="Back">${bi('back')}</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">${bi('map')}On the map</button></div>` : ''}
-  <p class="gist">${gistLine(r, true)}</p>
+  ${facts(r)}
   ${ranLine(r)}
-  ${r.spot ? `<p class="park"><b>P</b><a href="https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Park at ${esc(r.spot)}</a><span>, ${r.mins} min drive</span></p>` : ''}
   ${rideRow(r)}
-  <div id="rtpics" class="thumbs"></div>
+  <div id="rtpics" class="thumbs">${satTiles(r)}</div>
   <button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
   <div class="secs">${['cross', 'dirs', 'photos', 'more'].map(s => `<button data-sec="${s}">${SECS[s][0]}</button>`).join('')}</div>
@@ -798,6 +800,110 @@ view.addEventListener('click', e => {
   const b = e.target.closest('[data-sec]'); if (b) { if (b.dataset.sec === 'work') { const w = b.querySelector('.wbar'), y = w?.getBoundingClientRect(), [i, f] = w ? barAt(w, e.clientX) : [], s = steps(R())[i]; return stepOpen(s && e.clientY > y.top - 8 ? s.a + f * (s.b - s.a) : null); } if (pop) { pop = null; if (sec === 'work') { render(); return stepShow(); } draw(); } const was = sec; sec = b.dataset.sec; render(); if (was === 'work') { tip(''); if (xsel) xcard(null); setTimeout(() => { if (screen === 'detail' && !sec) { size(); fit(R().P); } }, 60); } $('#sheet').scrollTop = 0; return; }
   if (!e.target.closest('[data-spot]')) return; e.preventDefault(); const t = gist(R()).t; if (!t) return; focus(t.x, t.y); if (t.light != null) xcard(t); else tip(`Mile ${(t.d / MI).toFixed(1)}: ${t.why}${t.on && t.on !== 'Unnamed path' ? ' on ' + t.on : ''}.`);
 });
+// ---- website only: what you need in a place you don't know. Where the run starts, where to park, the road in, and the stretches that could hurt.
+const HZ = '#d22a20', hyp2 = (a, b, c, d) => Math.hypot(a - c, b - d);
+// Stretches that could hurt: rough ground, road with no sidewalk, and rough ground that is also steep (over 10%). An out and back counts one way.
+function hazards(r) {
+  const T = r.cum.at(-1), far = r.ob ? T / 2 : T, n = r.prof.length - 1, step = T / n, o = [];
+  for (const [z, a, b] of r.under) if ((z === 3 || z === 4) && a < far - 20 && Math.min(b, far) - a > 40) o.push({ k: z === 3 ? 'rough' : 'road', a, b: Math.min(b, far) });
+  let run = null; for (let i = 0; i < n; i++) { const d = (i + .5) * step, g = Math.abs(r.prof[i + 1] - r.prof[i]) / 3.281 / step, z = r.under.find(u => u[1] <= d && u[2] >= d)?.[0]; if (g > .1 && z === 3 && d < far) { if (run) run.b = d + step / 2; else o.push(run = { k: 'steep', a: d - step / 2, b: d + step / 2 }); } else run = null; }
+  return o;
+}
+const milesAt = (a, b) => { const f = d => (d / MI).toFixed(1); return f(a) === f(b) ? 'mi ' + f(a) : `mi ${f(a)} to ${f(b)}`; };
+const worst = r => hazards(r).filter(h => h.k !== 'steep').sort((p, q) => (q.b - q.a) - (p.b - p.a))[0];
+// The one thing to know about the ground, shortest first: rough or on the road if any of it is, else what the old sentence warned about.
+function footFact(r) {
+  const H = hazards(r), two = r.ob ? 2 : 1, len = k => H.filter(h => h.k === k).reduce((s, h) => s + h.b - h.a, 0) * two, ro = len('rough'), st = len('road'), g = gist(r);
+  if (ro > 40 || st > 40) return { bad: 1, t: [ro > 40 ? `${mi(ro)} rough` : '', st > 40 ? `${mi(st)} road` : '', ro > 40 && st <= 40 && H.some(h => h.k === 'steep') ? 'steep' : ''].filter(Boolean).join(', ') };
+  return g.but && g.t?.light == null ? { bad: 1, t: cap(g.but) } : { t: 'Nothing to watch for' }; // a crossing has its own fact
+}
+// Places to begin a trail: lots beside it first, then where a road reaches it. A fourth value marks a road start with no lot recorded.
+const startsOf = n => (M.trails || []).filter(z => trailKey(z.n) === trailKey(n)).flatMap(z => z.starts);
+const startBy = r => (M.trails || []).flatMap(t => t.starts).map(z => [hyp2(z[1], z[2], ...r.P[0]), z]).filter(z => z[0] < 200).sort((a, b) => a[0] - b[0])[0]?.[1];
+const softStart = r => !!r.spot && !!startBy(r)?.[3];
+const trailFor = r => r.trailOf || (r.trail > .3 ? r.trailName : '') || '';
+// Other places to start this route's trail, nearest first, with the closest lots on the map when the trail itself has none.
+function otherStarts(r) {
+  const [x, y] = r.P[0], n = trailFor(r), T = n ? startsOf(n) : [], lots = T.some(z => !z[3]) ? [] : [...M.places.filter(p => p[0] === 4).map(p => p.slice(1)), ...(M.lots || [])].map(p => [p[0], p[1], p[2], 0, 1]).filter(z => hyp2(z[1], z[2], x, y) < 5000 && !T.some(q => hyp2(q[1], q[2], z[1], z[2]) < 200));
+  const d = z => hyp2(z[1], z[2], x, y); return [...T, ...lots.sort((a, b) => d(a) - d(b)).slice(0, 2)].sort((a, b) => d(a) - d(b)).slice(0, 7);
+}
+const kindOfStart = z => z[3] ? 'Where the trail meets this road. Parking isn’t confirmed, so look at the satellite view first.' : z[4] ? 'A lot on the map, away from this trail.' : 'A lot on the map beside the trail.';
+function startView(r) {
+  const [x, y] = r.P[0], L = otherStarts(r);
+  return `<p class="dim">Lot sizes, fees and hours aren’t in the map data.</p><ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
+}
+// Plan again from another start, and open the route that stays on the same trail.
+async function startAt(z, r0) {
+  const n = trailFor(r0), m = r0.mins; S.drive = false; off = [z[1], z[2]]; sec = ''; setStart(z[1], z[2], z[0]); await findLoops(); if (screen !== 'results' || !routes.length) return;
+  tagSpot(z, m); sel = Math.max(0, routes.findIndex(r => n && trailKey(r.trailName) === trailKey(n))); go('detail'); requestAnimationFrame(() => fit(R().P));
+}
+const tagSpot = (z, m) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m }); };
+// The road a car arrives on: the nearest one open to cars, named if there is one close, drawn for half a mile each way.
+const roadIns = new WeakMap();
+function roadIn(r) {
+  if (roadIns.has(r)) return roadIns.get(r); const e = G.edges, n = G.nodes, [x, y] = r.P[0], car = k => k === 1 || (k >= 3 && k <= 6); let b = -1, bd = 250;
+  const pts = i => { const P = [[n.x[e.a[i]], n.y[e.a[i]]]], g = e.g[i] || []; for (let j = 0; j < g.length; j += 2) P.push([P.at(-1)[0] + g[j], P.at(-1)[1] + g[j + 1]]); P.push([n.x[e.b[i]], n.y[e.b[i]]]); return P.map(p => [p[0] / 2, p[1] / 2]); };
+  const dist = P => { let m = 1e9, at = P[0]; for (let j = 1; j < P.length; j++) { const [ax, ay] = P[j - 1], dx = P[j][0] - ax, dy = P[j][1] - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0, d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < m) { m = d; at = [ax + t * dx, ay + t * dy]; } } return [m, at]; };
+  const near = i => Math.min(hyp2(n.x[e.a[i]] / 2, n.y[e.a[i]] / 2, x, y), hyp2(n.x[e.b[i]] / 2, n.y[e.b[i]] / 2, x, y));
+  let at = null; for (let i = 0; i < e.a.length; i++) { if (!car(e.k[i]) || near(i) > 900) continue; const [d, p] = dist(pts(i)), c = d + (e.n[i] ? 0 : 80); if (c < bd) { bd = c; b = i; at = p; } }
+  const o = b < 0 ? null : { name: G.names[e.n[b]] || '', at, lines: [] };
+  if (o) for (let i = 0; i < e.a.length; i++) if (i === b || (e.n[b] && e.n[i] === e.n[b] && car(e.k[i]) && near(i) < 800)) o.lines.push(pts(i));
+  roadIns.set(r, o); return o;
+}
+// Three facts in place of a sentence: the drive (or where it starts), the parking (or the crossings), and the footing. Each opens what it names.
+function facts(r) {
+  const f = footFact(r), soft = softStart(r), busy = r.xings.filter(z => !z.light).length, cell = (cap_, v, d, w) => `<button ${d}${w ? ' class="w"' : ''}><span>${cap_}</span><b>${esc(v)}</b></button>`;
+  return `<div class="fx3"><a href="${gdir(...r.P[0])}" target="_blank" rel="noopener" aria-label="Directions to ${r.spot ? 'the parking' : 'the start'} in Google Maps"><span>${r.spot ? r.mins ? `${r.mins} min drive` : 'Drive' : 'Getting there'}</span><b>Directions</b></a>${r.spot ? cell(soft ? 'Parking unsure' : 'Parking', soft ? 'By ' + r.spot : r.spot, 'data-sec="start"', soft) : cell('Crossings', busy ? `${r.ob ? Math.ceil(busy / 2) : busy} busy, no light` : 'None busy', 'data-sec="cross"', busy)}${cell('Footing', f.t, 'data-f="haz"', f.bad)}</div>`;
+}
+// Satellite close-ups, always first in the photo row: the start, and the roughest stretch or the far end. Photos of a trail are often of the road beside it.
+const SAT = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/16/';
+function satSpots(r) { const T = r.cum.at(-1), h = worst(r), o = [[r.P[0], r.spot ? 'Parking' : 'Start']]; if (h) o.push([at(r, (h.a + h.b) / 2), h.k === 'rough' ? 'Rough part' : 'On the road']); else if (r.ob) o.push([at(r, T / 2), 'Far end']); return o; }
+function satTiles(r) {
+  if (!navigator.onLine) return '';
+  return satSpots(r).map(([[x, y], t]) => { const [la, lo] = ll(x, y), n = 65536, fx = (lo + 180) / 360 * n, q = la * Math.PI / 180, fy = (1 - Math.asinh(Math.tan(q)) / Math.PI) / 2 * n, tx = Math.floor(fx - .5), ty = Math.floor(fy - .5);
+    return `<button class="sat" data-sat="${x.toFixed(0)},${y.toFixed(0)}" data-nm="${esc(t)}" aria-label="Satellite view, ${esc(t.toLowerCase())}">${[0, 1, 2, 3].map(i => `<img alt="" src="${SAT}${ty + (i >> 1)}/${tx + (i & 1)}" style="left:calc(50% + ${((tx + (i & 1) - fx) * 128).toFixed(0)}px);top:calc(50% + ${((ty + (i >> 1) - fy) * 128).toFixed(0)}px)">`).join('')}<i></i><span>${esc(t)}</span></button>`; }).join('');
+}
+// The close-up itself: a five by five block of aerial tiles with the route drawn over it, scrolled to the spot. Plain images, so it works without the live map.
+function openSat(x, y, t) {
+  const r = R(), [la, lo] = ll(x, y), n = 65536, K = 320, fxy = (a, b) => [(b + 180) / 360 * n, (1 - Math.asinh(Math.tan(a * Math.PI / 180)) / Math.PI) / 2 * n], [fx, fy] = fxy(la, lo), tx = Math.floor(fx) - 2, ty = Math.floor(fy) - 2, px = (X, Y) => { const [a, b] = fxy(...ll(X, Y)); return [((a - tx) * K).toFixed(1), ((b - ty) * K).toFixed(1)]; }, [cx_, cy_] = px(x, y), W = 5 * K;
+  const pts = r ? r.P.map(p => px(...p)).filter(p => p[0] > -K && p[1] > -K && p[0] < W + K && p[1] < W + K).map(p => p.join(',')).join(' ') : '', el = $('#sv');
+  el.innerHTML = `<div class="svbar"><b>${esc(t || 'Satellite')}</b><a data-out="1" href="https://www.google.com/maps/@?api=1&map_action=map&center=${la.toFixed(6)},${lo.toFixed(6)}&zoom=19&basemap=satellite" target="_blank" rel="noopener">Google Maps</a><button class="x" aria-label="Close">×</button></div><div class="satv"><div style="width:${W}px;height:${W}px">${Array.from({ length: 25 }, (_, i) => `<img alt="" loading="eager" src="${SAT}${ty + Math.floor(i / 5)}/${tx + i % 5}" style="left:${i % 5 * K}px;top:${Math.floor(i / 5) * K}px;width:${K}px;height:${K}px">`).join('')}<svg width="${W}" height="${W}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="7" stroke-opacity=".55" stroke-linejoin="round"/><polyline points="${pts}" fill="none" stroke="${HZ}" stroke-width="2.5" stroke-dasharray="10 7" stroke-linejoin="round"/><circle cx="${cx_}" cy="${cy_}" r="16" fill="none" stroke="#fff" stroke-width="4"/><circle cx="${cx_}" cy="${cy_}" r="16" fill="none" stroke="#13201b" stroke-width="1.5"/></svg></div></div><p class="satc">Aerial photo: USGS. The dashed line is the route.</p>`;
+  el.hidden = false; el.querySelector('.x').onclick = () => { el.hidden = true; el.innerHTML = ''; }; const v = el.querySelector('.satv'); v.scrollLeft = cx_ - v.clientWidth / 2; v.scrollTop = cy_ - v.clientHeight / 2;
+}
+view.addEventListener('error', e => { e.target.closest?.('.sat')?.remove(); }, true);
+view.addEventListener('click', e => {
+  const b = e.target.closest('button'), d = b?.dataset, r = R(); if (!d || !r) return;
+  if (d.sat) { const [x, y] = d.sat.split(',').map(Number); return openSat(x, y, d.nm); }
+  if (d.st) return startAt(otherStarts(r)[+d.st], r);
+  if (d.f === 'haz') { const h = worst(r) || hazards(r)[0], t = gist(r).t; if (h) { focus(...at(r, (h.a + h.b) / 2), .25); tip(`${h.k === 'rough' ? 'Rough dirt' : h.k === 'road' ? 'On the road, no sidewalk' : 'Steep and rough'}, ${milesAt(h.a, h.b)}${r.ob ? ', and again on the way back' : ''}.`); } else if (t) { focus(t.x, t.y); if (t.light != null) xcard(t); else tip(`Mile ${(t.d / MI).toFixed(1)}: ${t.why}.`); } }
+});
+// ---- on the map
+// Under the route line: the road in, in yellow, and a red edge along each stretch that could hurt.
+function startPaint(r) {
+  if (screen !== 'detail') return; const rd = roadIn(r);
+  if (rd) for (const P of rd.lines) { line(P, 9, '#13201b', .55); line(P, 6, '#f5c84c'); }
+  for (const h of hazards(r)) if (h.k !== 'steep') line(slice(r, h.a, h.b), 17, HZ, .85);
+}
+const pill = (t, a, b, w, fill, ink, edge) => { cx.beginPath(); cx.roundRect(a, b, w, 22, 11); cx.fillStyle = fill; cx.shadowColor = 'rgba(0,0,0,.25)'; cx.shadowBlur = 4; cx.fill(); cx.shadowBlur = 0; if (edge) { cx.lineWidth = 2; cx.strokeStyle = edge; cx.stroke(); } cx.fillStyle = ink; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, a + 9, b + 11.5); };
+const hitPill = (a, b, w) => { for (let x = a + 11; x < a + w; x += 20) pinHits.push([Math.min(x, a + w - 11), b + 11, 12, null]); };
+const freeAt = (a, b, w) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26);
+// The start, named for what it is, then the road's name and a small number at each mile.
+function startMarks(r) {
+  const [x, y] = r.P[0], X = sx(x), Y = sy(y), soft = softStart(r), t = r.spot ? soft ? 'Start, parking not confirmed' : 'Park and start here' : 'Start', rd = roadIn(r), T = r.cum.at(-1), far = r.ob ? T / 2 : T;
+  cx.beginPath(); cx.arc(X, Y, 13, 0, 7); cx.fillStyle = r.spot ? HZ : '#13201b'; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = '#fff'; cx.font = '700 14px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(r.spot ? 'P' : 'S', X, Y + .5); pinHits.push([X, Y, 14, null]);
+  cx.font = '700 12.5px Barlow,sans-serif'; const w = cx.measureText(t).width + 18, a = X + 18 + w > vw - 62 ? X - 18 - w : X + 18; pill(t, a, Y - 11, w, r.spot ? HZ : '#13201b', '#fff'); hitPill(a, Y - 11, w);
+  if (rd?.name) { // the road's name, a little way from the start so the two don't sit on each other
+    cx.font = '600 12.5px Barlow,sans-serif'; const w2 = cx.measureText(rd.name).width + 18, c = rd.lines.flat().map(p => [Math.abs(hyp2(p[0], p[1], x, y) * scale - 70), p]).filter(z => z[0] < 200).sort((p, q) => p[0] - q[0]).filter((_, i) => i % 3 === 0).slice(0, 14).map(z => z[1]);
+    for (const p of c) { const s = [[sx(p[0]) + 8, sy(p[1]) - 26], [sx(p[0]) - w2 - 8, sy(p[1]) + 6], [sx(p[0]) + 8, sy(p[1]) + 6], [sx(p[0]) - w2 - 8, sy(p[1]) - 26], [sx(p[0]) - w2 / 2, sy(p[1]) + 10], [sx(p[0]) - w2 / 2, sy(p[1]) - 32]].find(([a2, b2]) => a2 > 4 && b2 > 8 && freeAt(a2, Math.max(41, b2), w2)); if (!s) continue; pill(rd.name, s[0], s[1], w2, '#f5c84c', '#13201b'); hitPill(s[0], s[1], w2); break; }
+  }
+  cx.font = '700 11px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  for (let m = 1; m * MI < far - 120; m++) { const [px, py] = at(r, m * MI), A = sx(px), B = sy(py); if (pinHits.some(h => Math.hypot(h[0] - A, h[1] - B) < h[2] + 11)) continue; pinHits.push([A, B, 9, null]); cx.beginPath(); cx.arc(A, B, 9, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#13201b'; cx.stroke(); cx.fillStyle = '#13201b'; cx.fillText(String(m), A, B + .5); }
+}
+// A red-edged note on the longest steep and rough stretch.
+function steepMarks(r) {
+  cx.font = '700 12.5px Barlow,sans-serif'; const t = 'Steep and rough', w = cx.measureText(t).width + 18;
+  for (const h of hazards(r).filter(h => h.k === 'steep').sort((p, q) => (q.b - q.a) - (p.b - p.a)).slice(0, 1)) { const [x, y] = at(r, (h.a + h.b) / 2), s = [[sx(x) + 14, sy(y) - 11], [sx(x) - w - 14, sy(y) - 11], [sx(x) - w / 2, sy(y) - 36], [sx(x) - w / 2, sy(y) + 14]].find(([a, b]) => freeAt(a, b, w)); if (!s) continue; pill(t, s[0], s[1], w, '#fff', '#8a1c14', HZ); hitPill(s[0], s[1], w); }
+}
 // ---- website only: plan by minutes instead of miles, at the easy pace. S.miles always holds the matching distance, so everything else works as before.
 S.by ??= 'mi'; S.time ??= 45;
 const byTime = () => S.by === 'min', maxMin = () => Math.min(240, Math.floor(20 * S.pace / 5) * 5), paceOf = () => `${Math.floor(S.pace)}:${String(Math.round(S.pace % 1 * 60)).padStart(2, '0')}`;
@@ -1051,7 +1157,7 @@ function reachBox() {
 async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
-  const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
+  const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z), soft: z[3] || 0 })).sort((a, b) => a.soft - b.soft || a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();
   try {
     const foot = await ask('loops', { o }, say('Comparing routes on foot…', 0, cut)), car = spots.length ? await ask('drive', { o: { ...o, spots, mix: 1 } }, say('Checking trailheads…', cut, 1)) : { error: 1 }, rec = await recs(o, S.mins), liked = await likedBack(o, S.mins); busy = false; if (tok !== hintTok) return;
@@ -1063,10 +1169,13 @@ async function mixLoops() {
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }
 async function farPick(t) {
-  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start from the closest parking recorded beside the trail
-  const T = (M.trails || []).filter(z => trailKey(z.n) === trailKey(t.n)).flatMap(z => z.starts), P = T.sort((a, b) => Math.hypot(a[1] - S.start[0], a[2] - S.start[1]) - Math.hypot(b[1] - S.start[0], b[2] - S.start[1]))[0];
-  if (P && Math.hypot(P[1] - S.start[0], P[2] - S.start[1]) < 6000) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
-  await findLoops(); if (!P && screen === 'results') tip('No parking is recorded by this trail, so check before you drive.', 'OK', () => tip(''), true);
+  const [la, lo] = ll(...S.start), m = t.m ?? driveMin(Math.hypot(t.la - la, (t.lo - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
+  S.drive = false; if (!await arrive(t.la, t.lo, t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
+  const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), P = startsOf(t.n).filter(z => d(z) < 6000).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0];
+  if (P) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
+  await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, m);
+  sel = Math.max(0, routes.findIndex(r => trailKey(r.trailName) === trailKey(t.n))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
+  if (!P) tip('No road or parking is on the map beside this trail, so check how to reach it before you drive.', 'OK', () => tip(''), true);
 }
 view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'faragain') { far.key = ''; farFind(); render(); } if (d?.w === 'farpick') farPick(far.L[d.i]); });
 // ---- website only: trips saved before leaving
