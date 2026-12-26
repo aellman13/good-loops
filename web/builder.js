@@ -29,7 +29,7 @@ async function download(bbox, opt) {
   const [s, w, n, e] = bbox, km = (n - s) * 111.1, k = Math.max(1, Math.ceil(km / 7.2)), tiles = [];
   for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) tiles.push([s + (n - s) * i / k, w + (e - w) * j / k, s + (n - s) * (i + 1) / k, w + (e - w) * (j + 1) / k]);
   const ways = new Map(); let done = 0; const step = () => opt.progress?.(.62 * ++done / (tiles.length + 1), 'Downloading streets');
-  const other = overpass(`[out:json][timeout:90][bbox:${boxStr(bbox)}];(way[natural~"^(water|coastline)$"];way[waterway~"^(riverbank|river|stream|canal)$"];way[leisure~"^(park|nature_reserve|recreation_ground|golf_course|track)$"];way[landuse~"^(cemetery|industrial|residential|commercial|retail|military|recreation_ground)$"];way[amenity~"^(school|university|college|hospital|parking|toilets)$"];way[railway~"^(rail|light_rail)$"][!service];node[amenity~"^(drinking_water|toilets|cafe|restaurant|bar|pub|ice_cream|library|theatre|parking)$"];node[tourism~"^(attraction|artwork|viewpoint|museum|gallery)$"];node[historic];node[highway~"^(traffic_signals|trailhead)$"];node["crossing:signals"=yes];node[crossing=traffic_signals];node[natural=peak][name];node[place~"^(city|town|village|suburb|neighbourhood|hamlet)$"][name];);out tags geom(${boxStr(bbox)}) qt;rel[natural=water];out geom(${boxStr(bbox)}) qt;rel[type=route][route~"^(running|foot|walking|hiking|fitness_trail)$"][name];out geom(${boxStr(bbox)}) qt;(rel[leisure~"^(park|nature_reserve|golf_course|track)$"];rel[landuse~"^(cemetery|industrial|military)$"];);out geom qt;`, opt).then(r => { step(); return r; });
+  const other = overpass(`[out:json][timeout:90][bbox:${boxStr(bbox)}];(way[natural~"^(water|coastline)$"];way[waterway~"^(riverbank|river|stream|canal)$"];way[leisure~"^(park|nature_reserve|recreation_ground|golf_course|track)$"];way[landuse~"^(cemetery|industrial|residential|commercial|retail|military|recreation_ground)$"];way[amenity~"^(school|university|college|hospital|parking|toilets)$"];way[railway~"^(rail|light_rail)$"][!service];node[amenity~"^(drinking_water|toilets|cafe|restaurant|bar|pub|ice_cream|library|theatre|parking)$"];node[tourism~"^(attraction|artwork|viewpoint|museum|gallery)$"];node[historic];node[highway~"^(traffic_signals|trailhead|stop)$"];node["crossing:signals"=yes];node[crossing=traffic_signals];node[natural=peak][name];node[place~"^(city|town|village|suburb|neighbourhood|hamlet)$"][name];);out tags geom(${boxStr(bbox)}) qt;rel[natural=water];out geom(${boxStr(bbox)}) qt;rel[type=route][route~"^(running|foot|walking|hiking|fitness_trail)$"][name];out geom(${boxStr(bbox)}) qt;(rel[leisure~"^(park|nature_reserve|golf_course|track)$"];rel[landuse~"^(cemetery|industrial|military)$"];);out geom qt;`, opt).then(r => { step(); return r; });
   const queue = opt.only ? [] : tiles.slice(), run = async () => { for (let t; (t = queue.shift());) { for (const x of await overpass(`[out:json][timeout:90][bbox:${boxStr(t)}];way[highway][highway!~"^(proposed|construction|platform|raceway|bus_guideway|corridor|elevator|razed|abandoned)$"][!service];out tags geom qt;`, opt)) if (!ways.has(x.id)) ways.set(x.id, x); step(); } };
   other.catch(() => {}); await Promise.all([run(), other.then(run)]); return { ways: [...ways.values()], other: await other };
 }
@@ -132,17 +132,38 @@ function sidesOf(t) { // sidewalk tags: [left, right], 0 not known, 1 yes, 2 non
   const b = t.sidewalk, o = ['left', 'right'].map(s => { let v = t['sidewalk:' + s] || t['sidewalk:both']; if (v == null && b) v = ['both', 'yes', 'separate', s].includes(b) ? 'yes' : ['no', 'none', 'left', 'right'].includes(b) ? 'no' : null; return HAS.has(v) ? 1 : v === 'no' || v === 'none' ? 2 : 0; });
   return b === 'separate' && !t['sidewalk:left'] && !t['sidewalk:right'] && !t['sidewalk:both'] ? [0, 0] : o;
 }
+// Stop signs: which streets have to stop where they meet others. For each street piece, bit 0: its street stops at end a, bit 1: at end b.
+// An all-way stop sets it for every street there. stops: [x, y, all-way]; ones: one-way streets as lines in driving order.
+function stopMarks(R, stops, ones) {
+  const road = R.map(r => r.k === 1 || (r.k >= 3 && r.k <= 6)), S_ = new Segs(60), O = new Segs(60), arms = new Map(), all = new Set(), end = new Uint8Array(R.length), out = new Uint8Array(R.length);
+  R.forEach((r, i) => { if (!road[i] || r.a === r.b) return; S_.line(r.P, i); for (const v of [r.a, r.b]) arms.has(v) ? arms.get(v).push(i) : arms.set(v, [i]); }); for (const P of ones) O.line(P);
+  const way = r => { const [x, y, a] = along(r.P, r.L, [.5])[0]; let b = 4, w = 0; O.each(x, y, 4, id => { const s = O.s, d = O.d(id, x, y), c = Math.cos(Math.atan2(s[id * 4 + 3] - s[id * 4 + 1], s[id * 4 + 2] - s[id * 4]) - a); if (d < b && Math.abs(c) > .8) { b = d; w = Math.sign(c); } }); return w; }; // 1 one-way a to b, -1 b to a, 0 both
+  for (const [x, y, every] of stops) {
+    const q = S_.nearest(x, y, 6); if (!q) continue; const i = S_.o[q.id], r = R[i]; let s = 0, best = 1e9, at = 0;
+    for (let j = 1; j < r.P.length; j++) { const [X, Y] = r.P[j - 1], dx = r.P[j][0] - X, dy = r.P[j][1] - Y, l = hyp(dx, dy), t = l ? Math.max(0, Math.min(1, ((x - X) * dx + (y - Y) * dy) / l / l)) : 0, d = hyp(x - X - t * dx, y - Y - t * dy); if (d < best) { best = d; at = s + t * l; } s += l; }
+    const w = way(r), n = v => arms.get(v).length >= 3, ds = [at, s - at], ok = z => ds[z] <= 45 && w !== (z ? -1 : 1); // a sign controls the junction just ahead of it
+    let z = ds[0] <= ds[1] ? 0 : 1; if (!ok(z) || (ok(1 - z) && n(z ? r.a : r.b) && !n(z ? r.b : r.a))) z = 1 - z; if (!ok(z)) continue;
+    const v = z ? r.b : r.a; if (every) all.add(v); else if (ds[z] >= 1.5) end[i] |= 1 << z;
+  }
+  for (const [v, L] of arms) {
+    const bit = i => R[i].a === v ? 1 : 2, comes = i => way(R[i]) !== (R[i].a === v ? 1 : -1), seen = L.some(i => end[i] & bit(i)); if (!seen && !all.has(v)) continue;
+    const inn = L.filter(comes), held = g => { const c = g.filter(comes); return c.length > 0 && c.every(i => end[i] & bit(i)); }, every = all.has(v) || (L.length >= 3 && held(inn));
+    for (const i of L) if (every || held(R[i].n ? L.filter(j => R[j].n === R[i].n) : [i])) out[i] |= bit(i);
+  }
+  return [...out];
+}
 async function build(center, half, opt) {
   const [LA, LO] = center, KX = 111320 * Math.cos(LA * Math.PI / 180), KY = 111132, bbox = [LA - half / KY, LO - half / KX, LA + half / KY, LO + half / KX], P = p => [(p.lon - LO) * KX, (p.lat - LA) * KY];
   const cars = opt.raw ? opt.cars : counts(bbox, opt); let raw = opt.raw; for (const hosts of raw ? [] : opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { raw = await download(bbox, { ...opt, hosts }); if (raw.ways.length) break; }
   const tell = (f, t) => opt.progress?.(f, t); tell(.64, 'Reading the map');
   // areas, water, places
-  const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [], runs = [];
+  const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [], runs = [], stops = [], ones = [];
   for (const e of raw.other) {
     const t = e.tags || {};
     if (e.type === 'node') {
       const [x, y] = P(e); if (Math.abs(x) > half || Math.abs(y) > half) continue;
       if (t.highway === 'traffic_signals' || t.crossing === 'traffic_signals' || t['crossing:signals'] === 'yes') sig.push([x, y]);
+      if (t.highway === 'stop') { stops.push([x, y, t.stop === 'all']); continue; }
       if (t.natural === 'peak') { peaks.push([t.name, Math.round(x), Math.round(y)]); continue; }
       if (t.place) { towns.push(Object.assign([t.name, Math.round(x), Math.round(y), { city: 0, town: 1, village: 2, suburb: 2 }[t.place] ?? 3], { sub: /suburb|neigh/.test(t.place) })); continue; }
       const k = t.amenity || t.tourism || (t.historic ? 'historic' : t.highway === 'trailhead' ? 'trailhead' : ''); if (k) ptsRaw.push([k, t.name || '', x, y, t]); continue;
@@ -176,7 +197,7 @@ async function build(center, half, opt) {
     if (h === 'footway' && /^(sidewalk|crossing|traffic_island|access_aisle)$/.test(ft || '')) { if (ft === 'sidewalk' && !named) sw.line(geo.map(P)); for (const p of geo) swn.add(nd(p)); if (!named) continue; }
     const tr = isTrail(t, h), pts = geo.map(P), g = part(Tg, pts); let k, uns = false; if (!tr && part(Tc, pts) > .3) continue;
     if (h === 'service') { if (t.service && t.service !== 'parking_aisle') continue; serv.push([t, geo.map(nd), g]); continue; }
-    if (CLASS[h]) { k = CLASS[h]; if (k === 6 && t.foot !== 'yes' && t.foot !== 'designated') continue; if (t.motor_vehicle === 'no' || t.motor_vehicle === 'private') k = 0; }
+    if (CLASS[h]) { k = CLASS[h]; if (/^(yes|1|true|-1)$/.test(t.oneway || '')) ones.push(t.oneway === '-1' ? pts.slice().reverse() : pts); if (k === 6 && t.foot !== 'yes' && t.foot !== 'designated') continue; if (t.motor_vehicle === 'no' || t.motor_vehicle === 'private') k = 0; }
     else if (/^(footway|path|cycleway|pedestrian|track|bridleway)$/.test(h)) {
       if (h === 'bridleway' && !tr) continue; k = 0;
       if (!tr) { const sgn = t.bicycle === 'designated' || t.foot === 'designated'; if (g < .4 && !(t.name || sgn)) continue; if (g < .4 && !sgn && part(Tp, pts) > .5) continue; if (h === 'track' && !t.name && !sgn && g < .6) continue; uns = !t.name && !sgn && g < .9; }
@@ -247,6 +268,7 @@ async function build(center, half, opt) {
     const [vd, sh] = traffic(e, k); C.v.push(Math.round(vd / 100)); C.w.push(sh); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
     if (T && t.name) { const key = t.name.replace(/^The /, ''); let a = tr.get(key); if (!a) tr.set(key, a = { L: 0, s: {}, c: 0, S: new Segs(60), m, K: newKind() }); addKind(a.K, t, e.L, t.highway); const l = { 0: 'paved', 2: 'dirt', 3: 'packed gravel' }[sf]; a.L += e.L; a.s[l] = (a.s[l] || 0) + e.L; a.c += Math.abs(el[idn.get(e.c[0])] - el[idn.get(e.c.at(-1))]); a.S.line(e.g); }
   }
+  C.t = stopMarks(E.map((e, i) => ({ a: C.a[i], b: C.b[i], P: e.g, L: e.L, n: C.n[i], k: C.k[i] })), stops, ones);
   const sigS = new Segs(60); for (const [x, y] of sig) sigS.add(x, y, x, y);
   const nodes = { x: use.map(v => Math.round(XY[v][0] * 2)), y: use.map(v => Math.round(XY[v][1] * 2)), e: el.map(v => Math.round(v * 2)), s: use.map(v => (dg.get(v) || 0) >= 3 || ((dg.get(v) || 0) >= 2 && rc.get(v) >= 3 && pth.has(v)) ? sigS.within(XY[v][0], XY[v][1], 28) ? 2 : 1 : 0) };
   // places, trailheads, tracks, drawing layers
@@ -261,7 +283,7 @@ async function build(center, half, opt) {
   const H = half + 1500, near = towns.filter(t => !/historic district/i.test(t[0])).map(t => [t[0], hyp(t[1], t[2]) + [0, 0, 500, 1500][t[3]] - (t[3] === 0 ? 2000 : 0) + (t.sub ? 1e4 : 0)]).sort((a, b) => a[1] - b[1])[0];
   return { graph: { names, nodes, edges: C }, map: { nz: 1, land: [[[-H, -H, H, -H, H, H, -H, H]]], parks: out(green, 8, 3000), closed: out(closed, 8, 4000), lakes: out(water, 7, 5000), parkNames, places, trails, runs, tracks: TR, cars: CT ? COUNTS : 0, towns, peaks, streams: ln([...streams, ...shore], 6), rail: ln(rail, 5), hwy: ln(hwy, 4), origin: [LO, LA, KX, KY], date: new Date().toISOString().slice(0, 10), town: near ? near[0] : '' } };
 }
-if (typeof module !== 'undefined') module.exports = { build, oval, wide, counts, download, simplify, rings, sidesOf, mph };
+if (typeof module !== 'undefined') module.exports = { build, oval, wide, counts, download, simplify, rings, sidesOf, mph, stopMarks };
 else {
   const tile = async u => { const r = await fetch(u); if (!r.ok) throw new Error(r.status); const b = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), c = new OffscreenCanvas(256, 256), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(b, 0, 0); const d = x.getImageData(0, 0, 256, 256).data, o = new Float32Array(65536); for (let i = 0; i < 65536; i++) o[i] = d[i * 4] * 256 + d[i * 4 + 1] + d[i * 4 + 2] / 256 - 32768; return o; };
   onmessage = async ({ data: m }) => { try { if (m.wide) return postMessage({ r: await wide(m.center, m.wide, { fetch: (...a) => fetch(...a) }) }); const r = await build(m.center, m.half, { fetch: (...a) => fetch(...a), tile, progress: (p, t) => postMessage({ p, t }) }); postMessage({ r }); } catch (e) { postMessage({ err: String(e && e.message || e) }); } };

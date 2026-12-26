@@ -12,6 +12,7 @@ class Engine {
     this.q = Uint16Array.from(e.q); this.geo = e.g;
     this.cars = Uint16Array.from(e.v || new Array(M).fill(0)); this.loud = Uint8Array.from(e.z || new Array(M).fill(0)); // vehicles a day, in hundreds
     this.walk = Uint8Array.from(e.h || new Array(M).fill(0)); // sidewalk on the left (bits 0-1) and right (2-3) going a to b: 0 not known, 1 yes, 2 none, 3 across the other half of a divided road
+    this.halt = Uint8Array.from(e.t || new Array(M).fill(0)); // traffic on this street has a stop sign at end a (bit 0), end b (bit 1)
     this.park = Float32Array.from(e.q, v => Math.floor(v / 40) / 9);
     this.water = Float32Array.from(e.q, v => Math.floor(v % 40 / 4) / 9);
     this.fun = Uint8Array.from(e.q, v => v % 4);
@@ -42,6 +43,12 @@ class Engine {
   // What is underfoot: 0 paved path, 1 sidewalk, 2 packed gravel, 3 dirt or rough, 4 road without sidewalk, 5 street, sidewalk not recorded, 6 path, surface not recorded
   ground(i) { const f = this.f[i], k = this.k[i], z = f >> 4 & 3; if (k === 8) return -1; if (k === 0 || k === 7) return f >> 14 & 1 ? 6 : z === 3 ? 2 : z || k === 7 ? 3 : 0; return [1, 5, 4][this.sd(i)]; }
   sd(i) { return this.k[i] >= 1 && this.k[i] <= 6 ? this.f[i] & 3 : 0; }
+  // Cars to expect where the runner crosses street e at node u, in hundreds a day. A real count wins over a guess from the road's class; a stop sign makes it a quiet crossing.
+  traffic(e, u) {
+    if (this.halt[e] >> (this.a[e] === u ? 0 : 1) & 1) return 0; let c = this.cars[e]; const k = this.k[e], fast = this.f[e] >> 13 & 1 ? 60 : 0;
+    if (!c && k >= 4 && this.nm[e]) for (let j = this.off[u]; j < this.off[u + 1]; j++) { const q = this.adj[j]; if (this.nm[q] === this.nm[e]) c = Math.max(c, this.cars[q]); }
+    return Math.max(c || (k >= 5 ? 80 : k === 4 ? 50 : 0), fast);
+  }
   pts(i) {
     let x = this.x[this.a[i]], y = this.y[this.a[i]]; const o = [[x, y]], g = this.geo[i];
     if (g) for (let j = 0; j < g.length; j += 2) o.push([x += g[j] / 2, y += g[j + 1] / 2]);
@@ -248,10 +255,10 @@ class Engine {
     for (const e of E) { const l = this.len[e], k = this.k[e]; park += this.park[e] >= .5 ? l : 0; if (this.f[e] >> 12 & 1) { trail += l; const n = this.names[this.nm[e]]; if (n) tn[n] = (tn[n] || 0) + l; } { const z = this.f[e] >> 4 & 3; if (z === 2) dirt += l; if (z === 3) packed += l; if (this.sd(e) === 2) { nosw += l; if (this.f[e] >> 13 & 1) fast += l; } } water += this.water[e] >= .5 ? l : 0; if (k === 0 || k === 7) off += l; else if (k === 8) ; else if (k <= 2) quiet += l; else if (k >= 4) busy += l; if (this.fun[e] >= 2) fun += l; if (this.loud[e]) loud += l; if (this.fun[e] >= 1) near += l; if ((this.f[e] >> 2 & 3) !== 1 && k !== 8) litU += l; }
     const evs = []; let lights = 0, crossings = 0, last = -99; const visits = new Map(); let selfCross = 0;
     // Which roads the runner really crosses, given the side of each street they are on (see sides()).
-    const sigs = [], xings = [], crossed = this.sides(E, nodes), busyOf = e => { const k = this.k[e]; return Math.max(this.cars[e], k >= 5 ? 80 : k === 4 ? 50 : 0, this.f[e] >> 13 & 1 ? 60 : 0); };
+    const sigs = [], xings = [], crossed = this.sides(E, nodes);
     for (let i = 1; i < nodes.length - 1; i++) { const u = nodes[i], d = cum[at[i]];
       if (visits.has(u) && E[i - 1] !== E[visits.get(u)] && !E.slice(0, i - 1).includes(E[i])) selfCross++; visits.set(u, i);
-      const X = crossed[i]; if (!X || !X.length) continue; let best = X[0], sc = -1, top = 0; for (const e of X) { const v = busyOf(e); if (v > sc) { sc = v; best = e; } top = Math.max(top, this.k[e]); }
+      const X = crossed[i]; if (!X || !X.length) continue; let best = X[0], sc = -1, top = 0; for (const e of X) { const v = this.traffic(e, u); if (v > sc) { sc = v; best = e; } top = Math.max(top, this.k[e]); }
       const lit = this.sig[u] === 2, name = this.names[this.nm[best]] || '';
       if (d - last > 35) { if (lit) { lights++; last = d; evs.push([d, 2]); sigs.push({ d, x: this.x[u], y: this.y[u], name }); } else if (top >= 3 || this.sig[u] === 1) { crossings++; last = d; evs.push([d, 1]); } }
       if (sc >= 50 && (!xings.length || d - xings[xings.length - 1].d > 60)) xings.push({ d, x: this.x[u], y: this.y[u], name: name || 'a main road', cars: this.cars[best] * 100, ...(() => { let light = lit, mark = this.sig[u] === 1; let far = 0; if (!light) { const R = this.k[E[i - 1]] >= 1 || this.k[E[i]] >= 1 ? 90 : 45; let bd = 1e9; this.near(this.x[u], this.y[u], R, (v, d) => { if (this.sig[v] === 2) bd = Math.min(bd, d); else if (this.sig[v] === 1 && d <= 30) mark = true; }); if (bd < 1e9) { light = true; if (bd > 30) far = Math.round(bd / 5) * 5; } } const k = this.k[best], fast = this.f[best] >> 13 & 1, c = this.cars[best] * 100; return { light, far, mark, k, fast, i, risk: light ? 0 : fast || (c ? c >= 10000 : k >= 5) ? 2 : 1 }; })() }); }
@@ -289,7 +296,7 @@ class Engine {
   // the side that crosses the fewest (and quietest) roads, staying where a sidewalk is mapped. Returns, per route node, the roads crossed there.
   sides(E, nodes, force) {
     const n = E.length, sided = e => { const k = this.k[e]; return k === 1 || k >= 3 && k <= 6; }, INF = 1e9;
-    const wt = (e, u) => { const k = this.k[e]; if (!sided(e)) return k === 2 ? .05 : 0; const v = Math.max(this.cars[e], k >= 5 ? 80 : k === 4 ? 50 : 0, this.f[e] >> 13 & 1 ? 60 : 0); return (1 + v / 40) * (this.sig[u] === 2 || k === 1 ? 1 : this.sig[u] === 1 ? 1.5 : 2.5); };
+    const wt = (e, u) => { const k = this.k[e]; if (!sided(e)) return k === 2 ? .05 : 0; const v = this.traffic(e, u); return (1 + v / 40) * (this.sig[u] === 2 || k === 1 ? 1 : this.sig[u] === 1 ? 1.5 : 2.5); };
     // cost and list of roads crossed going from edge a (side sa) to edge b (side sb) around node u
     const turn = (u, a, b, sa, sb, list) => {
       const ed = []; for (let j = this.off[u]; j < this.off[u + 1]; j++) { const e = this.adj[j]; if (this.a[e] === this.b[e]) continue; ed.push([this.a[e] === u ? this.ha[e] : this.hb[e], e]); }
@@ -304,8 +311,10 @@ class Engine {
     };
     // running on a side with no sidewalk while the other side has one costs more the longer it lasts (a side nobody has mapped only breaks ties); side 0 is left of travel, 1 right
     const off = (i, s) => { const e = E[i]; if (!sided(e)) return 0; const h = this.walk[e], flip = this.a[e] !== nodes[i], L = h & 3, R = h >> 2, me = (s === 1) !== flip ? R : L, other = (s === 1) !== flip ? L : R; return !(other & 1) || me & 1 ? 0 : this.len[e] * (me === 2 ? .06 : .0002); };
+    // changing sides while staying on a street belongs at a light or where the route turns off, not at some corner on the way
+    const swap = (i, u, sa, sb) => sa !== sb && this.sig[u] !== 2 && sided(E[i]) && this.nm[E[i]] && this.nm[E[i]] === this.nm[E[i - 1]] ? 3 : 0;
     const cost = n ? [[off(0, 0), off(0, 1)]] : [[0, 0]], back = [];
-    for (let i = 1; i < n; i++) { const u = nodes[i], c = [INF, INF], bk = [0, 0]; for (let sb = 0; sb < 2; sb++) for (let sa = 0; sa < 2; sa++) { const v = cost[i - 1][sa] + turn(u, E[i - 1], E[i], sa, sb); if (v < c[sb]) { c[sb] = v; bk[sb] = sa; } } c[0] += off(i, 0); c[1] += off(i, 1); cost.push(c); back.push(bk); }
+    for (let i = 1; i < n; i++) { const u = nodes[i], c = [INF, INF], bk = [0, 0]; for (let sb = 0; sb < 2; sb++) for (let sa = 0; sa < 2; sa++) { const v = cost[i - 1][sa] + turn(u, E[i - 1], E[i], sa, sb) + swap(i, u, sa, sb); if (v < c[sb]) { c[sb] = v; bk[sb] = sa; } } c[0] += off(i, 0); c[1] += off(i, 1); cost.push(c); back.push(bk); }
     const side = force || new Uint8Array(n); if (n && !force) { side[n - 1] = cost[n - 1][1] < cost[n - 1][0] ? 1 : 0; for (let i = n - 1; i > 0; i--) side[i - 1] = back[i - 1][side[i]]; }
     const out = new Array(n + 1); for (let i = 1; i < n; i++) out[i] = turn(nodes[i], E[i - 1], E[i], side[i - 1], side[i], true); out.side = side; return out;
   }

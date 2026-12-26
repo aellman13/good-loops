@@ -2,7 +2,7 @@
 
 Running route planner for Brooklyn, Kingston and Tarrytown, New York.
 
-- `app/`: the app as it runs inside Claude. Don't edit it here; copy new versions in.
+- `app/`: the base app and the maps of the three built towns. It started as a copy of the app inside Claude, but `engine.js` and the `graph*.json` files are now newer here, so don't copy older versions over them.
 - `web/`: what the website adds. `builder.js` makes a map for any place on the phone; `places.js` picks or fetches the map for where you are; `photos.js` is Street View; `mapillary-key.txt` is the Mapillary client token (public by design); `route.js` is the route screen; `directions.js` makes the Google Maps links; `drive.js` finds trails within a drive; `trips.js` is trips; `workouts.js` reads planned workouts from intervals.icu with a key kept on the phone, and `spots.js` adds the hill, fast-path and track finder to the route engine, with long runs that have fast miles in `long.js`; `layers.js` is the layers button: trails, tracks, water, bathrooms, parking and hills drawn on the map; `tracks.js` puts running track laps on the map, with `tracks.json` for the three built towns; `picks.json` holds routes that runners recommend (who, why, sources, and points along the way), `picked.js` traces them onto the map and `picks.js` mixes them into the results; `extra.js` is location, following a route, map styles and Commons photos.
 - `web/streetview-key.txt`: Google Maps Embed key. Public by design, and only works on this site's address.
 - `docs/`: the built site that GitHub Pages serves. Never edit by hand.
