@@ -53,7 +53,7 @@ const SECS = {
   work: ['Workout', r => workBox(r)],
   hills: ['Terrain and hills', r => `<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg><ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', r => dl2(company(r))],
-  photos: ['Photos', r => `${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}<div id="webpics"></div>`],
+  photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
   dirs: ['Directions', r => `${spokenRow(r)}<h2>Turns</h2><ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
   cond: ['Conditions', (r, la, lo) => dl2(cond(r, new Date(Date.now() + r.miles * S.pace * 6e4), sun())) + `<p><a href="https://forecast.weather.gov/MapClick.php?lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}">Live forecast</a></p>`],

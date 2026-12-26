@@ -71,22 +71,76 @@ async function setStyle(k, quiet) {
 }
 mapBtn.onclick = () => { if (!G) return; const o = ['', 'streets', 'photo']; setStyle(o[(o.indexOf(web) + 1) % 3]); };
 new ResizeObserver(() => gmapGL?.resize()).observe($('#map'));
-// ---- photos near the route, from Wikimedia Commons. Loaded by the phone when the section is reached, never stored.
+// ---- photos along the route, from Wikimedia Commons. Loaded by the phone when the section is reached, never stored.
+// Two searches: photos taken near points along the route, and, on a named trail, photos that name the trail.
+// Each photo is placed at the mile it was taken, so the strip reads from the start to the far end.
 const picCache = new Map(), plain = h => new DOMParser().parseFromString(String(h || ''), 'text/html').body.textContent.trim().replace(/\s+/g, ' '), https = u => /^https:\/\//.test(u || '') ? u : '';
-function near(la, lo) {
-  const k = la.toFixed(3) + ',' + lo.toFixed(3); if (picCache.has(k)) return picCache.get(k);
-  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'geosearch', ggscoord: la.toFixed(5) + '|' + lo.toFixed(5), ggsradius: 300, ggslimit: 8, ggsnamespace: 6, prop: 'imageinfo', iiprop: 'url|mime|extmetadata', iiurlwidth: 480, iiextmetadatafilter: 'Artist|LicenseShortName|DateTimeOriginal' });
-  const p = fetch('https://commons.wikimedia.org/w/api.php?' + q).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index).map(g => ({ t: g.title.replace(/^File:|\.\w+$/g, ''), i: g.imageinfo?.[0] })).filter(g => g.i && /jpe?g|png|webp/.test(g.i.mime) && https(g.i.thumburl) && https(g.i.descriptionurl)));
+function commons(k, gen) {
+  if (picCache.has(k)) return picCache.get(k);
+  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...gen, prop: 'imageinfo|coordinates', colimit: 50, coprimary: 'primary', iiprop: 'url|mime|size|extmetadata', iiurlwidth: 800, iiextmetadatafilter: 'Artist|LicenseShortName|DateTimeOriginal' });
+  const p = fetch('https://commons.wikimedia.org/w/api.php?' + q).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index).map(g => ({ t: g.title.replace(/^File:|\.\w+$/g, ''), i: g.imageinfo?.[0], c: g.coordinates?.[0] }))
+    .filter(g => g.i && /jpe?g/.test(g.i.mime) && !(g.i.width < 500) && https(g.i.thumburl) && https(g.i.descriptionurl) && !/\b(map|logo|diagram|plan|sign|plaque|marker)\b/i.test(g.t)));
   p.catch(() => picCache.delete(k)); picCache.set(k, p); return p;
 }
-async function photos(r) {
-  const el = $('#webpics'); if (!el) return; el.dataset.on = 1; const seen = new Set(), out = [];
-  try { for (const [d, w] of spots(r)) { const [x, y] = at(r, d), [la, lo] = ll(x, y); for (const g of (await near(la, lo)).slice(0, 4)) { if (seen.has(g.t) || out.length > 11) continue; seen.add(g.t); out.push([d, g]); } } } catch { if (!out.length) { if (el.isConnected) el.innerHTML = '<p class="dim">Photos didn’t load. The links below still work.</p>'; return; } }
-  if (!el.isConnected) return;
-  el.innerHTML = out.length ? `<div class="pics">${out.map(([d, g]) => { const m = g.i.extmetadata || {}, by = plain(m.Artist?.value).slice(0, 40), y = (plain(m.DateTimeOriginal?.value).match(/\b(19|20)\d\d\b/) || [])[0]; return `<a href="${esc(g.i.descriptionurl)}" target="_blank" rel="noopener"><img loading="lazy" src="${esc(g.i.thumburl)}" alt="${esc(g.t)}"><b>Near mile ${(d / MI).toFixed(1)}${y ? ', ' + y : ''}</b><span>${esc([by, plain(m.LicenseShortName?.value)].filter(Boolean).join(', '))}</span></a>`; }).join('')}</div>` : canSV() ? '' : '<p class="dim">No public photos near this route yet.</p>';
+const near = (la, lo) => commons(la.toFixed(3) + ',' + lo.toFixed(3), { generator: 'geosearch', ggscoord: la.toFixed(5) + '|' + lo.toFixed(5), ggsradius: 400, ggslimit: 12, ggsnamespace: 6 });
+const named = n => commons('n:' + n, { generator: 'search', gsrsearch: `"${n}"`, gsrnamespace: 6, gsrlimit: 20 });
+const pause = ms => new Promise(f => setTimeout(f, ms));
+// Finds the photos for a route once. Each is [metres along the route or null, photo]. onMore runs as they arrive.
+const picJobs = new WeakMap();
+function findPics(r, onMore = () => { }) {
+  const had = picJobs.get(r); if (had) { had.on.push(onMore); onMore(had); return had.p; }
+  const T = (r.cum ||= cumul(r.P)).at(-1), far = r.ob ? T / 2 : T, trail = r.trail > .3 && r.trailName && !/^unnamed/i.test(r.trailName) ? r.trailName.replace(/^The /, '') : '';
+  const line = []; for (let d = 0; d <= far; d += 40) line.push([d, ...at(r, d)]);
+  const place = g => { if (!g.c) return null; const [x, y] = toXY(g.c.lat, g.c.lon); let b = [1e9, 0]; for (const [d, px, py] of line) { const h = Math.hypot(px - x, py - y); if (h < b[0]) b = [h, d]; } return b; };
+  const job = { out: [], trail, far, done: false, failed: false, on: [onMore] }, seen = new Set(), add = (g, lim) => { if (seen.has(g.t)) return; const w = place(g); if (w && w[0] > lim) return; seen.add(g.t); job.out.push([w ? w[1] : null, g]); }, tell = () => { job.out.sort((a, b) => (a[0] ?? 1e9) - (b[0] ?? 1e9)); job.on.forEach(f => f(job)); };
+  job.p = (async () => {
+    try {
+      if (trail) { for (const g of await named(trail)) add(g, 500); tell(); }
+      const n = Math.max(2, Math.min(8, Math.round(far / (.6 * MI)) + 1));
+      for (let i = 0; i < n; i++) { const [la, lo] = ll(...at(r, far * i / (n - 1))), k = job.out.length; if (i) await pause(250); for (const g of (await near(la, lo)).slice(0, trail ? 12 : 4)) add(g, 400); if (job.out.length > k) tell(); }
+    } catch { job.failed = !job.out.length; if (job.failed) picJobs.delete(r); }
+    job.done = true; tell(); return job;
+  })();
+  picJobs.set(r, job); return job.p;
 }
+const picCap = ([d, g]) => { const m = g.i.extmetadata || {}, y = (plain(m.DateTimeOriginal?.value).match(/\b(19|20)\d\d\b/) || [])[0]; return [(d == null ? 'On this trail' : 'Mile ' + (d / MI).toFixed(1)) + (y ? ', ' + y : ''), [plain(m.Artist?.value).slice(0, 40), plain(m.LicenseShortName?.value)].filter(Boolean).join(', ')]; };
+// At most 16, spread along the route: one from each stretch first, so a cluster at the start can't crowd out the far end.
+const picList = job => { const P = job.out.filter(z => z[0] != null), far = job.far || 1, pick = new Set(); for (let pass = 0; pass < 3 && pick.size < 12; pass++) { const got = new Set(); for (const z of P) { const b = Math.min(11, Math.floor(z[0] / far * 12)); if (!got.has(b) && !pick.has(z) && pick.size < 12) { got.add(b); pick.add(z); } } } return [...P.filter(z => pick.has(z)), ...job.out.filter(z => z[0] == null).slice(0, 4)]; };
+// The strip of photos on the route page, in mile order. Tapping one opens it large.
+function photos(r) {
+  const el = $('#webpics'); if (!el) return; el.dataset.on = 1;
+  findPics(r, job => { if (!el.isConnected || R() !== r) return; const L = picList(job), more = job.trail ? `<p><a href="https://www.google.com/search?tbm=isch&q=${encodeURIComponent(job.trail)}" target="_blank" rel="noopener">More photos of ${esc(job.trail)}</a></p>` : '';
+    el.innerHTML = L.length ? `<div class="pics">${L.map((z, i) => { const [a, b] = picCap(z); return `<a href="${esc(z[1].i.descriptionurl)}" data-pic="${i}"><img loading="lazy" src="${esc(z[1].i.thumburl)}" alt="${esc(z[1].t)}"><b>${esc(a)}</b><span>${esc(b)}</span></a>`; }).join('')}</div>${more}` : job.failed ? '<p class="dim">Photos didn’t load. The links below still work.</p>' : !job.done ? '<p class="dim">Looking for photos…</p>' : job.trail ? `<p class="dim">No public photos of this stretch yet.</p>${more}` : canSV() ? '' : '<p class="dim">No public photos near this route yet.</p>'; });
+}
+// ---- photo spots on the map: a small round photo where each was taken, and a dot for each Street View spot. A tap opens it large.
+let pins = [], pinsOf = null, pinHits = [];
+function setPins(r, job) {
+  if (R() !== r) return; const old = new Map(pins.map(p => [p.k, p]));
+  pins = [...picList(job).map((z, i) => ({ k: 'p' + z[1].t, d: z[0], pic: i, z })).filter(p => p.d != null), ...svSpots(r).map(z => ({ k: 's' + z[0], d: z[0], sv: z }))].map(p => Object.assign(old.get(p.k) || p, { pic: p.pic })).sort((a, b) => a.d - b.d);
+  for (const p of pins) { [p.x, p.y] = p.sv ? toXY(+p.sv[2], +p.sv[3]) : at(r, p.d); if (p.z && !p.img) { p.img = new Image(); p.img.onload = () => draw(); p.img.src = p.z[1].i.thumburl; } }
+  pinsOf = r; draw();
+}
+function drawPics() {
+  pinHits = []; if (screen !== 'detail' || pinsOf !== R() || edit) return;
+  // photos first so they win the room, then Street View dots where there is space
+  for (const p of [...pins.filter(p => p.z), ...pins.filter(p => p.sv)]) {
+    const X = sx(p.x), Y = sy(p.y), rad = p.z ? 17 : 11; if (X < -20 || Y < -20 || X > vw + 20 || Y > vh + 20 || pinHits.some(h => Math.hypot(h[0] - X, h[1] - Y) < h[2] + rad + 3)) continue; pinHits.push([X, Y, rad, p]);
+    cx.save(); cx.beginPath(); cx.arc(X, Y, rad, 0, 7); cx.fillStyle = p.z ? '#fff' : '#13201b'; cx.shadowColor = 'rgba(0,0,0,.35)'; cx.shadowBlur = 5; cx.fill(); cx.shadowBlur = 0;
+    if (p.z && p.img?.complete && p.img.naturalWidth) { cx.clip(); const w = p.img.naturalWidth, h = p.img.naturalHeight, s = Math.min(w, h); cx.drawImage(p.img, (w - s) / 2, (h - s) / 2, s, s, X - rad, Y - rad, rad * 2, rad * 2); }
+    cx.restore(); cx.beginPath(); cx.arc(X, Y, rad, 0, 7); cx.lineWidth = 2.5; cx.strokeStyle = '#fff'; cx.stroke();
+    if (p.sv) { cx.beginPath(); cx.arc(X, Y - 2.5, 3, 0, 7); cx.moveTo(X - 5, Y + 6.5); cx.quadraticCurveTo(X, Y - 1.5, X + 5, Y + 6.5); cx.fillStyle = '#fff'; cx.fill(); }
+  }
+}
+// p is the tapped point on the screen. True when it opened a photo or a Street View spot.
+function pinTap(p) { const h = pinHits.map(h => [Math.hypot(h[0] - p[0], h[1] - p[1]) - h[2], h[3]]).sort((a, b) => a[0] - b[0])[0]; if (!h || h[0] > 9) return false; h[1].sv ? openSV(+h[1].sv[2], +h[1].sv[3], +h[1].sv[4], `Mile ${(h[1].d / MI).toFixed(1)}: ${h[1].sv[1]}`) : openPic(h[1].pic); return true; }
+function openPic(i) {
+  const job = picJobs.get(R()), L = job ? picList(job) : [], z = L[i]; if (!z) return; const el = $('#sv'), [a, b] = picCap(z);
+  el.innerHTML = `<div class="svbar"><b>${esc(a)}</b><button class="x" aria-label="Close">×</button></div><div class="bigpic"><img src="${esc(z[1].i.thumburl)}" alt="${esc(z[1].t)}"></div><div class="piccap"><button class="alt" data-go="${i - 1}" ${i ? '' : 'disabled'} aria-label="Previous photo">‹</button><a href="${esc(z[1].i.descriptionurl)}" target="_blank" rel="noopener">${esc(b || 'Wikimedia Commons')}</a><button class="alt" data-go="${i + 1}" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Next photo">›</button></div>`;
+  el.hidden = false; el.querySelector('.x').onclick = () => { el.hidden = true; el.innerHTML = ''; }; el.querySelectorAll('[data-go]').forEach(q => q.onclick = () => openPic(+q.dataset.go));
+}
+view.addEventListener('click', e => { const a = e.target.closest('[data-pic]'); if (!a || e.metaKey || e.ctrlKey) return; e.preventDefault(); openPic(+a.dataset.pic); });
 const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.dataset.on && R()) photos(R()); }, { root: $('#sheet'), rootMargin: '200px' });
-new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); follow(); }).observe(view, { childList: true });
+new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => setPins(r, job)); } follow(); }).observe(view, { childList: true });
 // ---- saved items live in this browser only, so they can be carried to another device as a file
 async function backup() { const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
 function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }
