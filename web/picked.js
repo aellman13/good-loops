@@ -21,7 +21,7 @@ Object.assign(Engine.prototype, {
       for (let i = 1; i < legs.length; i++) if (legs[i] === legs[i - 1]) { let n = 1; while (i - 1 - n >= 0 && i + n < legs.length && legs[i - 1 - n] === legs[i + n]) n++; if (this.L(legs.slice(i, i + n)) < 250) { legs.splice(i - n, 2 * n); i = Math.max(0, i - n - 1); } }
       this.lo = lo; const L = this.L(legs); if (good && Math.abs(L / MI - p.mi) <= Math.max(.15, p.mi * .1)) c[p.id] = { E: legs, L, s: first };
     }
-    this.w = w0; this.turnCost = tc; this.setPrefs(base); return c[p.id];
+    this.w = w0; this.turnCost = tc; this.setPrefs(base); return c[p.id] = this.neat(c[p.id], p);
   },
   // The junction within 15 m of a point, or else the piece of street or path nearest to it, within 60 m.
   onLine(q) {

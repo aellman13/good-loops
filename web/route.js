@@ -73,7 +73,7 @@ function detail() {
   else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="txt" data-sec="">Back</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
   else {
     const k = r.wk, tg = tags(r);
-    view.innerHTML = `<div class="rt"><div class="row sp"><h1>${r.name ? esc(r.name) : esc(label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
+    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>

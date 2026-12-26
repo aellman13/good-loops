@@ -269,7 +269,7 @@ const clamp = v => Math.max(0, Math.min(1, v)), cap = t => t[0].toUpperCase() + 
 const und = (r, i) => r.under.reduce((a, z) => a + (z[0] === i ? z[2] - z[1] : 0), 0), share = (r, w) => r.under.reduce((a, z) => a + w[z[0]] * (z[2] - z[1]), 0) / r.cum.at(-1);
 const match = r => r.sc == null ? null : Math.max(5, Math.min(99, Math.round(100 - (r.sc - .3) * 55)));
 function rate(r) { const m = r.miles; return [['Away from cars', share(r, [1, .65, 1, 1, 0, .35, 1])], ['Good footing', share(r, [1, 1, .85, .4, .6, .8, .5])], ['Few stops', clamp(1 - (r.lights * 1.5 + r.crossings * .5) / m / 8)], ['Scenery', clamp(Math.max(r.park, r.water) * .75 + Math.min(r.park, r.water) * .35 + r.trail * .2)], ['Flat', clamp(1 - (r.climb / m - 20) / 130)], ['Easy to follow', clamp(1 - r.turns.length / m / 4)]].map(([n, v]) => [n, Math.round(v * 10)]); }
-const label = (r, i) => r.lapName || r.trailOf || PICK[r.pick]?.n || r.trailName && r.trail > .4 && r.trailName.replace(/^The /, '') || r.top[0] || 'Route ' + (i + 1);
+
 function results() {
   if (R()?.wk) return workResults();
   const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Miles', r => r.miles.toFixed(1)], ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', r => r.lights || 'None'], ['Crossings', crossCell], ['On trail', r => pc(r.trail)], ['Stops per mile', r => ((r.lights + r.crossings) / r.miles).toFixed(1)], ['No sidewalk', r => r.nosw > 25 ? mi(r.nosw) : 'None'], ['Loud', r => r.loud > .05 ? pc(r.loud) : 'No']], r0 = R();
@@ -740,7 +740,7 @@ function detail() {
   else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="txt" data-sec="">Back</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
   else {
     const k = r.wk, tg = tags(r);
-    view.innerHTML = `<div class="rt"><div class="row sp"><h1>${r.name ? esc(r.name) : esc(label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
+    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>
@@ -801,7 +801,39 @@ function shortTable() {
   const C = [['Match', r => match(r) ?? 0, 1, 5, r => match(r) ?? '–'], ['Miles', r => r.miles, 0, 0, r => r.miles.toFixed(1)], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins || 0, 0, 0, r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Climb', r => r.climb, 0, 0, r => Math.round(r.climb) + ' ft'], ['Stops a mile', stopsPer, -1, 1, r => stopsPer(r) < .05 ? '0' : stopsPer(r).toFixed(1)]];
   // green and amber only where the routes really differ
   const tone = ([n, v, g, t], r) => { const V = routes.map(v), hi = Math.max(...V), lo = Math.min(...V), d = (g > 0 ? hi - v(r) : v(r) - lo) / (hi - lo); return !g || hi - lo < t ? '' : d <= .12 ? 'ok' : d >= .88 ? 'bad' : ''; };
-  const seen = WAYS.filter((_, i) => routes.some(r => wayLen(r, i) > 25)); return `<p class="wkey">${seen.map(w => `<span>${sq(w[1])}${{ 'Sidewalk unknown': 'Unknown', 'In the street': 'Street' }[w[0]] || w[0]}</span>`).join('')}${routes.some(r => crowds(r).length) ? `<span><i class="sq thin" style="background:${CROWD}"></i>Likely crowded</span>` : ''}</p><table class="cmp"><thead><tr>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}</tr></thead>${routes.map((r, i) => { const c = carNote(r), w = crowdLen(r), s = [...(shutDark(r) ? [[0, 'Closes at sunset', 'bad']] : []), ...(c ? [[0, c, 'bad']] : []), ...(w > 250 ? [[0, `Likely crowded for ${mi(w)}`, 'bad']] : [])]; const known = r.trail > .3 && short(r.trailName)?.[3]; if (w <= 250 && known && known !== 'Crowds unknown') s.push([0, known, 'bad']); if (s.length < 2) { const z = standout(r); if (z) s.push(z); } s.length = Math.min(2, s.length); const on = i === sel ? 'on' : ''; return `<tbody class="${on}"><tr><td colspan="${C.length}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(label(r, i))}${PICK[r.pick] ? ', recommended by runners' : ''}${s.map(z => ', ' + esc(z[1])).join('')}"><i>${i + 1}</i><span><b>${esc(label(r, i))}</b>${recIcon(r)}${s.map(z => `<small class="${z[2]}">${esc(z[1])}</small>`).join('')}</span></button></td></tr><tr>${C.map(c => `<td data-r="${i}" class="${tone(c, r)}">${c[4](r)}</td>`).join('')}</tr><tr><td colspan="${C.length}" data-r="${i}"><div class="ways">${strip(r)}<span>${waysIn(r).map(([k, l]) => `<span>${sq(WAYS[k][1])}${wayPct(r, l)}</span>`).join('')}</span></div></td></tr></tbody>`; }).join('')}</table>`;
+  const seen = WAYS.filter((_, i) => routes.some(r => wayLen(r, i) > 25)); return `<p class="wkey">${seen.map(w => `<span>${sq(w[1])}${{ 'Sidewalk unknown': 'Unknown', 'In the street': 'Street' }[w[0]] || w[0]}</span>`).join('')}${routes.some(r => crowds(r).length) ? `<span><i class="sq thin" style="background:${CROWD}"></i>Likely crowded</span>` : ''}</p><table class="cmp"><thead><tr>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}</tr></thead>${routes.map((r, i) => { const c = carNote(r), w = crowdLen(r), s = [...(shutDark(r) ? [[0, 'Closes at sunset', 'bad']] : []), ...(c ? [[0, c, 'bad']] : []), ...(w > 250 ? [[0, `Likely crowded for ${mi(w)}`, 'bad']] : [])]; const known = r.trail > .3 && short(r.trailName)?.[3]; if (w <= 250 && known && known !== 'Crowds unknown') s.push([0, known, 'bad']); const low = lowWhy(r); if (low) s.splice(shutDark(r) ? 1 : 0, 0, [0, low, 'bad']); if (s.length < 2 && !low) { const z = standout(r); if (z) s.push(z); } s.length = Math.min(2, s.length); const on = i === sel ? 'on' : ''; return `<tbody class="${on}"><tr><td colspan="${C.length}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(label(r, i))}${PICK[r.pick] ? ', recommended by runners' : ''}${s.map(z => ', ' + esc(z[1])).join('')}"><i>${i + 1}</i><span><b>${esc(label(r, i))}</b>${recIcon(r)}${s.map(z => `<small class="${z[2]}">${esc(z[1])}</small>`).join('')}</span></button></td></tr><tr>${C.map(c => `<td data-r="${i}" class="${tone(c, r)}">${c[4](r)}</td>`).join('')}</tr><tr><td colspan="${C.length}" data-r="${i}"><div class="ways">${strip(r)}<span>${waysIn(r).map(([k, l]) => `<span>${sq(WAYS[k][1])}${wayPct(r, l)}</span>`).join('')}</span></div></td></tr></tbody>`; }).join('')}</table>`;
+}
+// ---- website only: names that say where a route goes and what shape it is, and never the same name twice in one list.
+// What the route runs through, longest first: parks, then named trails outside them, then neighborhoods.
+function areasOf(r) {
+  const A = {}, q = G.edges.q, f = G.edges.f, nm = G.edges.n, big = (M.parkNames || []).filter(p => !p[4] && p[3] > 40000 && !/Cemetery|Golf|Estuarine/.test(p[0])).map(p => ({ n: p[0], x: p[1], y: p[2], r: Math.sqrt(p[3] / Math.PI) })), add = (n, l, k, p) => { const a = A[n] ||= { n, l: 0, k, far: p }; a.l += l; };
+  r.E.forEach((e, i) => { const l = r.cum[r.at[i + 1]] - r.cum[r.at[i]], p = r.P[(r.at[i] + r.at[i + 1]) >> 1], t = f[e] >> 12 & 1 ? (G.names[nm[e]] || '').replace(/^The /, '') : ''; let b = null, bd = 1.45;
+    if (q[e] / 40 >= 4) for (const z of big) { const d = Math.hypot(z.x - p[0], z.y - p[1]) / z.r; if (d < bd) { bd = d; b = z; } }
+    if (b && !/Trail|Aqueduct|Greenway|Path$|Boardwalk/.test(t)) add(b.n, l, 'park', p); else if (t) add(t, l, 'trail', p); else add(homeTown(...p), l, 'town', p); });
+  return Object.values(A).sort((a, b) => b.l - a.l);
+}
+function routeName(r) {
+  const T = r.cum.at(-1), A = areasOf(r), L = A.filter(a => a.k !== 'town'), s = r.P[0], F = r.P.reduce((b, p) => Math.hypot(p[0] - s[0], p[1] - s[1]) > Math.hypot(b[0] - s[0], b[1] - s[1]) ? p : b, s), far = homeTown(...F), home = homeTown(...s);
+  const main = L[0]?.l > T * .22 ? L[0] : null, has = n => n === home || main && (main.n.includes(n) || n.includes(main.n)), clip = n => n.replace(/ State Park| County Park/, ' Park');
+  if (!main) { const on = r.top[0], w = A[0]?.n; return r.ob ? `${on || w || 'Route'} out and back` : far !== home ? `${home} to ${far} loop` : on ? `${far} loop by ${on}` : `${far} loop`; }
+  if (main.l > T * .7) return `${clip(main.n)} ${r.ob ? 'out and back' : 'loop'}`;
+  const two = L.find(a => a !== main && a.l > T * .18), also = two ? two.n : A.find(a => a.k === 'town' && a.n === far && a.l > T * .08 && !has(a.n))?.n || A.find(a => a.k === 'town' && a.l > T * .15 && !has(a.n))?.n;
+  // the title has room for one line, so the second place goes first, then the shape
+  const one = clip(main.n), both = also && `${one} and ${clip(also)}`, fits = n => n && n.length <= 36; if (!r.ob) return fits(both) ? both : `${one} loop`;
+  return fits(both && both + ', out and back') ? both + ', out and back' : `${one} out and back`;
+}
+const ownName = r => r.lapName || r.trailOf || PICK[r.pick] && PICK[r.pick].n + (PICK[r.pick].kind === 'laps' && r.laps > 1 ? `, ${r.laps} laps` : ''), nameOf = r => ownName(r) || (r.nick ||= routeName(r));
+// Two routes with one name: say which street or trail only this one uses, or else which way it heads.
+function label(r, i) {
+  const n = nameOf(r), twins = ownName(r) ? [] : routes.filter(q => q !== r && nameOf(q) === n); if (!twins.length || !routes.includes(r)) return n;
+  const only = r.top.find(t => !n.includes(t.replace(/^The /, '')) && !twins.some(q => q.top.includes(t))); if (only) return `${n} by ${only}`;
+  const way = q => { let x = 0, y = 0; for (const p of q.P) { x += p[0] - q.P[0][0]; y += p[1] - q.P[0][1]; } return ['east', 'north', 'west', 'south'][Math.round(Math.atan2(y, x) / Math.PI * 2 + 4) % 4]; }, w = way(r);
+  return twins.every(q => way(q) !== w) ? `${n}, ${w} side` : `${n}, ${r.miles.toFixed(1)} mi${twins.some(q => q.miles.toFixed(1) === r.miles.toFixed(1)) ? ` (${i + 1})` : ''}`;
+}
+// Why a route that runners recommend still scores low here.
+function lowWhy(r) {
+  if (!PICK[r.pick] || (match(r) ?? 99) >= 50) return ''; const s = stopsPer(r), t = r.turns.length / r.miles, up = r.climb / r.miles;
+  return [[s / 2.5, `${Math.round(s)} stops a mile`], [r.loud / .3, pc(r.loud) + ' beside a highway'], [t / 3.5, `${Math.round(t)} turns a mile`], [up / 90, 'Hilly'], [r.dirt / .4, 'Rough footing'], [(r.mins || 0) / 20, `${r.mins} min drive`], [.4, r.ob ? 'Same way back' : 'Mostly on streets']].sort((a, b) => b[0] - a[0])[0][1];
 }
 // ---- website only: spoken directions. Google Maps picks its own way between stops, so the stops are
 // placed where its shortest walk would leave the planned route. Its links take at most nine.
@@ -1275,6 +1307,8 @@ function mixRecs(rec) {
     if (!same && add.length < 2 && drivenCost(q) < 1.65) { const r = take(q, q); r.sc = drivenCost(q); add.push(r); same = true; } if (same) done.add(q.pick); // below about 25 match it isn't worth showing
   }
   routes = [...routes, ...add].sort((a, b) => a.sc - b.sc);
+  // laps of one park from two starts are one choice: keep the nearer start
+  routes = routes.filter((r, i) => !r.lapName && PICK[r.pick]?.kind !== 'laps' || !routes.some((q, j) => q !== r && nameOf(q) === nameOf(r) && ((q.mins || 0) < (r.mins || 0) || (q.mins || 0) === (r.mins || 0) && j < i)));
 }
 const recNote = () => routes.some(r => PICK[r.pick]) ? `<p class="dim recn">${recIcon(routes.find(r => PICK[r.pick]))} Recommended by local runners, a club or a running guide</p>` : '';
 const recRow = r => PICK[r.pick] ? ` <button class="rec" data-sec="pick" aria-label="Why runners recommend this route">${recIcon(r, '')}Runners’ pick</button>` : '';

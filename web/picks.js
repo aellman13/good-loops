@@ -19,6 +19,8 @@ function mixRecs(rec) {
     if (!same && add.length < 2 && drivenCost(q) < 1.65) { const r = take(q, q); r.sc = drivenCost(q); add.push(r); same = true; } if (same) done.add(q.pick); // below about 25 match it isn't worth showing
   }
   routes = [...routes, ...add].sort((a, b) => a.sc - b.sc);
+  // laps of one park from two starts are one choice: keep the nearer start
+  routes = routes.filter((r, i) => !r.lapName && PICK[r.pick]?.kind !== 'laps' || !routes.some((q, j) => q !== r && nameOf(q) === nameOf(r) && ((q.mins || 0) < (r.mins || 0) || (q.mins || 0) === (r.mins || 0) && j < i)));
 }
 const recNote = () => routes.some(r => PICK[r.pick]) ? `<p class="dim recn">${recIcon(routes.find(r => PICK[r.pick]))} Recommended by local runners, a club or a running guide</p>` : '';
 const recRow = r => PICK[r.pick] ? ` <button class="rec" data-sec="pick" aria-label="Why runners recommend this route">${recIcon(r, '')}Runners’ pick</button>` : '';

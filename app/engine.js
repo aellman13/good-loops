@@ -121,8 +121,8 @@ class Engine {
     if (this._cs) return this._cs; this.calm = new Set(); const keep = this.w, base = this.p; this.setPrefs({});
     this._cs = (this.circuits || []).map(c => { const ok = new Set(c.only || []), w0 = this.w, w2 = Float64Array.from(w0, (v, i) => !ok.size || ok.has(this.names[this.nm[i]]) ? v : v * 40);
       const on = p => { let b = -1, bd = 1e9; this.near(p[0], p[1], 500, (v, d) => { if (d >= bd) return; for (let j = this.off[v]; j < this.off[v + 1]; j++) if (!ok.size || ok.has(this.names[this.nm[this.adj[j]]])) { bd = d; b = v; break; } }); return b; };
-      const ns = c.pts.map(on); if (ns.some(v => v < 0)) return null; this.w = w2; const tc = this.turnCost; this.turnCost = 0; const legs = this.thread([...ns, ns[0]]); this.w = w0; this.turnCost = tc; if (!legs) return null; const E = this.trim(legs.flat(), ns[0], new Set());
-      if (c.calm) for (const v of this.nodesOf(E, ns[0])) this.calm.add(v); return { n: c.n, short: c.short, g: ns[0], E, L: this.L(E) }; }).filter(Boolean);
+      const ns = c.pts.map(on); if (ns.some(v => v < 0)) return null; this.w = w2; const tc = this.turnCost; this.turnCost = 0; const legs = this.thread([...ns, ns[0]]); this.w = w0; this.turnCost = tc; if (!legs) return null; const { E, g } = this.ring(legs.flat(), ns[0]);
+      if (c.calm) for (const v of this.nodesOf(E, g)) this.calm.add(v); return { n: c.n, short: c.short, g, E, L: this.L(E) }; }).filter(Boolean);
     this.setPrefs(base); return this._cs;
   }
   // Best there-and-back turnaround points at a given one-way distance, one per direction.
@@ -183,11 +183,7 @@ class Engine {
       if (!o.end && !o.area) for (const out of this.turnarounds(S, D / 2, tol * .45)) { const E = [...out, ...[...out].reverse()]; C.push({ E, L: this.L(E), laps: 1, ob: 1 }); }
       // named circuits, such as laps of a park: run there, lap, run home
       if (!o.end && !o.area && this.circuits?.length) {
-        const cs = this.cir(), byN = {};
-        for (const c of cs) (byN[c.n] ||= []).push(c);
-        for (const k in byN) { const [c1, c2] = byN[k], out = c1.g === S ? [] : this.path(S, c1.g); if (!out) continue; const a = this.L(out), hop = c2 ? (c1.g === c2.g ? [] : this.path(c1.g, c2.g)) : null, h = hop ? this.L(hop) : 0; if (a > D * .35) continue;
-          for (let n1 = 0; n1 <= 7; n1++) for (let n2 = 0; n2 <= (c2 && hop ? 7 : 0); n2++) { if (!n1 && !n2 || Math.abs(2 * a + n1 * c1.L + n2 * c2.L + (n2 ? 2 * h : 0) - D) > tol) continue; let E = [...out]; for (let i = 0; i < n1; i++) E = E.concat(c1.E); if (n2) { E = E.concat(hop); for (let i = 0; i < n2; i++) E = E.concat(c2.E); E = E.concat([...hop].reverse()); } E = E.concat([...out].reverse());
-            C.push({ E, L: this.L(E), laps: n1 + n2, cir: 1, lapName: `${c1.n}: ` + [n1 ? `${n1} ${c1.short}` : '', n2 ? `${n2} ${c2.short}` : ''].filter(Boolean).join(' + ') }); } }
+        C.push(...this.lapRuns(S, D, tol));
       }
       // run to a good spot, lap it, run home
       if (!o.end && (o.miles >= 5 || o.area)) {
@@ -206,8 +202,9 @@ class Engine {
       if (o.area && !o.end) for (const k of [2, 3, 4]) if (D / k > 1500) go(D / k, k, 10);
     }
     if (!C.length) return { error: shortest ? 'I couldn’t stretch that to your distance. Try a mile or two more.' : 'No good loop at that distance from here. Try a different start, distance or area.' };
-    for (const c of C) { c.R = this.describe(c.E, S, o); c.score = this.rank(c, o, D); }
-    C.sort((p, q) => p.score - q.score);
+    for (const c of C) if (!c.cir) { const half = c.ob && c.E.slice(0, c.E.length / 2), E = half ? this.tidy(half, S, hold) : this.tidy(c.E, S, hold), F = half ? [...E, ...[...E].reverse()] : E, L = this.L(F); if (F.length && Math.abs(L - D) <= tol + 150) { c.E = F; c.L = L; } }
+    for (const c of C) { c.R = this.describe(c.E, S, o); c.score = this.rank(c, o, D) + (c.extra || 0); }
+    C.sort((p, q) => p.score - q.score); { const seen = new Set(); C.splice(0, C.length, ...C.filter(c => !c.lapName || !seen.has(c.lapName) && seen.add(c.lapName))); }
     // Fewer good routes beat a list padded with bad ones.
     const good = C.filter(c => c.R.fast < 100 && c.R.nosw < Math.max(700, c.L * .1) && c.score < C[0].score + .9), risky = !good.length, bad = risky ? [] : C.filter(c => !good.includes(c)); if (!risky) C.splice(0, C.length, ...good); else C.length = Math.min(C.length, 1);
     const ov = (c, p) => { const s = new Set(c.E); let m = 0; for (const x of new Set(p.E)) if (s.has(x)) m += this.len[x]; return m / Math.min(c.L, p.L); };
