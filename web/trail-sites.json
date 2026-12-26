@@ -1,5 +1,5 @@
 [
-  { "k": "poets walk", "at": [41.985, -73.94], "n": "Poets’ Walk Park", "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/poets-walk-park/", "note": "Gravel at the start, rougher and hillier past the gazebo. Dogs on a leash. Opens at 8:30 a.m. and closes around sunset." },
+  { "k": "poets walk", "at": [41.985, -73.94], "n": "Poets’ Walk Park", "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/poets-walk-park/", "s": ["grass", "packed gravel"], "wet": "muddy after rain", "note": "Small gravel for about the first half mile, then mowed grass. Hilly, and very slippery and muddy after rain. The sign at the park warns of steep, rough and muddy ground. Dogs on a leash. Opens at 8:30 a.m. and closes around sunset." },
   { "k": "hudson river brickyard trail", "at": [41.95, -73.97], "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/hudson-river-brickyard-trail" },
   { "k": "shaupeneak ridge", "at": [41.83, -74.03], "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/shaupeneak-ridge/" },
   { "k": "esopus meadows preserve", "at": [41.87, -73.95], "url": "https://scenichudson.org/parks/esopusmeadows" },

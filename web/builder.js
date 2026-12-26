@@ -120,16 +120,16 @@ const fracs = (k, lo = 0, hi = 1) => Array.from({ length: k }, (_, q) => lo + (h
 // ---- recorded trail details, and long trails within a drive
 const feet = w => { const m = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(w || ''); if (!m) return 0; const f = /^('|ft|feet)/.test(m[2]) ? +m[1] : /^(m|)$/.test(m[2]) ? m[1] * 3.281 : 0; return f >= 2 && f <= 40 ? Math.round(f) : 0; };
 const LOOSE = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|gray|grey|nature|loop|main|connector|access|service|unnamed)?\s*(trail|path|loop|road|connector)?$/i;
-const newKind = () => ({ L: 0, paved: 0, 'packed gravel': 0, dirt: 0, lit: 0, dark: 0, rough: 0, w: [] });
+const newKind = () => ({ L: 0, paved: 0, 'packed gravel': 0, dirt: 0, grass: 0, unpaved: 0, lit: 0, dark: 0, rough: 0, w: [] });
 function addKind(o, t, L, h) { // tally one stretch of trail
-  o.L += L; const s = t.surface || ''; if (PAVED.has(s) || (!s && h === 'cycleway')) o.paved += L; else if (PACK.has(s) || s === 'unpaved') o['packed gravel'] += L; else if (s) o.dirt += L;
+  o.L += L; const s = t.surface || ''; if (PAVED.has(s) || (!s && h === 'cycleway')) o.paved += L; else if (PACK.has(s)) o['packed gravel'] += L; else if (s === 'unpaved') o.unpaved += L; /* could be anything from gravel to mown grass */ else if (/^grass/.test(s)) o.grass += L; else if (s) o.dirt += L;
   if (t.lit === 'yes') o.lit += L; if (t.lit === 'no') o.dark += L; if (/bad|horrible|impassable/.test(t.smoothness || '')) o.rough += L; const f = feet(t.width); if (f) o.w.push([f, L]);
 }
 function kindOf(o) { // what is recorded, leaving out what isn't
   const w = o.w.sort((a, b) => a[0] - b[0]), W = w.reduce((a, z) => a + z[1], 0), r = {}; if (W > .3 * o.L) { const at = f => { let c = 0; return w.find(z => (c += z[1]) >= f * W)[0]; }; r.w = [at(.1), at(.9)]; }
   if (o.lit + o.dark > .5 * o.L) r.lit = Math.round(o.lit / (o.lit + o.dark) * 100) / 100; if (o.rough > .15 * o.L) r.rough = 1; return r;
 }
-const surfOf = o => ['paved', 'packed gravel', 'dirt'].filter(k => o[k] > .15 * o.L).sort((a, b) => o[b] - o[a]).slice(0, 2);
+const surfOf = o => ['paved', 'packed gravel', 'dirt', 'grass', 'unpaved'].filter(k => o[k] > .15 * o.L).sort((a, b) => o[b] - o[a]).slice(0, 2);
 async function wide([LA, LO], km, opt) {
   const d = km / 111.1, e = d / Math.cos(LA * Math.PI / 180), box = boxStr([LA - d, LO - e, LA + d, LO + e]), keys = ['name', 'highway', 'surface', 'width', 'lit', 'smoothness'];
   const q = `[out:json][timeout:60][bbox:${box}];way[highway~"^(path|cycleway|footway|track|bridleway)$"][name][footway!~"."][!sac_scale][access!~"^(private|no)$"][foot!~"^(no|private)$"]->.t;.t convert way ::geom=center(geom()),${keys.map(k => `${k}=t["${k}"]`).join(',')},len=length();out center;`;
@@ -138,8 +138,8 @@ async function wide([LA, LO], km, opt) {
     const t = x.tags, h = t.highway, n = t.name.replace(/ \(.*\)$/, ''), [lo, la] = x.geometry.coordinates; if (LOOSE.test(n) || /horrible|impassable|very_bad/.test(t.smoothness) || (h === 'track' && !NAME.test(n) && !/trail/i.test(n))) continue;
     const k = n.toLowerCase().replace(/^the /, ''); let o = m.get(k); if (!o) m.set(k, o = Object.assign(newKind(), { n, near: 1e9 })); addKind(o, t, +t.len, h); const g = hyp((la - LA) * 111.1, (lo - LO) * 111.1 * Math.cos(LA * Math.PI / 180)); if (g < o.near) Object.assign(o, { near: g, la, lo });
   }
-  const good = o => Math.min(1, o.L / 9000) * (.35 + (o.paved + 1.15 * o['packed gravel'] + .3 * o.dirt + .35 * (o.L - o.paved - o['packed gravel'] - o.dirt)) / o.L) - o.near / 60;
-  return [...m.values()].filter(o => o.L > 2400 && o.near < km && o.dirt < .6 * o.L).sort((a, b) => good(b) - good(a)).slice(0, 40).map(o => ({ n: o.n, mi: Math.round(o.L / 160.9344) / 10, km: Math.round(o.near * 10) / 10, la: o.la, lo: o.lo, s: surfOf(o), ...kindOf(o) }));
+  const good = o => Math.min(1, o.L / 9000) * (.35 + (o.paved + 1.15 * o['packed gravel'] + .3 * (o.dirt + o.grass) + .7 * o.unpaved + .35 * (o.L - o.paved - o['packed gravel'] - o.dirt - o.grass - o.unpaved)) / o.L) - o.near / 60;
+  return [...m.values()].filter(o => o.L > 2400 && o.near < km && o.dirt + o.grass < .6 * o.L).sort((a, b) => good(b) - good(a)).slice(0, 40).map(o => ({ n: o.n, mi: Math.round(o.L / 160.9344) / 10, km: Math.round(o.near * 10) / 10, la: o.la, lo: o.lo, s: surfOf(o), ...kindOf(o) }));
 }
 
 // ---- every trail and park with trails within a drive, for the Trails list
@@ -173,7 +173,7 @@ async function around([LA, LO], km, opt) {
   }
   const items = new Map(), add = (key, base, w) => { let o = items.get(key); if (!o) items.set(key, o = { ...base, W: [] }); o.W.push(w); };
   for (const w of W) {
-    const o = by.get(w.k), [pid, l] = o ? [...o.in].sort((a, b) => b[1] - a[1])[0] : [], own = o && (LINEAR.test(w.n) || pid == null || l < .6 * o.L);
+    const o = by.get(w.k), [pid, l] = o ? [...o.in].sort((a, b) => b[1] - a[1])[0] : [], at = pid != null && parks.find(q => q.id === pid)?.b, off = at && (w.g[0][0] < at[0] - 2000 || w.g[0][1] < at[1] - 2000 || w.g[0][0] > at[2] + 2000 || w.g[0][1] > at[3] + 2000), own = o && (LINEAR.test(w.n) || pid == null || l < .6 * o.L || off); // off: another place's trail with the same name
     if (own) { if (STREETY.test(w.n)) continue; if (w.t.highway !== 'track' || NAME.test(w.n) || /trail/i.test(w.n)) add('t' + w.k, { n: w.n }, w); } else { const p = o ? parks.find(q => q.id === pid) : w.p; if (p) add('p' + nameKey(p.t.name), { n: p.t.name, park: p }, w); }
   }
   // one name on paths far apart ("Lit trail", "Nature Trail") is several trails
@@ -191,12 +191,12 @@ async function around([LA, LO], km, opt) {
   } catch {}
   // hills, from the same tiles the maps use, one step coarser
   const Z = 12, N2 = 2 ** Z, px = ([la, lo]) => [(lo + 180) / 360 * N2 * 256, (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * N2 * 256], need = new Map(); let L = [...items.values()].map(o => ({ ...o, L: o.W.reduce((a, w) => a + w.L, 0), far: Math.min(...o.W.map(w => w.far)) })).filter(o => o.L > 1450 && o.far < km * 1000);
-  for (const o of L) for (const w of o.W) { w.s = along(w.g, w.L, fracs(Math.max(2, Math.round(w.L / 130)), 0, 1)).map(q => px(LL(q))); for (const [a, b] of w.s) need.set(Math.floor(a / 256) + '/' + Math.floor(b / 256), null); }
+  for (const o of L) for (const w of o.W) { w.s = along(w.g, w.L, fracs(Math.max(2, Math.round(w.L / 65)), 0, 1)).map(q => px(LL(q))); for (const [a, b] of w.s) need.set(Math.floor(a / 256) + '/' + Math.floor(b / 256), null); }
   if (opt.tile) { const q = [...need.keys()]; let n = 0; await Promise.all(Array.from({ length: 6 }, async () => { for (let k; (k = q.shift());) { try { need.set(k, await opt.tile(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${k}.png`)); } catch {} opt.progress?.(.55 + .45 * ++n / need.size, 'Measuring hills'); } })); }
   const ele = ([a, b]) => { const t = need.get(Math.floor(a / 256) + '/' + Math.floor(b / 256)); return t ? t[(Math.floor(b) & 255) * 256 + (Math.floor(a) & 255)] : null; };
-  const rise = w => { const h = w.s.map(ele); if (h.some(v => v == null)) return null; if (w.t.bridge) return 0; const rail = /rail[ -]?trail/i.test(w.n), k = rail ? 5 : 1, m = h.map((_, i) => { const z = h.slice(Math.max(0, i - k), i + k + 1); return z.reduce((p, q) => p + q, 0) / z.length; }); let s = 0, a = m[0]; for (const v of m) if (Math.abs(v - a) > (rail ? 6 : 3)) // a railway's cuttings and banks fool the height tiles
-     { s += Math.abs(v - a); a = v; } return s / 2; };
-  const rough = w => BADWALK.test(w.t.sac_scale || '') || /bad|horrible|impassable/.test(w.t.smoothness || '') || ROCKY.has(w.t.surface) || /^(bad|horrible|no)$/.test(w.t.trail_visibility || '') || /herd path/i.test(w.n) || (w.up != null && !PAVED.has(w.t.surface) && !PACK.has(w.t.surface) && w.up / w.L > .06 && w.L > 300);
+  const rise = w => { const h = w.s.map(ele); if (h.some(v => v == null)) return null; if (w.t.bridge) return 0; const rail = /rail[ -]?trail/i.test(w.n), k = rail ? 10 : 1, m = h.map((_, i) => { const z = h.slice(Math.max(0, i - k), i + k + 1); return z.reduce((p, q) => p + q, 0) / z.length; }); let s = 0, a = m[0]; for (const v of m) if (Math.abs(v - a) > (rail ? 6 : 3)) // a railway's cuttings and banks fool the height tiles
+     { s += Math.abs(v - a); a = v; } const end = Math.abs(m[m.length - 1] - a); return (s + (!rail && end > 1.5 ? end : 0)) / 2; };
+  const rough = w => BADWALK.test(w.t.sac_scale || '') || /bad|horrible|impassable/.test(w.t.smoothness || '') || ROCKY.has(w.t.surface) || /^(bad|horrible|no)$/.test(w.t.trail_visibility || '') || /herd path/i.test(w.n) || (w.up != null && !PAVED.has(w.t.surface) && !PACK.has(w.t.surface) && w.up / w.L > .075 && w.L > 300);
   const pack = (n, G) => { const seen = new Map(), key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1), g = []; for (const w of G) w.g.forEach((p, i) => seen.set(key(p), (seen.get(key(p)) || 0) + (i && i < w.g.length - 1 ? 1 : 2))); for (const w of G) { let a = 0; w.g.forEach((p, i) => { if (i && (i === w.g.length - 1 || seen.get(key(p)) > 1)) { g.push(simplify(w.g.slice(a, i + 1), 6).flatMap(LL)); a = i; } }); } const k = newKind(); let up = 0, hard = 0, known = 1; for (const w of G) { addKind(k, w.t, w.L, w.t.highway); if (w.up == null) known = 0; else up += w.up; if (w.hard) hard += w.L; } const kk = kindOf(k); delete kk.rough; return { n, mi: Math.round(k.L / 160.9344) / 10, s: surfOf(k), ...kk, ...(known ? { ft: Math.round(up * 3.281 / (k.L / 1609.344)) } : {}), hard: Math.round(hard / k.L * 100) / 100, g }; };
   return L.map(o => {
     for (const w of o.W) { w.up = rise(w); w.hard = rough(w); } const r = pack(o.n, o.W), near = o.W.reduce((a, w) => w.far < a.far ? w : a), [la, lo] = LL(hyp(...near.g[0]) < hyp(...near.g[near.g.length - 1]) ? near.g[0] : near.g[near.g.length - 1]); Object.assign(r, { la, lo, km: Math.round(o.far / 100) / 10 });
