@@ -63,8 +63,7 @@ const dayOf = w => new Date(w.date.slice(0, 10) + 'T12:00').toLocaleDateString('
 // The workout as bars: width is distance, height is effort, and uphill repeats slope. Same colors as the map. With a route, the route's own distances.
 function wbar(w, r) {
   if (w.kind === 'hilly') return `<svg class="wbar" viewBox="0 0 300 40" preserveAspectRatio="none" role="img" aria-label="${asks(w)}"><path d="M0 40V30C25 30 30 10 55 10S85 28 105 28 135 4 160 4 190 26 212 26 240 12 260 12 285 30 300 30V40Z" fill="${FAST}"/></svg>`;
-  const seg = w.segs || Array.from({ length: 2 * w.n - 1 }, (_, i) => i % 2 ? [w.rec, 0] : [w.rep, 1]), hx = seg.filter(s => s[1]).map(s => s[2]), L = r ? workParts(r) : null, T = r ? r.cum.at(-1) : 0;
-  const mid = L ? L.map(p => [p.b - p.a, +!!p.n, p.n ? hx[p.n - 1] : 0]) : seg, all = [[r ? r.wk.d0 : w.warm, 2], ...mid, [r ? T - Math.min(r.wk.d1, T) : w.cool, 2]].filter(s => s[0] > 15);
+  const all = r ? steps(r).map(s => [s.b - s.a, 'jfe'.indexOf(s.k), s.x]) : [[w.warm, 2], ...(w.segs || Array.from({ length: 2 * w.n - 1 }, (_, i) => i % 2 ? [w.rec, 0] : [w.rep, 1])), [w.cool, 2]].filter(s => s[0] > 15);
   return `<div class="wbar${w.kind === 'hill' ? ' up' : ''}" role="img" aria-label="${asks(w)}">${all.map(([m, k, x]) => `<i class="${['j', 'f', 'e'][k]}" style="flex-grow:${Math.round(m)}${k === 1 ? `;height:${Math.round(Math.max(62, Math.min(100, 70 + ((x || 1) - .86) * 125)))}%` : ''}"></i>`).join('')}</div>`;
 }
 const wsay = w => { const m = d => (d / MI).toFixed(1) + ' mi', [a, b] = w.long ? ['easy', 'easy'] : ['warmup', 'cooldown']; return `<p class="wsay">${w.kind === 'hilly' ? `<b>${w.miles.toFixed(1)} mi, hilly</b>` : `<span>${w.warm > 150 ? m(w.warm) + ' ' + a : ''}</span><b>${w.kind === 'hill' ? partsOf(w).replace(/ fast$/, ' uphill') : partsOf(w)}</b>${w.cool > 150 ? `<span>${m(w.cool)} ${b}</span>` : ''}`}</p>`; };
@@ -154,8 +153,8 @@ function workMarks(r, C) {
   const k = r.wk, T = r.cum.at(-1), L = workParts(r), put = [], boxes = []; cx.font = '700 13px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   // beside the line, on whichever side has room
   const pill = (d, t, f, c, must) => { const p = at(r, d), q = at(r, Math.min(T, d + 15)), X = sx(p[0]), Y = sy(p[1]); if (!must && (X < 0 || Y < 0 || X > vw || Y > vh)) return; const w = cx.measureText(t).width + 14, l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, nx = -(p[1] - q[1]) / l, ny = -(q[0] - p[0]) / l * -1;
-    for (const g of [1, -1, 1.7, -1.7]) { const x = X + nx * g * (w / 2 + 12), y = Y + ny * g * 22; if (boxes.some(b => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 24)) continue; boxes.push([x, y, w]); cx.lineWidth = 2; cx.strokeStyle = C.ink; cx.beginPath(); cx.moveTo(X, Y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.roundRect(x - w / 2, y - 11, w, 22, 11); cx.fillStyle = f; cx.fill(); cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = c; cx.fillText(t, x, y + .5); return true; } };
-  if (screen === 'detail') { for (const p of L.filter(p => p.n)) { const q = at(r, p.a), X = sx(q[0]), Y = sy(q[1]), z = put.find(z => Math.hypot(z.X - X, z.Y - Y) < 30); z ? z.n.push(p.n) : put.push({ X, Y, d: p.a, n: [p.n] }); }
+    for (const g of [1, -1, 1.7, -1.7]) { const x = Math.max(w / 2 + 5, Math.min(vw - w / 2 - (screen === 'detail' ? 58 : 5), X + nx * g * (w / 2 + 12))), y = Math.max(16, Math.min(vh - 16, Y + ny * g * 22)); if (boxes.some(b => Math.abs(b[0] - x) < (b[2] + w) / 2 + 2 && Math.abs(b[1] - y) < 24)) continue; boxes.push([x, y, w, d]); cx.lineWidth = 2; cx.strokeStyle = C.ink; cx.beginPath(); cx.moveTo(X, Y); cx.lineTo(x, y); cx.stroke(); cx.beginPath(); cx.roundRect(x - w / 2, y - 11, w, 22, 11); cx.fillStyle = f; cx.fill(); cx.strokeStyle = '#fff'; cx.stroke(); cx.fillStyle = c; cx.fillText(t, x, y + .5); return true; } };
+  stepHits = boxes; if (screen === 'detail') { for (const p of L.filter(p => p.n)) { const q = at(r, p.a), X = sx(q[0]), Y = sy(q[1]), z = put.find(z => Math.hypot(z.X - X, z.Y - Y) < 30); z ? z.n.push(p.n) : put.push({ X, Y, d: p.a, n: [p.n] }); }
     for (const z of put) pill(z.d, k.kind === 'hill' ? `Up ×${z.n.length}` : L.filter(p => p.n).length === 1 ? 'Fast' : (put.length === 1 && z.n.length > 1 ? 'Fast ' : '') + runs(z.n), FAST, '#fff');
     if (k.long) pill(Math.min(k.d1, T) - 1, 'Fast ends', FAST, '#fff');
     if (k.kind === 'hill') pill(L[0].b, 'Jog down', JOG, '#13201b');
@@ -164,7 +163,7 @@ function workMarks(r, C) {
 const wkey = c => `<svg width="28" height="10" aria-hidden="true"><line x1="3" y1="5" x2="25" y2="5" stroke="${c}" stroke-width="7" stroke-linecap="round"/></svg>`;
 function workWhere(r) {
   const L = workParts(r), m = d => (d / MI).toFixed(r.wk.kind === 'hill' ? 2 : 1);
-  return `<ul class="legend"><li>${wkey(FAST)}<span>${r.wk.kind === 'hill' ? 'Uphill repeats' : 'Fast'}</span></li>${L.some(p => !p.n) ? `<li>${wkey(JOG)}<span>${r.wk.w.long ? 'Easy between' : 'Recovery jog'}</span></li>` : ''}</ul><button class="alt" data-w="wmap" style="width:100%">See the workout on the map</button>${r.wk.w.long && r.wk.w.n < 2 ? '' : det('d-reps', r.wk.w.long ? 'Where the fast miles fall' : 'Where each repeat falls', `<ol class="list">${L.filter(p => p.n).map(p => `<li>${r.wk.w.long ? 'Fast part' : 'Repeat'} ${p.n}: mile ${m(p.a)} to ${m(p.b)}</li>`).join('')}</ol><p class="dim">Approximate. Follow your watch for when each one starts and stops.</p>`)}`;
+  return `<ul class="legend"><li>${wkey(FAST)}<span>${r.wk.kind === 'hill' ? 'Uphill repeats' : 'Fast'}</span></li>${L.some(p => !p.n) ? `<li>${wkey(JOG)}<span>${r.wk.w.long ? 'Easy between' : 'Recovery jog'}</span></li>` : ''}</ul>${r.wk.w.long && r.wk.w.n < 2 ? '' : det('d-reps', r.wk.w.long ? 'Where the fast miles fall' : 'Where each repeat falls', `<ol class="list">${L.filter(p => p.n).map(p => `<li>${r.wk.w.long ? 'Fast part' : 'Repeat'} ${p.n}: mile ${m(p.a)} to ${m(p.b)}</li>`).join('')}</ol><p class="dim">Approximate. Follow your watch for when each one starts and stops.</p>`)}`;
 }
 // After an edit, keep the marks if the workout stretch itself wasn't changed.
 function workKeep(r, old) {
@@ -172,4 +171,3 @@ function workKeep(r, old) {
   for (let i = 0; i + W.length <= r.E.length; i++) if (W.every((e, j) => r.E[i + j] === e)) { const d0 = r.cum[r.at[i]], d1 = r.cum[r.at[i + W.length]]; r.wk = { ...k, parts: null, pts: null, d0, d1, way: d0, home: r.cum.at(-1) - d1 }; return; }
 }
 const workSave = r => r.wk ? { wk: { ...r.wk, parts: null, pts: null, w: { ...r.wk.w, text: '' } } } : {};
-view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w !== 'wmap') return; const r = R(); $('#sheet').classList.add('min'); setTimeout(() => { size(); fit(slice(r, r.wk.d0, Math.min(r.wk.d1, r.cum.at(-1)))); }, 60); });

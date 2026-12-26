@@ -50,7 +50,7 @@ function mileList(r) {
   return `<ol class="list">${notes.map(n => `<li><b>Mile ${n.m}${n.len < .85 ? ` (last ${n.len.toFixed(1)})` : ''}</b><br>${[cap(n.g.map(z => UNDER[z][0].toLowerCase()).join(', then ') || 'path') + (n.on.length ? ', ' + n.on.map(esc).join(' and ') : ''), n.up < 30 ? 'Flat' : `Up ${Math.round(n.up)} ft`, n.li + n.cr ? [n.li ? `${n.li} light${n.li > 1 ? 's' : ''}` : '', n.cr ? `${n.cr} crossing${n.cr > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') : '', n.water > .5 ? 'By water' : '', n.loud ? 'Loud' : '', n.stops.includes(1) ? 'Bathroom' : '', n.stops.includes(0) ? 'Water' : '', ...n.flags.map(f => `<b class="w">${esc(f)}</b>`)].filter(Boolean).join(' · ')}</li>`).join('')}</ol>${r.ob ? '<p class="dim">Then the same in reverse.</p>' : ''}`;
 }
 const SECS = {
-  work: ['Workout', r => wbar(r.wk.w, r) + wsay(r.wk.w) + workBox(r)],
+  work: ['Workout', stepView],
   pick: ['Why this route', r => recBox(r)],
   hills: ['Terrain and hills', r => `<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg><ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', r => dl2(company(r))],
@@ -65,7 +65,9 @@ function detail() {
   const r = R(), sheet = $('#sheet'), app = $('#app'), T = r.cum.at(-1), [la, lo] = ll(...r.P[0]), inner = pop || SECS[sec];
   // an opened part takes the same height, so the map stays put
   if (inner && !app.classList.contains('sec')) { sheet.style.setProperty('--h', Math.max(300, sheet.classList.contains('min') ? 0 : sheet.offsetHeight) + 'px'); app.classList.add('sec'); } else if (!inner) app.classList.remove('sec');
-  if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="txt" data-sec="">Back</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
+  app.classList.toggle('wk', sec === 'work' && !pop); if (sec !== 'work') wst.play = false;
+  if (inner && sec === 'work' && !pop) { view.innerHTML = stepView(r); stepShow(); }
+  else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="txt" data-sec="">Back</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
   else {
     const k = r.wk, tg = tags(r);
     view.innerHTML = `<div class="rt"><div class="row sp"><h1>${r.name ? esc(r.name) : esc(label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
@@ -89,6 +91,6 @@ function chart(r) {
   el.innerHTML = r.under.map(z => `<path d="${area(z[1], z[2])}" fill="${UNDER[z[0]][1]}"/>`).join('') + `<polyline points="${r.prof.map((z, i) => X(i).toFixed(1) + ',' + Y(z).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + r.xings.map(z => `<circle cx="${(z.d / T * w).toFixed(1)}" cy="${base - 8}" r="5" fill="#fff" stroke="${XC[z.risk]}" stroke-width="2.5"/>`).join('') + text(0, 'start', 'Start') + text(w / 2, 'middle', 'Mile ' + (r.miles / 2).toFixed(1)) + text(w, 'end', `${lw} to ${top} ft`);
 }
 view.addEventListener('click', e => {
-  const b = e.target.closest('[data-sec]'); if (b) { if (pop) { pop = null; draw(); } sec = b.dataset.sec; render(); $('#sheet').scrollTop = 0; return; }
+  const b = e.target.closest('[data-sec]'); if (b) { if (b.dataset.sec === 'work') { const w = b.querySelector('.wbar'), y = w?.getBoundingClientRect(), [i, f] = w ? barAt(w, e.clientX) : [], s = steps(R())[i]; return stepOpen(s && e.clientY > y.top - 8 ? s.a + f * (s.b - s.a) : null); } if (pop) { pop = null; if (sec === 'work') { render(); return stepShow(); } draw(); } const was = sec; sec = b.dataset.sec; render(); if (was === 'work') { tip(''); if (xsel) xcard(null); setTimeout(() => { if (screen === 'detail' && !sec) { size(); fit(R().P); } }, 60); } $('#sheet').scrollTop = 0; return; }
   if (!e.target.closest('[data-spot]')) return; e.preventDefault(); const t = gist(R()).t; if (!t) return; focus(t.x, t.y); if (t.light != null) xcard(t); else tip(`Mile ${(t.d / MI).toFixed(1)}: ${t.why}${t.on && t.on !== 'Unnamed path' ? ' on ' + t.on : ''}.`);
 });
