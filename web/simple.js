@@ -58,3 +58,16 @@ avoid = async function (i, j) {
   store.put('avoid', id, { pts, n }); await change('around', { i, j }); if (R() === r) return store.del('avoid', id); // no way around it: no rule left behind
   tip(`Now ${R().miles.toFixed(1)} mi. New routes will avoid that stretch${n ? ' of ' + n : ''} too.`, 'Undo', () => { store.del('avoid', id); if (undo.length) routes[sel] = undo.pop(); tip('No longer avoided.'); render(); draw(); }, true);
 };
+// A tap on the map of the plan screen moves the start. It says so, names both places, and Undo stays until routes are asked for.
+let stMoved = null; const movedBar = () => tipEl.querySelector('span').textContent.startsWith('Start moved');
+const movedOff = () => { if (stMoved && !tipEl.hidden && movedBar()) tip(''); stMoved = null; };
+const spotName = (x, y) => { try { const e = G.edges, N = G.nodes; let bn = 0, bd = 60; for (let i = 0; i < e.a.length; i++) { if (!e.n[i]) continue; const ax = N.x[e.a[i]] / 2, ay = N.y[e.a[i]] / 2, dx = N.x[e.b[i]] / 2 - ax, dy = N.y[e.b[i]] / 2 - ay, L = dx * dx + dy * dy, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0, d = Math.hypot(x - ax - t * dx, y - ay - t * dy); if (d < bd) { bd = d; bn = e.n[i]; } } return bn ? (bd < 25 ? '' : 'a spot near ') + G.names[bn] : ''; } catch (err) { return ''; } };
+{ const base = setStart; setStart = function (x, y, n) {
+    if (n !== 'the spot you tapped' || screen !== 'plan' || !S.start) { stMoved = null; return base(x, y, n); }
+    const was = stMoved?.was || { start: [...S.start], startName: S.startName, auto: S.auto, way: S.way, drive: S.drive, mins: S.mins, driveBack: S.driveBack };
+    const to = spotName(x, y) || n; S.auto = false; base(x, y, to); stMoved = { was, at: [x, y] };
+    setTimeout(() => { if (!stMoved || stMoved.was !== was) return; const extra = !tipEl.hidden && !movedBar() ? ' ' + tipEl.querySelector('span').textContent : '';
+      tip(`Start moved from ${was.startName || 'where it was'} to ${to}.${extra}`, 'Undo', () => { const w = was; stMoved = null; Object.assign(S, { start: w.start, startName: w.startName, auto: w.auto, way: w.way, drive: w.drive, mins: w.mins, driveBack: w.driveBack }); keep(); off = [...w.start]; tip('Start is back at ' + (w.startName || 'where it was') + '.'); render(); draw(); }, true); }, 0);
+  }; }
+view.addEventListener('click', e => { if (stMoved && e.target.closest('.go')) movedOff(); }, true);
+{ const base = render; render = function () { if (stMoved && (screen !== 'plan' || !S.start || S.start[0] !== stMoved.at[0] || S.start[1] !== stMoved.at[1])) movedOff(); return base.apply(this, arguments); }; }
