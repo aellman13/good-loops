@@ -47,7 +47,11 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 .lays{gap:6px}.lays button{border-radius:12px;min-height:44px;border-color:#0000;background:var(--ctl)}.lays [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.keyrow{border-radius:12px;min-height:44px;background:var(--ctl)}
 .secs{gap:6px}.secs button{height:var(--ch);padding:0 4px}.acts .go{min-height:52px}.acts .alt{min-height:52px}.acts .alt:has(.bi){gap:5px;padding:0 11px}.colb{border-radius:12px}.tags span,.tag1,.wks{border-radius:10px}
 [data-s=plan] #sheet .row:has(>.go){gap:var(--gap)}[data-s=plan] .row>.alt[data-w=work]{min-height:52px!important}
-@media(max-width:859px){[data-s=plan] #sheet:not(.min){max-height:72dvh}}
+/* the plan panel is as tall as its rows need, leaving a strip of map; Find routes stays in reach when there's more than fits */
+#app{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+@media(max-width:859px){#sheet{padding-bottom:calc(16px + env(safe-area-inset-bottom))}[data-s=plan] #map{min-height:110px}[data-s=plan] #sheet:not(.min){max-height:calc(100dvh - 130px - env(safe-area-inset-top))}
+[data-s=plan] #sheet:not(.min) .row:has(>[data-a=find]){position:sticky;bottom:-16px;top:0;z-index:2;background:var(--bg);margin:0;padding:8px 0}
+[data-s=plan] #sheet::after{content:"";display:block;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));height:env(safe-area-inset-bottom);margin-bottom:calc(0px - env(safe-area-inset-bottom));background:var(--bg);z-index:2}}
 @media(max-height:700px){:root{--ch:46px;--row:46px}.grp{margin-bottom:8px}input[type=range]{height:32px}.go,.acts .alt,.acts .go{min-height:50px}}
 #adj{display:inline-flex;align-items:center;gap:6px}.go:has(.bi){display:flex;align-items:center;justify-content:center;gap:9px}[data-s=plan] .row>.alt[data-w=work]{padding:0 13px}.list .txt{gap:5px;padding:0 10px}
 .list .txt{display:inline-flex;align-items:center;vertical-align:top}.pace{padding-bottom:12px}

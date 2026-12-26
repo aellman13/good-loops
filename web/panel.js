@@ -1,4 +1,4 @@
-// ---- website only: drag the bottom panel to any height. The route screen and the list of routes each keep the height you leave them at, as a share of the screen.
+// ---- website only: drag the bottom panel to any height. The route screen and the list of routes each keep the height you leave them at, as a share of the screen. Every other screen opens as tall as its buttons need, each time.
 const panelAt = LS.get('panel', {}), sheetEl = $('#sheet'), PMIN = 112, phoneLay = matchMedia('(max-width:859px)');
 function panelSet(px) { sheetEl.classList.toggle('sized', px != null); if (px != null) sheetEl.style.setProperty('--sh', Math.round(px) + 'px'); }
 const panelMax = () => $('#app').clientHeight - 150;
@@ -22,10 +22,16 @@ addEventListener('pointermove', e => {
 });
 function panelDrop(e) {
   if (!pdrag || e.pointerId !== pdrag.id) return; const p = pdrag; pdrag = null; if (!p.on) return; pdragged = Date.now(); if (p.px == null) return panelH();
-  if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else { panelAt[screen] = p.px / $('#app').clientHeight; if (screen === 'detail' || screen === 'results') LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
+  if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else if (screen === 'detail' || screen === 'results') { panelAt[screen] = p.px / $('#app').clientHeight; LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
   size(); if (p.auto) panelFit();
 }
 addEventListener('pointerup', panelDrop); addEventListener('pointercancel', panelDrop);
 // A tap on the handle folds the panel away or brings it back.
 $('#grab').onclick = () => { if (Date.now() - pdragged < 400) return; const auto = panelAuto(); sheetEl.classList.toggle('min'); size(); if (auto) panelFit(); };
 addEventListener('resize', () => { if (!pdrag && G) panelH(); });
+// Opening a row or More options on the plan screen makes room for what appears, even after the panel was dragged small.
+function panelGrow() { if (screen === 'plan' && !pdrag) { sheetEl.classList.remove('min'); panelSet(null); size(); } }
+view.addEventListener('click', e => { if (e.target.closest('[data-row]')) panelGrow(); });
+view.addEventListener('toggle', e => { if (e.target.open) panelGrow(); }, true);
+// iPhone can leave the page pushed up after the keyboard closes, which hides the bottom of the panel.
+addEventListener('focusout', () => setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && (scrollY || document.documentElement.scrollTop)) scrollTo(0, 0); }, 80));

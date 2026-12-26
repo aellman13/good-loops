@@ -621,7 +621,7 @@ function makeMap(la, lo, name, least = 0) {
   const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
-    const w = new Worker('builder.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
+    const w = new Worker('builder-656dd06b.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
@@ -947,7 +947,7 @@ function setFin(x, y, n) { const [la, lo] = ll(x, y); S.fspot = { la, lo, n: n |
 async function ridesHere() {
   if (M.stations) return M.stations; if (RIDES[S.region]) return M.stations = RIDES[S.region]; const id = S.region, m = M, kept = LS.get('rides', {}); if (kept[id]) return m.stations = kept[id];
   const g = maps.find(z => z.id === id), [la, lo] = g ? g.at : ll(...S.start), d = (g?.half || 6000) / 111132, e = d / Math.cos(la * Math.PI / 180);
-  const L = await new Promise((ok, no) => { const w = new Worker('builder.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), 45000); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: q }) => end(() => q.err ? no(new Error(q.err)) : ok(q.r)); w.postMessage({ stations: [la - d, lo - e, la + d, lo + e] }); });
+  const L = await new Promise((ok, no) => { const w = new Worker('builder-656dd06b.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), 45000); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: q }) => end(() => q.err ? no(new Error(q.err)) : ok(q.r)); w.postMessage({ stations: [la - d, lo - e, la + d, lo + e] }); });
   for (const k of Object.keys(kept)) if (!REG[k]) delete kept[k]; kept[id] = L; LS.set('rides', kept); return m.stations = L;
 }
 async function finEnds() {
@@ -1148,7 +1148,7 @@ const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.
 let far = { key: '', L: null, err: '' };
 function farFind() { // trails past the edge of this map
   const [la, lo] = ll(...S.start), c = [Math.round(la * 20) / 20, Math.round(lo * 20) / 20], key = c + '|' + S.mins; if (far.key === key && !far.err) return;
-  const f = far = { key, L: null, err: '' }, w = new Worker('builder.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
+  const f = far = { key, L: null, err: '' }, w = new Worker('builder-656dd06b.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
   w.onerror = () => { f.err = 'The search for farther trails broke.'; done(); }; w.onmessage = ({ data: m }) => { if (m.err) f.err = navigator.onLine ? 'The free map server is busy, so farther trails aren’t shown.' : 'Finding farther trails needs a signal.'; else f.L = m.r; done(); };
   w.postMessage({ center: c, wide: driveKm(S.mins) + 3 });
 }
@@ -1739,7 +1739,7 @@ async function runThere() {
   const was = S.miles; for (let n = 0; n < 3; n++) { await findLoops(); const need = msg.match(/takes about ([\d.]+) miles/); if (!need && !/stretch that/.test(msg)) return; if (n === 2 || S.miles > 22) break; S.miles = need ? Math.ceil(+need[1] + .5) : S.miles + 2; keep(); }
   S.miles = was; keep(); if (screen === 'plan') render();
 }
-// ---- website only: drag the bottom panel to any height. The route screen and the list of routes each keep the height you leave them at, as a share of the screen.
+// ---- website only: drag the bottom panel to any height. The route screen and the list of routes each keep the height you leave them at, as a share of the screen. Every other screen opens as tall as its buttons need, each time.
 const panelAt = LS.get('panel', {}), sheetEl = $('#sheet'), PMIN = 112, phoneLay = matchMedia('(max-width:859px)');
 function panelSet(px) { sheetEl.classList.toggle('sized', px != null); if (px != null) sheetEl.style.setProperty('--sh', Math.round(px) + 'px'); }
 const panelMax = () => $('#app').clientHeight - 150;
@@ -1763,13 +1763,19 @@ addEventListener('pointermove', e => {
 });
 function panelDrop(e) {
   if (!pdrag || e.pointerId !== pdrag.id) return; const p = pdrag; pdrag = null; if (!p.on) return; pdragged = Date.now(); if (p.px == null) return panelH();
-  if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else { panelAt[screen] = p.px / $('#app').clientHeight; if (screen === 'detail' || screen === 'results') LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
+  if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else if (screen === 'detail' || screen === 'results') { panelAt[screen] = p.px / $('#app').clientHeight; LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
   size(); if (p.auto) panelFit();
 }
 addEventListener('pointerup', panelDrop); addEventListener('pointercancel', panelDrop);
 // A tap on the handle folds the panel away or brings it back.
 $('#grab').onclick = () => { if (Date.now() - pdragged < 400) return; const auto = panelAuto(); sheetEl.classList.toggle('min'); size(); if (auto) panelFit(); };
 addEventListener('resize', () => { if (!pdrag && G) panelH(); });
+// Opening a row or More options on the plan screen makes room for what appears, even after the panel was dragged small.
+function panelGrow() { if (screen === 'plan' && !pdrag) { sheetEl.classList.remove('min'); panelSet(null); size(); } }
+view.addEventListener('click', e => { if (e.target.closest('[data-row]')) panelGrow(); });
+view.addEventListener('toggle', e => { if (e.target.open) panelGrow(); }, true);
+// iPhone can leave the page pushed up after the keyboard closes, which hides the bottom of the panel.
+addEventListener('focusout', () => setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && (scrollY || document.documentElement.scrollTop)) scrollTo(0, 0); }, 80));
 // ---- website only: fewer controls on each screen. One button for changing where routes go, the key inside the layers button, darkness worked out by the app, and the pace in one place.
 // The key opens from the layers panel and closes on its own × or a tap on the map.
 const keyShut = () => { $('#key').hidden = true; $('#keyb').setAttribute('aria-pressed', false); };
@@ -2033,7 +2039,7 @@ new MutationObserver(placeSync).observe(view, { childList: true }); new Mutation
 (async () => {
   try {
     view.innerHTML = '<h1>Plan a loop</h1><p class="dim">Loading streets, parks and sidewalks. This takes a few seconds the first time.</p>';
-    W = new Worker('engine.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
+    W = new Worker('engine-e2be5d97.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
     await boot();
   } catch (err) { console.error(err); G = null; view.innerHTML = '<h1>The map didn’t load</h1><p>Check your connection and reopen this page.</p>'; tip(''); }
 })();

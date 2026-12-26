@@ -19,6 +19,7 @@ def patch(name, reps):
     (out / name).write_text(s)
 ico = lambda d: f'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
 patch('index.html', [
+  ('content="width=device-width,initial-scale=1"', 'content="width=device-width,initial-scale=1,viewport-fit=cover"'),
   ('<link rel="stylesheet" href="https://fonts', '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#13201b"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="https://fonts'),
   ('#credit a{color:inherit}\n', '''#credit a{color:inherit}
 #gl{position:absolute!important;inset:0}#gl:not([hidden])~#credit{background:var(--bg);color:var(--ink);padding:0 6px;border-radius:6px;font-size:12px;right:4px;bottom:4px}.top .bar{display:flex;gap:8px}.top .bar input{flex:1}.top .bar button{flex:none;width:46px;height:46px;border:0;border-radius:10px;background:var(--bg);box-shadow:0 1px 6px #0004;display:grid;place-items:center;padding:0}.top .bar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -246,6 +247,15 @@ shutil.copy(here / 'shim.js', out / 'shim.js')
 for n in ('icon-192.png', 'icon-512.png'): shutil.copy(here / n, out / n)
 (out / 'manifest.webmanifest').write_text(json.dumps({'name': 'Good Loops', 'short_name': 'Good Loops', 'start_url': './', 'scope': './', 'display': 'standalone', 'background_color': '#13201b', 'theme_color': '#13201b', 'icons': [{'src': f'icon-{n}.png', 'sizes': f'{n}x{n}', 'type': 'image/png'} for n in (192, 512)]}))
 (out / '.nojekyll').write_text('')
+# Each update's code gets its own file names. The page itself always comes fresh, and an older offline copy on a phone would otherwise answer "app.js" with last week's code under this week's styles.
+def stamp(names, users):
+    for n in names:
+        new = f"{n[:-3]}-{hashlib.sha256((out / n).read_bytes()).hexdigest()[:8]}.js"; (out / n).rename(out / new)
+        for u in users:
+            f = out / u; s = f.read_text(); s = re.sub(rf"""(['"]){re.escape(n)}\1""", lambda m: m[1] + new + m[1], s); f.write_text(s)
+        assert any(new in (out / u).read_text() for u in users), f'nothing uses {n}'
+stamp(['engine.js', 'builder.js'], ['app.js'])
+stamp(['shim.js', 'app.js'], ['index.html'])
 files = sorted(p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file() and p.name != '.nojekyll')
 h = hashlib.sha256()
 for f in files: h.update(f.encode() + (out / f).read_bytes())

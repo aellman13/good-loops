@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Good Loops</title>
 <meta name="claude:search" content="A running route planner for Brooklyn, Kingston and Tarrytown, New York. Pick a start and distance and it suggests three loops or out-and-backs on streets and rail trails, scored for parks, water, few stops and safety, then lets you drag the line, avoid stretches, save routes and download a GPX for a running watch. Full-screen street map with a red route line and a bottom panel, like a route builder or loop generator.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#13201b"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="stylesheet" href="vendor/maplibre-gl.css"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fff,#111a17);--ink:light-dark(#13201b,#eef4f0);--dim:light-dark(#55635c,#a3b3aa);--line:light-dark(#d9dfdb,#2b3a34);--soft:light-dark(#eef2ef,#1c2925);--red:light-dark(#d22a20,#ff5a4c);--onred:light-dark(#fff,#1b0503);--warn:light-dark(#8a5200,#ffc36b)}
@@ -155,7 +155,11 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 .lays{gap:6px}.lays button{border-radius:12px;min-height:44px;border-color:#0000;background:var(--ctl)}.lays [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}.keyrow{border-radius:12px;min-height:44px;background:var(--ctl)}
 .secs{gap:6px}.secs button{height:var(--ch);padding:0 4px}.acts .go{min-height:52px}.acts .alt{min-height:52px}.acts .alt:has(.bi){gap:5px;padding:0 11px}.colb{border-radius:12px}.tags span,.tag1,.wks{border-radius:10px}
 [data-s=plan] #sheet .row:has(>.go){gap:var(--gap)}[data-s=plan] .row>.alt[data-w=work]{min-height:52px!important}
-@media(max-width:859px){[data-s=plan] #sheet:not(.min){max-height:72dvh}}
+/* the plan panel is as tall as its rows need, leaving a strip of map; Find routes stays in reach when there's more than fits */
+#app{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+@media(max-width:859px){#sheet{padding-bottom:calc(16px + env(safe-area-inset-bottom))}[data-s=plan] #map{min-height:110px}[data-s=plan] #sheet:not(.min){max-height:calc(100dvh - 130px - env(safe-area-inset-top))}
+[data-s=plan] #sheet:not(.min) .row:has(>[data-a=find]){position:sticky;bottom:-16px;top:0;z-index:2;background:var(--bg);margin:0;padding:8px 0}
+[data-s=plan] #sheet::after{content:"";display:block;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));height:env(safe-area-inset-bottom);margin-bottom:calc(0px - env(safe-area-inset-bottom));background:var(--bg);z-index:2}}
 @media(max-height:700px){:root{--ch:46px;--row:46px}.grp{margin-bottom:8px}input[type=range]{height:32px}.go,.acts .alt,.acts .go{min-height:50px}}
 #adj{display:inline-flex;align-items:center;gap:6px}.go:has(.bi){display:flex;align-items:center;justify-content:center;gap:9px}[data-s=plan] .row>.alt[data-w=work]{padding:0 13px}.list .txt{gap:5px;padding:0 10px}
 .list .txt{display:inline-flex;align-items:center;vertical-align:top}.pace{padding-bottom:12px}
@@ -177,4 +181,4 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 .what{margin:-4px 0 10px}.atp{display:flex;align-items:center;gap:8px;margin-top:8px}.atp>span{flex:1;color:var(--dim)}.atp b{font-weight:600;min-width:84px;text-align:center}.atp .step{width:40px;height:40px}
 </style>
 <div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet"><button class="grab" id="grab" aria-label="Expand or shrink panel"></button><div id="view"></div></main></div>
-<script src="shim.js"></script><script src="app.js"></script></body></html>
+<script src="shim-65543e66.js"></script><script src="app-d0fd21b2.js"></script></body></html>
