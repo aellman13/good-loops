@@ -32,7 +32,7 @@ function reachBox() {
   return `<div class="box"><b>Best first</b><ul class="list">${L.map(({ r, i, t, g }) => r ? `<li><button class="txt" data-ro="${i}">${recIcon(r)}${i + 1}. ${esc(label(r, i))}</button><br>${g} match, ${r.mins ? r.mins + ' min drive' : 'on foot'}</li>` : `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${g} match, ${t.m} min drive, ${[t.mi + ' mi', t.s?.join(' and ')].filter(Boolean).join(', ')}</li>`).join('')}</ul><p class="dim">“About” means not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>`;
 }
 async function mixLoops() {
-  if (!await enough()) return; busy = true; msg = ''; render(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
+  if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litNote(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
   if (S.coffee) { const c = M.places.filter(p => p[0] === 2).map(p => [Math.hypot(p[2] - o.start[0], p[3] - o.start[1]), p]).filter(p => p[0] > 60).sort((a, b) => a[0] - b[0])[0]; if (c && c[0] < 1200) o.end = [c[1][2], c[1][3]]; }
   const spots = (M.trails || []).filter(t => !(t.ft >= 220) && !(t.mi < 1.5)).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 4 && z.m <= S.mins).sort((a, b) => a.m - b.m).slice(0, 18);
   const say = (t, a, b) => p => { const el = view.querySelector('.go'); if (el && busy) el.textContent = `${t} ${Math.round((a + (b - a) * p) * 100)}%`; }, cut = spots.length ? .3 : 1; if (REG[S.region].dyn) farFind();

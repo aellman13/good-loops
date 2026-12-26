@@ -9,13 +9,13 @@ const layOn = k => lay[k] === 'plan' ? !onRoutes() : lay[k] ?? (k === 'parking' 
 const layIco = k => `<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${k === 'trails' ? `<path d="M4 19c0-9 9-4 10-9s4-7 10-7" fill="none" stroke="${UNDER[0][1]}" stroke-width="4" stroke-linecap="round"/>` : k === 'tracks' ? `<rect x="3" y="4" width="22" height="14" rx="7" fill="none" stroke="${LC.tracks}" stroke-width="5"/>` : k === 'hills' ? `<path d="M2 19 11 5l5 8 3-4 7 10z" fill="${STEEP[1]}"/>` : `<${k === 'parking' ? 'rect x="5" y="2" width="18" height="18" rx="4"' : 'circle cx="14" cy="11" r="9"'} fill="${LC[k]}"/><text x="14" y="15.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${{ water: 'W', toilets: 'B', parking: 'P' }[k]}</text>`}</svg>`;
 function layPanel() {
   if (layEl.hidden) return;
-  layEl.innerHTML = `<div class="seg" role="group" aria-label="Map style">${[['', 'Simple'], ['streets', 'Streets'], ['photo', 'Aerial']].map(([k, n]) => `<button data-sty="${k}" aria-pressed="${k === styWant}">${n}</button>`).join('')}</div><div class="lays" role="group" aria-label="Show on the map">${LAYERS.map(([k, n]) => `<button data-lay="${k}" aria-pressed="${!!layOn(k)}">${layIco(k)}${n}</button>`).join('')}</div>${layOn('trails') ? `<p>${trailKinds().map(i => `<span><i style="background:${TC[i][1]}"></i>${TC[i][0]}</span>`).join('')}</p>` : ''}${layOn('hills') ? `<p>${STEEP.map((c, i) => `<span><i style="background:${c}"></i>${STEEPN[i]}</span>`).join('')}</p>` : ''}`;
+  layEl.innerHTML = `<div class="seg" role="group" aria-label="Map style">${[['', 'Simple'], ['streets', 'Streets'], ['photo', 'Aerial']].map(([k, n]) => `<button data-sty="${k}" aria-pressed="${k === styWant}">${n}</button>`).join('')}</div><div class="lays" role="group" aria-label="Show on the map">${LAYERS.map(([k, n]) => `<button data-lay="${k}" aria-pressed="${!!layOn(k)}">${layIco(k)}${n}</button>`).join('')}</div>${layOn('trails') ? `<p>${trailKinds().map(i => `<span><i style="background:${TC[i][1]}"></i>${TC[i][0]}</span>`).join('')}</p>` : ''}${layOn('hills') ? `<p>${STEEP.map((c, i) => `<span><i style="background:${c}"></i>${STEEPN[i]}</span>`).join('')}</p>` : ''}<button class="keyrow" data-key="1">What the map colors and marks mean</button>`;
 }
 function layOpen(on) { layEl.hidden = !on; mapBtn.setAttribute('aria-pressed', on); if (on) { $('#key').hidden = true; $('#keyb').setAttribute('aria-pressed', false); layPanel(); } }
 mapBtn.onclick = () => { if (G) layOpen(layEl.hidden); };
 cv.addEventListener('pointerdown', () => layOpen(false)); $('#keyb').addEventListener('click', () => layOpen(false));
 layEl.onclick = async e => {
-  const d = e.target.closest('button')?.dataset; if (!d) return;
+  const d = e.target.closest('button')?.dataset; if (!d || d.key) return;
   if (d.sty != null) { const p = setStyle(d.sty); layPanel(); await p; return layPanel(); }
   const on = !layOn(d.lay); lay[d.lay] = on && d.lay === 'trails' && !onRoutes() ? 'plan' : on; LS.set('layers', lay); if (!on && xsel?.lay === d.lay) xcard(null); layPanel(); draw(); if (on) showNear(d.lay);
 };
@@ -96,7 +96,7 @@ function trailTap(x, y) {
   const X = sx(x), Y = sy(y), tag = trailTags.find(q => Math.abs(q[0] - X) < q[2] / 2 + 4 && Math.abs(q[1] - Y) < 15); if (tag) { trailCard(tag[3], x, y); return true; }
   let b = null, bh = 14; for (const t of trailSet().T) for (const [, P] of t.P) { const h = onRoute({ P }, x, y).h; if (h < bh) { bh = h; b = t; } } if (b) trailCard(b, x, y); return !!b;
 }
-// "Where to run" opens the map on the nearest trails.
+// "Trails" on the plan screen opens the map on the nearest trails.
 function whereMap() {
   lay.trails = 'plan'; LS.set('layers', lay); if (!trailSet().T.length) return tip('No named trails on this map.'); $('#sheet').classList.add('min'); fitTrails(); tip('Tap a trail to run it or start there.');
 }
