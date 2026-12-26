@@ -56,3 +56,6 @@ summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-conte
 .wgo{flex:1;display:flex;align-items:center;gap:12px;min-height:52px;border:0;background:none;padding:4px 0;text-align:start}.wgo>.bi:first-child{color:var(--ac)}.wgo span{flex:1;min-width:0}.wgo b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wgo small{display:block;font-size:14px;color:var(--dim)}.wgo[aria-current] .bi:last-child{color:var(--ac);stroke-width:3}
 .wbin{flex:none;min-width:44px;height:44px;border:0;background:none;color:var(--dim);display:grid;place-items:center;margin-inline-end:-10px;font-weight:600;font-size:15px}.wbin:not(:has(.bi)){color:var(--red);margin-inline-end:0}
 @media(min-width:860px){#wmenu{inset:0;margin:auto;border-radius:22px;height:fit-content}}
+/* route buttons keep room around their words, also when Undo makes it four */
+.acts .go{flex:3 1 auto;min-width:max-content;padding:0 12px}.acts:has([data-a=undo]) .bi{display:none}.acts:has([data-a=undo]) .alt{padding:0 8px}
+.fx3>*{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;border-radius:12px}
