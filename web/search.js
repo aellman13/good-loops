@@ -21,10 +21,10 @@
   }
   const onMap = (n, x, y) => ({ k: 'pin', n, sub: townIn(M, x, y, REG[S.region].n), d: gap(...ll(x, y)), run() { const [la, lo] = ll(x, y); hide(); q.value = ''; q.blur(); if (mode === 'place') return addPlace(x, y, n); keepRecent({ n, sub: this.sub, la, lo }); going++; opening = false; S.auto = false; off = [x, y]; scale = Math.max(scale, .15); if (screen !== 'plan') go('plan'); setStart(x, y, n); } });
   function local(t) { if (!G) return []; let r = find(t); if (!r.length && /^\d+\s+\D/.test(t)) r = find(t.replace(/^\d+\s+/, '')); return r.map(z => onMap(...z)); }
-  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).map(([id, p]) => ({ k: 'save', n: p.n, sub: p.town || REG[p.region]?.n || '', run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
+  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).sort((a, b) => !!b[1].pin - !!a[1].pin).map(([id, p]) => ({ k: p.pin === 'home' ? 'home' : 'save', n: p.n, sub: p.town || REG[p.region]?.n || '', run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
   function empty() {
-    if (mode === 'place') return hide(); const P = kept(''), R = recent().filter(r => !P.some(p => p.n === r.n));
-    show([{ k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
+    if (mode === 'place') return hide(); const P = pinning ? [] : kept(''), R = recent().filter(r => !P.some(p => p.n === r.n));
+    show([{ k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length && !pinning ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
   }
   // Google's suggestions. One session covers the typing and the pick, which is how Google counts a search.
   const gAsk = (u, o = {}) => fetch('https://places.googleapis.com/v1/' + u, { ...o, headers: { 'X-Goog-Api-Key': SVKEY, 'Content-Type': 'application/json', ...o.headers } });
@@ -46,7 +46,7 @@
   }
   function typed() {
     const t = q.value.trim(), my = ++seq; clearTimeout(wait); if (!t) return document.activeElement === q ? empty() : hide(); if (t.length < 2) return hide();
-    const K = kept(t), loc = local(t), off = gOff || !navigator.onLine; show([...K, ...loc], off ? (loc.length || K.length ? '' : 'Nothing on this map.') + (navigator.onLine && t.length > 2 ? ' Press search on the keyboard to look everywhere.' : '') : '');
+    const K = pinning ? [] : kept(t), loc = local(t), off = gOff || !navigator.onLine; show([...K, ...loc], off ? (loc.length || K.length ? '' : 'Nothing on this map.') + (navigator.onLine && t.length > 2 ? ' Press search on the keyboard to look everywhere.' : '') : '');
     if (!off && t.length > 2) wait = setTimeout(async () => { try { const g = await google(t); if (my !== seq) return; show([...K, ...(g.length ? g : loc)], g.length ? 'Powered by Google' : 'Nothing found. Try adding the town.'); } catch { if (my === seq) typed(); } }, 220);
   }
   q.oninput = typed; q.addEventListener('focus', typed);
