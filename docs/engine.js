@@ -518,20 +518,34 @@ Object.assign(Engine.prototype, {
 });
 // ---- website only: routes runners recommend, traced from written descriptions (picks.json) onto this map
 Object.assign(Engine.prototype, {
-  // Follow the named streets and trails through the route's points. Null when this map can't hold it or the length comes out wrong.
+  // Follow the named streets and trails through the route's points, or the shortest way between close-set points when `only` is an empty list. Null when this map can't hold it or the length comes out wrong.
   trace(p) {
     const c = this._tr ||= {}; if (p.id in c) return c[p.id]; c[p.id] = null; const base = this.p; this.setPrefs({});
     const ok = new Set(p.only || []), w0 = this.w, tc = this.turnCost, named = e => ok.has(this.names[this.nm[e]]);
     const on = q => { let b = -1, bd = 1e9; this.near(q[0], q[1], 150, (v, d) => { if (d >= bd) return; let hit = !ok.size; for (let j = this.off[v]; j < this.off[v + 1] && !hit; j++) hit = named(this.adj[j]); if (hit) { bd = d; b = v; } }); return b >= 0 ? b : this.nearNode(q[0], q[1], 75); };
-    const ns = p.pts.map(on);
-    if (!ns.some(v => v < 0)) {
-      this.w = Float64Array.from(w0, (v, i) => named(i) ? .5 : ok.size ? v * 6 : v); const lo = this.lo; this.lo = .4; this.turnCost = 0;
-      const stops = p.kind === 'ob' ? ns : [...ns, ns[0]], legs = []; let good = true; for (let i = 1; i < stops.length && good; i++) { const l = this.path(stops[i - 1], stops[i]); if (l) legs.push(...l); else good = false; }
+    const tight = p.only && !p.only.length, ns = p.pts.map(q => tight ? this.onLine(q) : on(q));
+    if (!ns.some(v => v < 0 || v == null)) {
+      this.w = Float64Array.from(w0, (v, i) => named(i) ? .5 : ok.size ? v * 6 : tight && v < 1e9 ? 1 : v); const lo = this.lo; this.lo = .4; this.turnCost = 0;
+      // a stop is a junction, or a stretch of path to run along in whichever direction is shorter
+      const first = ns[0].e == null ? ns[0] : ns[0].a, legs = []; let at = first, good = true;
+      const stops = p.kind === 'ob' ? ns.slice(1) : [...ns.slice(1), ns[0]], far = (v, s) => { const x = s.e == null ? s : s.a; return Math.hypot(this.x[v] - this.x[x], this.y[v] - this.y[x]); };
+      for (let i = 0; i < stops.length && good; i++) {
+        const s = stops[i]; if (s.e == null || (i === stops.length - 1 && p.kind !== 'ob')) { const v = s.e == null ? s : first, l = this.path(at, v); if (l) legs.push(...l); else good = false; at = v; continue; }
+        if (legs[legs.length - 1] === s.e) continue; let best = null;
+        for (const [u, v] of [[s.a, s.b], [s.b, s.a]]) { const l = this.path(at, u); if (!l) continue; const c = this.L(l) + (stops[i + 1] == null ? 0 : far(v, stops[i + 1])), e = l[l.length - 1] === s.e ? l : [...l, s.e]; if (!best || c < best.c) best = { c, l: e, v: e === l ? u : v }; }
+        if (best) { legs.push(...best.l); at = best.v; } else good = false;
+      }
       // a point just off the road makes a short there-and-back spur: cut those, keep real turnarounds
       for (let i = 1; i < legs.length; i++) if (legs[i] === legs[i - 1]) { let n = 1; while (i - 1 - n >= 0 && i + n < legs.length && legs[i - 1 - n] === legs[i + n]) n++; if (this.L(legs.slice(i, i + n)) < 250) { legs.splice(i - n, 2 * n); i = Math.max(0, i - n - 1); } }
-      this.lo = lo; const L = this.L(legs); if (good && Math.abs(L / MI - p.mi) <= Math.max(.15, p.mi * .1)) c[p.id] = { E: legs, L, s: ns[0] };
+      this.lo = lo; const L = this.L(legs); if (good && Math.abs(L / MI - p.mi) <= Math.max(.15, p.mi * .1)) c[p.id] = { E: legs, L, s: first };
     }
     this.w = w0; this.turnCost = tc; this.setPrefs(base); return c[p.id];
+  },
+  // The junction within 15 m of a point, or else the piece of street or path nearest to it, within 60 m.
+  onLine(q) {
+    let n = -1, nd = 15; this.near(q[0], q[1], 15, (v, d) => { if (d < nd && this.open(v)) { nd = d; n = v; } }); if (n >= 0) return n; let r = null, bd = 60; const seen = new Set();
+    this.near(q[0], q[1], 520, v => { for (let j = this.off[v]; j < this.off[v + 1]; j++) { const e = this.adj[j]; if (seen.has(e) || !(this.w[e] < 1e9)) continue; seen.add(e); const P = this.coords([e], v).P; for (let i = 1; i < P.length; i++) { const [a, b] = P[i - 1], x = P[i][0] - a, y = P[i][1] - b, t = Math.max(0, Math.min(1, ((q[0] - a) * x + (q[1] - b) * y) / (x * x + y * y || 1))), d = Math.hypot(q[0] - a - t * x, q[1] - b - t * y); if (d < bd) { bd = d; const N = this.nodesOf([e], v); r = { e, a: v, b: N[1] }; } } } });
+    return r;
   },
   // One recommended route at about D metres, starting from node S.
   pickFrom(p, t, S, D) {

@@ -157,7 +157,7 @@ async function build(center, half, opt) {
   const cars = opt.raw ? opt.cars : counts(bbox, opt); let raw = opt.raw; for (const hosts of raw ? [] : opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { raw = await download(bbox, { ...opt, hosts }); if (raw.ways.length) break; }
   const tell = (f, t) => opt.progress?.(f, t); tell(.64, 'Reading the map');
   // areas, water, places
-  const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [], runs = [], stops = [], ones = [];
+  const A = {}, waterS = new Segs(100), streams = [], rail = [], shore = [], ptsRaw = [], sig = [], towns = [], peaks = [], tracks = [], runs = [], stops = [], ones = [], onRt = new Set(); // onRt: paths that belong to a marked running or walking route
   for (const e of raw.other) {
     const t = e.tags || {};
     if (e.type === 'node') {
@@ -170,7 +170,8 @@ async function build(center, half, opt) {
     }
     const cut = g => { const o = []; let r = []; for (const p of g || []) { if (p) r.push(P(p)); else if (r.length) { o.push(r); r = []; } } if (r.length) o.push(r); return o; };
     if (e.type === 'way' && t.natural !== 'water' && (t.natural === 'coastline' || (t.waterway && t.waterway !== 'riverbank') || t.railway)) { for (const g of cut(e.geometry)) { if (g.length < 2) continue; if (t.railway) { if (t.tunnel !== 'yes') rail.push(g); } else { if (t.natural === 'coastline' || t.waterway === 'river' || t.waterway === 'canal') waterS.line(g); (t.natural === 'coastline' ? shore : streams).push(g); } } continue; }
-    if (t.type === 'route') { // marked for running or walking: its length on this map and its point nearest the middle
+    if (t.type === 'route') { for (const m of e.members || []) if (m.type === 'way') onRt.add(m.ref);
+      // marked for running or walking: its length on this map and its point nearest the middle
       let L = 0, m = null; const lines = [], got = new Set(); for (const w of e.members || []) if (w.type === 'way' && !got.has(w.ref)) { got.add(w.ref); for (const g of cut(w.geometry)) { if (g.length > 1 && g.some(p => Math.abs(p[0]) < half && Math.abs(p[1]) < half)) lines.push(simplify(g, 5).flatMap(p => p.map(Math.round))); g.forEach((p, i) => { if (Math.abs(p[0]) > half || Math.abs(p[1]) > half) return; if (i) L += hyp(p[0] - g[i - 1][0], p[1] - g[i - 1][1]); if (!m || hyp(...p) < hyp(...m)) m = p; }); } }
       if (m && L > 1200) runs.push({ n: t.name, mi: Math.round(L / 160.9344) / 10, run: +/^(running|fitness_trail)$/.test(t.route), x: Math.round(m[0]), y: Math.round(m[1]), g: lines }); continue;
     }
@@ -188,20 +189,24 @@ async function build(center, half, opt) {
   // ways worth running
   const nid = new Map(), XY = [], sw = new Segs(40), swn = new Set(), W = [], serv = [], trailS = new Segs(60), hwyS = new Segs(100), hwy = [];
   const nd = p => { const k = Math.round((p.lat - LA + 5) * 1e7) * 1e8 + Math.round((p.lon - LO + 5) * 1e7) % 1e8; let i = nid.get(k); if (i == null) { nid.set(k, i = XY.length); XY.push(P(p)); } return i; };
+  // a street marked "not on foot" because its sidewalks are drawn on their own is still a street to run along
+  const swAll = new Segs(40); for (const { tags: t, geometry: g } of raw.ways) if (t.footway === 'sidewalk' && g && !/^(no|private)$/.test(t.foot || t.access || '')) swAll.line(g.map(P));
+  const besideWalk = g => { const p = along(g, plen(g), fracs(Math.max(3, Math.floor(plen(g) / 25) + 1))); return p.filter(q => swAll.within(q[0], q[1], 22)).length > p.length * .6; };
   for (const e of raw.ways) {
     const t = e.tags, h = t.highway, ft = t.footway, geo = e.geometry; if (!geo || geo.length < 2) continue;
     if (/^(motorway|trunk)(_link)?$/.test(h)) { const g = geo.map(P); if (t.tunnel !== 'yes') { hwyS.line(g); hwy.push(g); } }
     if (/^(private|no|customers)$/.test(t.access || '') && !/^(yes|designated|permissive)$/.test(t.foot || '')) continue;
-    if (t.foot === 'no' || t.foot === 'private' || t.area === 'yes' || t.indoor === 'yes') continue;
+    if (t.foot === 'private' || t.area === 'yes' || t.indoor === 'yes') continue;
+    if (t.foot === 'no' && !(CLASS[h] && besideWalk(geo.map(P)))) continue;
     const named = t.bridge && t.name;
     if (h === 'footway' && /^(sidewalk|crossing|traffic_island|access_aisle)$/.test(ft || '')) { if (ft === 'sidewalk' && !named) sw.line(geo.map(P)); for (const p of geo) swn.add(nd(p)); if (!named) continue; }
-    const tr = isTrail(t, h), pts = geo.map(P), g = part(Tg, pts); let k, uns = false; if (!tr && part(Tc, pts) > .3) continue;
+    const tr = isTrail(t, h), pts = geo.map(P), g = part(Tg, pts); let k, uns = false; const byWater = () => g < .4 && pts.filter(p => waterS.within(p[0], p[1], 70)).length > pts.length * .6; if (!tr && part(Tc, pts) > .3) continue;
     if (h === 'service') { if (t.service && t.service !== 'parking_aisle') continue; serv.push([t, geo.map(nd), g]); continue; }
     if (CLASS[h]) { k = CLASS[h]; if (/^(yes|1|true|-1)$/.test(t.oneway || '')) ones.push(t.oneway === '-1' ? pts.slice().reverse() : pts); if (k === 6 && t.foot !== 'yes' && t.foot !== 'designated') continue; if (t.motor_vehicle === 'no' || t.motor_vehicle === 'private') k = 0; }
     else if (/^(footway|path|cycleway|pedestrian|track|bridleway)$/.test(h)) {
-      if (h === 'bridleway' && !tr) continue; k = 0;
-      if (!tr) { const sgn = t.bicycle === 'designated' || t.foot === 'designated'; if (g < .4 && !(t.name || sgn)) continue; if (g < .4 && !sgn && part(Tp, pts) > .5) continue; if (h === 'track' && !t.name && !sgn && g < .6) continue; uns = !t.name && !sgn && g < .9; }
-    } else if (h === 'steps') { if (g < .4) continue; k = 7; } else continue;
+      if (h === 'bridleway' && !tr && t.foot !== 'yes' && t.foot !== 'designated' && !onRt.has(e.id)) continue; k = 0;
+      if (!tr) { const sgn = t.bicycle === 'designated' || t.foot === 'designated' || (h === 'cycleway' && t.foot === 'yes') || onRt.has(e.id), wet = byWater(); if (g < .4 && !(t.name || sgn || wet)) continue; if (g < .4 && !sgn && !(wet && t.lit === 'yes') && part(Tp, pts) > .5) continue; if (h === 'track' && !t.name && !sgn && g < .6) continue; uns = !t.name && !sgn && g < .9; }
+    } else if (h === 'steps') { if (g < .4 && !byWater()) continue; k = 7; } else continue;
     if (tr) trailS.line(pts); W.push({ t, k, ids: geo.map(nd), tr, uns });
   }
   raw.ways = null;

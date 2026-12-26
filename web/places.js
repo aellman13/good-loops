@@ -1,6 +1,6 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
-const MV = 3; // raise when new maps hold more than old ones; unused old maps are then made again
+const MV = 4; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -10,7 +10,10 @@ async function dropMap(id) { maps = maps.filter(m => m.id !== id); LS.set('maps'
 const usedMap = id => Object.values(saved.routes).some(r => r.region === id) || Object.values(saved.places).some(p => p.region === id);
 // How far a run can reach, and so how much map it needs either side of the start.
 const reach = () => S.miles * MI * .3, halfFor = () => Math.round(Math.min(9000, Math.max(4000, reach() * 1.02 + 1500)));
-const fits = (m, la, lo) => { const k = 111132, x = Math.abs(lo - m.at[1]) * k * Math.cos(la * Math.PI / 180), y = Math.abs(la - m.at[0]) * k; return Math.max(x, y) + reach() * .8 <= m.half; };
+// Recommended routes near a start need the map to hold all of them: up to 6.5 km each way on foot, 9 km when driving.
+const roundAt = (la, lo) => [Math.round(la * 200) / 200, Math.round(lo * 200) / 200], span = (p, c) => { const k = 111132, kx = k * Math.cos(c[0] * Math.PI / 180); return Math.max(...p.pts.map(q => Math.max(Math.abs(q[0] - c[0]) * k, Math.abs(q[1] - c[1]) * kx))) + 300; };
+const picksBy = (la, lo) => { const c = roundAt(la, lo), max = S.drive ? 9000 : 6500; return PICKS.filter(p => Math.hypot((p.at[0] - la) * 111132, (p.at[1] - lo) * 111132 * Math.cos(la * Math.PI / 180)) < (S.drive ? 9000 : 5000) && span(p, c) <= max); };
+const fits = (m, la, lo) => { const k = 111132, x = Math.abs(lo - m.at[1]) * k * Math.cos(la * Math.PI / 180), y = Math.abs(la - m.at[0]) * k; return Math.max(x, y) + reach() * .8 <= m.half && picksBy(la, lo).every(p => span(p, m.at) <= m.half); };
 function covers(g, m, la, lo) { // a hand-built town counts if its streets surround this spot, not just touch it
   const [LO, LA, KX, KY] = m.origin, x = (lo - LO) * KX, y = (la - LA) * KY, X = g.nodes.x, Y = g.nodes.y, pts = [[x, y, 250], ...Array.from({ length: 8 }, (_, i) => [x + 2200 * Math.cos(i * Math.PI / 4), y + 2200 * Math.sin(i * Math.PI / 4), 700])], hit = pts.map(() => 0);
   for (let i = 0; i < X.length; i++) for (let j = 0; j < pts.length; j++) if (!hit[j] && Math.hypot(X[i] / 2 - pts[j][0], Y[i] / 2 - pts[j][1]) < pts[j][2]) hit[j] = 1; return hit[0] && hit.reduce((a, b) => a + b) >= 6;
@@ -22,7 +25,7 @@ async function mapAt(la, lo) {
 const showMaking = (p, t) => { if (!making) return; const el = $('#mk'); if (el) { el.querySelector('.num').textContent = Math.round(p * 100) + '%'; el.querySelector('i b').style.width = p * 100 + '%'; el.querySelector('span').textContent = t; } };
 function makeMap(la, lo, name) {
   // The map server only sees this area's rounded centre, never the exact spot.
-  const c = [Math.round(la * 200) / 200, Math.round(lo * 200) / 200], half = halfFor(); $('#sheet').classList.remove('min'); tip('');
+  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
     const w = new Worker('builder.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) };
