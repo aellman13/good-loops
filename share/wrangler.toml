@@ -5,4 +5,4 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "good-loops-trails"
-database_id = "local"
+database_id = "77be35f5-565d-4bd6-9769-7244a7da3902"

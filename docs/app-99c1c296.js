@@ -2320,7 +2320,7 @@ view.addEventListener('click', e => {
 const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
 // ---- trail feedback shared with everyone who uses the app. What leaves the phone: the trail's name, its place to about half a mile, and the words tapped.
 // Never the run, where it started, the note, or a name. Ratings of streets have no trail name, so they stay on the phone.
-const SHARE = '', crowdOf = LS.get('crowd', {}); let crowdV = 0, crowdN = 0; // { "41,-74": { t, L: [{ at, day, ks, up, say, was, why, off }] } }
+const SHARE = 'https://good-loops-trails.pages.dev', crowdOf = LS.get('crowd', {}); let crowdV = 0, crowdN = 0; // { "41,-74": { t, L: [{ at, day, ks, up, say, was, why, off }] } }
 const crowdAll = () => Object.values(crowdOf).flatMap(c => c.L); crowdN = SHARE ? crowdAll().length : 0;
 // Squares of one degree within half a degree of a place, so a trail over the line is still found.
 const crowdCells = (la, lo) => [...new Set([-.4, .4].flatMap(a => [-.4, .4].map(b => Math.floor(la + a) + ',' + Math.floor(lo + b))))];
