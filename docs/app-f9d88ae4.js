@@ -857,7 +857,7 @@ function detail() {
   ${player(`<button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>`)}
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
   <div class="secs">${['cross', 'dirs', 'photos', 'more'].map(s => `<button data-sec="${s}">${bi(s)}${SECS[s][0]}</button>`).join('')}</div>
-  <div class="row acts"><button class="go" data-a="gpx">Send to watch</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : bi('edit') + 'Edit'}</button><button class="alt" data-a="save">${bi('save')}${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
+  <div class="row acts">${howAsk()}${mainBtns()}<button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : bi('edit') + 'Edit'}</button><button class="alt ico${r.id ? ' on' : ''}" data-a="save" aria-label="${r.id ? 'Saved' : 'Save this route'}">${bi('save')}${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
   }
   chart(r);
 }
@@ -872,6 +872,18 @@ function chart(r) {
 view.addEventListener('click', e => {
   const b = e.target.closest('[data-sec]'); if (b) { if (b.dataset.sec === 'work') { const w = b.querySelector('.wbar'), y = w?.getBoundingClientRect(), [i, f] = w ? barAt(w, e.clientX) : [], s = steps(R())[i]; return stepOpen(s && e.clientY > y.top - 8 ? s.a + f * (s.b - s.a) : null); } if (pop) { pop = null; if (sec === 'work') { render(); return stepShow(); } draw(); } const was = sec; sec = b.dataset.sec; render(); if (was === 'work') { tip(''); if (xsel) xcard(null); setTimeout(() => { if (screen === 'detail' && !sec) { size(); fit(R().P); } }, 60); } $('#sheet').scrollTop = 0; return; }
   if (!e.target.closest('[data-spot]')) return; e.preventDefault(); const t = gist(R()).t; if (!t) return; focus(t.x, t.y); if (t.light != null) xcard(t); else tip(`Mile ${(t.d / MI).toFixed(1)}: ${t.why}${t.on && t.on !== 'Unnamed path' ? ' on ' + t.on : ''}.`);
+});
+
+// ---- the main button fits how you follow a run: on a watch or on this phone. Asked once; the other way stays beside it as a small button.
+BI.phone = 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
+const howRun = () => LS.get('how', ''), following = () => meWatch != null;
+const howAsk = () => howRun() ? '' : `<div class="howq"><b>How will you follow your runs?</b><div class="seg"><button data-how="watch">${bi('watch')}On my watch</button><button data-how="phone">${bi('phone')}On this phone</button></div><p class="dim">Asked once. Both stay one tap away.</p></div>`;
+const mainBtns = () => { const ph = howRun() === 'phone', big = (a, ic, t) => `<button class="go" data-a="${a}">${t}</button>`, small = (a, ic, t) => `<button class="alt ico" data-a="${a}" aria-label="${t}" title="${t}">${bi(ic)}</button>`, pt = following() ? 'Stop following' : 'Follow on phone';
+  return ph ? big('phone', 'phone', pt) + small('gpx', 'watch', 'Send to watch') : big('gpx', 'watch', 'Send to watch') + small('phone', 'phone', following() ? 'Stop following on this phone' : 'Follow on this phone'); };
+view.addEventListener('click', e => {
+  const h = e.target.closest('[data-how]'), b = e.target.closest('[data-a="phone"]'); if (!h && !b) return;
+  if (h) LS.set('how', h.dataset.how); else if (following()) stopMe(); else { startMe(); $('#sheet').classList.add('min'); }
+  const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y;
 });
 // ---- website only: what you need in a place you don't know. Where the run starts, where to park, the road in, and the stretches that could hurt.
 const HZ = '#d22a20', hyp2 = (a, b, c, d) => Math.hypot(a - c, b - d);
