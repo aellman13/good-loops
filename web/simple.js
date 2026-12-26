@@ -38,3 +38,23 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-pace]');
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
 // A map menu that reaches over the panel closes when the panel is touched.
 $('#sheet').addEventListener('pointerdown', () => { if (!layEl.hidden) layOpen(false); if (!$('#adjm').hidden) adjMenu(false); if (!$('#key').hidden) keyShut(); });
+
+// ---- nothing changes behind the runner's back
+// A start at a trail lot needs no drive. The drive time the runner set is kept, and comes back when they next choose a start of their own.
+let lotNext = false; const driveOff = () => { if (S.drive) S.driveBack = S.mins; S.drive = false; lotNext = true; };
+view.addEventListener('click', e => { if (e.target.closest('[data-dr]')) S.driveBack = null; }, true); // set by hand: nothing to bring back
+const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
+{ const base = setStart; setStart = function (x, y, n) {
+    const lot = lotNext, back = !lot && S.driveBack; lotNext = false; if (back) { S.drive = true; S.mins = back; S.driveBack = null; }
+    // a finish picked for one place can't be the finish of a run somewhere else
+    const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && kmApart(ll(x, y), [f.la, f.lo]) > S.miles * 1.609 * 1.1; if (far) S.way = 'loop';
+    base(x, y, n);
+    const say = [lot && S.driveBack ? `No drive from here. “Drive up to ${S.driveBack} min” returns when you change the start.` : '', back ? `“Drive up to ${back} min” is back on.` : '', far ? `${f.n} is too far to finish at, so this run ends back at the start.` : ''].filter(Boolean).join(' ');
+    if (say) setTimeout(() => tip(say, far ? 'Keep that finish' : '', far ? () => { S.way = 'one'; keep(); tip(''); render(); draw(); } : null, true), 0);
+  }; }
+// "Avoid this" is a lasting rule, so it says so, and one tap takes it back.
+avoid = async function (i, j) {
+  const r = R(), c = r.cum, pts = [], id = uid(), n = G.names[G.edges.n[r.E[i]]] || ''; for (let q = i; q < j; q++) pts.push(at(r, (c[r.at[q]] + c[r.at[q + 1]]) / 2));
+  store.put('avoid', id, { pts, n }); await change('around', { i, j }); if (R() === r) return store.del('avoid', id); // no way around it: no rule left behind
+  tip(`Now ${R().miles.toFixed(1)} mi. New routes will avoid that stretch${n ? ' of ' + n : ''} too.`, 'Undo', () => { store.del('avoid', id); if (undo.length) routes[sel] = undo.pop(); tip('No longer avoided.'); render(); draw(); }, true);
+};

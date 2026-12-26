@@ -172,7 +172,7 @@ function scard(p) { const q = p.q, src = M.stopsrc || {}, at = p.d != null ? `Mi
   mcard(at + esc(p.n || ['', '', 'Coffee', 'Viewpoint', 'Parking'][p.t]), p.t === 2 ? 'Coffee near your route.' : p.t === 3 ? 'Viewpoint on your route.' : 'Parking.', lk(gmap(p.x, p.y, p.n), 'Reviews and photos') + lk(sv(p.x, p.y), 'Street photo'), p); }
 function pkcard(z, t, canStart) { mcard(esc(z[0]), `${z[3] === 1 ? 'Road access' : z[3] ? 'Trailhead' : 'Parking'}${t ? ' for ' + esc(t) : ''}${z[5] ? (z[3] ? '. ' : ': ') + esc(z[5]).replace(/\.$/, '') : z[3] ? '. Parking isn’t confirmed' : ', with no details listed'}.`, lk(gdir(z[1], z[2]), 'Directions') + lk(gmap(z[1], z[2], z[0]), 'Photos') + (canStart ? '<button data-x="start">Start here</button>' : ''), { card: 1, pk: z }); }
 function focus(x, y, s = .45) { off = [x, y]; zoom(Math.max(scale, s)); draw(); }
-$('#xc').onclick = e => { const a = e.target.dataset.x, z = xsel; if (!a) return; xcard(null); if (a === 'start' && z?.pk) { S.trails = true; S.drive = false; setStart(z.pk[1], z.pk[2], z.pk[0]); return tip('Start set. Choose your distance, then find routes.'); } if (a === 'around' && z) { tip('Looking for a way around…'); avoid(Math.max(0, z.i - 1), Math.min(R().E.length, z.i + 1)); } };
+$('#xc').onclick = e => { const a = e.target.dataset.x, z = xsel; if (!a) return; xcard(null); if (a === 'start' && z?.pk) { S.trails = true; driveOff(); setStart(z.pk[1], z.pk[2], z.pk[0]); return tip('Start set. Choose your distance, then find routes.'); } if (a === 'around' && z) { tip('Looking for a way around…'); avoid(Math.max(0, z.i - 1), Math.min(R().E.length, z.i + 1)); } };
 const onRoute = (r, x, y) => { let b = 1e9, d = 0; const c = r.cum ||= cumul(r.P); for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], q = r.P[i], dx = q[0] - a[0], dy = q[1] - a[1], L = Math.hypot(dx, dy), t = L ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (L * L))) : 0, h = Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy); if (h < b) { b = h; d = c[i - 1] + t * L; } } return { h: b * scale, d }; };
 function size() { const r = $('#map').getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height), d = Math.min(3, devicePixelRatio || 1); if (w === vw && h === vh && d === dpr) return; vw = w; vh = h; dpr = d; cv.width = w * d; cv.height = h * d; draw(); }
 const ro = new ResizeObserver(() => { size(); if (pendingFit) { fit(pendingFit); } }); ro.observe($('#map')); let pendingFit = null;
@@ -331,7 +331,7 @@ view.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b && G) { const td = e.target.closest('td[data-r]'); if (td && +td.dataset.r !== sel) pick(+td.dataset.r); return; } if (!b || !G) return; const d = b.dataset;
   if (d.ro) { sel = +d.ro; go('detail'); return requestAnimationFrame(() => fit(R().P)); }
   if (d.rg) { going++; opening = false; S.auto = false; keep(); return d.rg !== S.region ? load(d.rg) : render(); } if (d.tr) { open = open === d.tr ? '' : d.tr; return plan(); }
-  if (d.ts) { const t = M.trails.find(t => t.n === d.tn), z = t.starts[d.ts]; S.trails = true; S.drive = false; off = [z[1], z[2]]; scale = Math.max(scale, .06); setStart(z[1], z[2], z[0]); $('#sheet').scrollTop = 0; return tip('Start set. Choose your distance, then find routes.'); }
+  if (d.ts) { const t = M.trails.find(t => t.n === d.tn), z = t.starts[d.ts]; S.trails = true; driveOff(); off = [z[1], z[2]]; scale = Math.max(scale, .06); setStart(z[1], z[2], z[0]); $('#sheet').scrollTop = 0; return tip('Start set. Choose your distance, then find routes.'); }
   if (d.pl) { const p = saved.places[d.pl]; off = [p.x, p.y]; naming = false; return setStart(p.x, p.y, p.n); }
   if (d.a === 'name') { naming = true; plan(); return $('#pn')?.focus(); }
   if (d.a === 'key') return;
@@ -1270,7 +1270,7 @@ async function farPick(t) {
   along = { n: t.n, from: [la, lo], keys: new Set([t.n, ...F?.names || []].map(trailKey)), lots: F?.lots || [] };
   // The lot to use: a short drive, with enough of the trail beside it for the run. The stretch that was tapped comes first: each km from it counts as 2 minutes, and a trailhead with no lot listed as 6.
   const need = S.miles * MI / 2000, best = along.lots.map(z => [min(z[1], z[2]), z]).filter(([k, z]) => k <= Math.max(S.mins, m + 3) && z[4] > .4 * need).map(([k, z]) => [k + 12 * (1 - Math.min(1, z[4] / need)) + (z[3] ? 6 : 0) + 2 * Math.hypot(z[1] - t.la, (z[2] - t.lo) * Math.cos(la * Math.PI / 180)) * 111.1, z, k]).sort((a, b) => a[0] - b[0])[0], L = best?.[1];
-  S.drive = false; if (!await arrive(L ? L[1] : t.la, L ? L[2] : t.lo, L?.[0] || t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
+  driveOff(); if (!await arrive(L ? L[1] : t.la, L ? L[2] : t.lo, L?.[0] || t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
   const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), T = [...along.keys].flatMap(startsOf), near = T.filter(z => d(z) < (L ? 260 : 6000)).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0], P = near || (L ? [L[0], ...S.start, L[3], 0, L[5]] : null);
   if (P) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
   await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, best?.[2] ?? m);
@@ -1936,8 +1936,8 @@ async function trailArrive(t, la, lo, name) {
 async function trailPlan(t) {
   if (busy) return; const from = ll(...S.start), z = trailLot(t), m = Math.round(minsFrom(from, ...(z ? [z[1], z[2]] : [t.la, t.lo]))), near = kmTo(...(z ? [z[1], z[2]] : [t.la, t.lo])) < 1.2;
   if (!z && !t.park && !near) return farPick({ n: t.osm || t.n, la: t.la, lo: t.lo, m }); along = { n: t.n, from, keys: new Set(trailNames(t).map(trailKey)), lots: t.more?.lots || [] };
-  S.drive = false; const name = z?.[0] || t.n; if (!await trailArrive(t, z ? z[1] : t.la, z ? z[2] : t.lo, name)) return; const P = [name, ...S.start, z ? z[3] : 1, 0, z?.[5] || '']; await findLoops(); if (screen !== 'results' || !routes.length) return; if (!near) tagSpot(P, m);
-  const i = routes.findIndex(r => along.keys.has(trailKey(r.trailName))); if (i >= 0) { sel = i; go('detail'); requestAnimationFrame(() => fit(R().P)); } else tip('These start at the trail, but none stays on it for the whole distance.');
+  driveOff(); const hadFin = S.way === 'one'; if (hadFin) S.way = 'loop'; const name = z?.[0] || t.n; if (!await trailArrive(t, z ? z[1] : t.la, z ? z[2] : t.lo, name)) return; const P = [name, ...S.start, z ? z[3] : 1, 0, z?.[5] || '']; await findLoops(); if (screen !== 'results' || !routes.length) return; if (!near) tagSpot(P, m);
+  const i = routes.findIndex(r => along.keys.has(trailKey(r.trailName))); if (i >= 0) { sel = i; go('detail'); requestAnimationFrame(() => fit(R().P)); if (hadFin) tip('Planned as a run back to the start, to stay on this trail.'); } else tip('These start at the trail, but none stays on it for the whole distance.');
 }
 async function trailWhole(t, n = 1) {
   const P = t.more?.run?.P; if (!P) return; const z = trailLot(t), from = ll(...S.start), L = P.slice(0, -1); let k = 0; if (z) { const d = L.map(p => Math.hypot(p[0] - z[1], (p[1] - z[2]) * .75)); k = d.indexOf(Math.min(...d)); } const Q = [...L.slice(k), ...L.slice(0, k)]; const once = Q.slice(); for (let i = 1; i < n; i++) Q.push(...once); Q.push(Q[0]); // begin at the lot
@@ -2118,7 +2118,7 @@ function layTap(x, y) {
 }
 $('#xc').addEventListener('click', e => {
   const a = e.target.dataset.l, z = xsel; if (!a || !z || z.x == null) return; if (busy) return tip('Still looking for routes.'); xcard(null);
-  if (a === 'start') { S.drive = false; off = [z.x, z.y]; setStart(z.x, z.y, z.n); tip('Start set.'); }
+  if (a === 'start') { driveOff(); off = [z.x, z.y]; setStart(z.x, z.y, z.n); tip('Start set.'); }
   if (a === 'work') { icu.track = z.trk; icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
   if (a === 'run') { const v = z.via || z, d = fromStart([v.x, v.y]) * 2.6 / MI; S.way = 'loop'; S.include = [{ x: v.x, y: v.y, n: v.n }]; S.miles = Math.max(3, S.miles, Math.min(20, Math.round(d))); S.drive = false; keep(); draw(); runThere(); }
 });
@@ -2206,6 +2206,26 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-pace]');
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
 // A map menu that reaches over the panel closes when the panel is touched.
 $('#sheet').addEventListener('pointerdown', () => { if (!layEl.hidden) layOpen(false); if (!$('#adjm').hidden) adjMenu(false); if (!$('#key').hidden) keyShut(); });
+
+// ---- nothing changes behind the runner's back
+// A start at a trail lot needs no drive. The drive time the runner set is kept, and comes back when they next choose a start of their own.
+let lotNext = false; const driveOff = () => { if (S.drive) S.driveBack = S.mins; S.drive = false; lotNext = true; };
+view.addEventListener('click', e => { if (e.target.closest('[data-dr]')) S.driveBack = null; }, true); // set by hand: nothing to bring back
+const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
+{ const base = setStart; setStart = function (x, y, n) {
+    const lot = lotNext, back = !lot && S.driveBack; lotNext = false; if (back) { S.drive = true; S.mins = back; S.driveBack = null; }
+    // a finish picked for one place can't be the finish of a run somewhere else
+    const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && kmApart(ll(x, y), [f.la, f.lo]) > S.miles * 1.609 * 1.1; if (far) S.way = 'loop';
+    base(x, y, n);
+    const say = [lot && S.driveBack ? `No drive from here. “Drive up to ${S.driveBack} min” returns when you change the start.` : '', back ? `“Drive up to ${back} min” is back on.` : '', far ? `${f.n} is too far to finish at, so this run ends back at the start.` : ''].filter(Boolean).join(' ');
+    if (say) setTimeout(() => tip(say, far ? 'Keep that finish' : '', far ? () => { S.way = 'one'; keep(); tip(''); render(); draw(); } : null, true), 0);
+  }; }
+// "Avoid this" is a lasting rule, so it says so, and one tap takes it back.
+avoid = async function (i, j) {
+  const r = R(), c = r.cum, pts = [], id = uid(), n = G.names[G.edges.n[r.E[i]]] || ''; for (let q = i; q < j; q++) pts.push(at(r, (c[r.at[q]] + c[r.at[q + 1]]) / 2));
+  store.put('avoid', id, { pts, n }); await change('around', { i, j }); if (R() === r) return store.del('avoid', id); // no way around it: no rule left behind
+  tip(`Now ${R().miles.toFixed(1)} mi. New routes will avoid that stretch${n ? ' of ' + n : ''} too.`, 'Undo', () => { store.del('avoid', id); if (undo.length) routes[sel] = undo.pop(); tip('No longer avoided.'); render(); draw(); }, true);
+};
 // ---- website only: "Ran it". A thumbs up or down, a note, and the parts to avoid. Kept on this phone like saved routes, never sent anywhere.
 // saved.runs: id -> { t, up: 1 or -1, note, name, miles, region, map, E, s, laps, fin, line, id, bad: [{ n, d, p: [[lat, lon], ...] }] }. Places are kept as lat and lon so they hold on any map.
 const LIKED = 'You liked this', NOPE = 'You didn’t like this', thumb = (up, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"${up > 0 ? '' : ' style="transform:scale(1,-1)"'}><path d="M7 11v9H3v-9zM7 11l4-8c1.7 0 2.7 1.2 2.4 2.8L12.8 9H19c1.3 0 2.2 1.2 1.9 2.4l-1.7 7c-.2 1-1 1.6-2 1.6H7"/></svg>`;
