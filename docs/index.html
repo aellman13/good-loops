@@ -64,7 +64,7 @@ html,body,button,a,label,summary,input,select{touch-action:manipulation}input[ty
 </style>
 <div id="app"><div id="map"><div id="gl" hidden></div><canvas id="cv" aria-label="Route map"></canvas>
 <div class="top"><div class="bar"><input id="q" type="search" placeholder="Start: any address or park" autocomplete="off" aria-label="Search for a start or a place"><button id="mapsel" aria-pressed="false" aria-label="Map layers and style"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zM2 12.5l10 5 10-5M2 17l10 5 10-5"/></svg></button><button id="me" aria-pressed="false" aria-label="Show where I am"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button></div><ul id="hits" hidden></ul></div>
-<button id="keyb" hidden></button><div class="rail" id="rail" hidden><button id="adj" aria-expanded="false" aria-controls="adjm">Adjust</button><div id="adjm" hidden><button data-mode="place" aria-pressed="false">Go through a place</button><button data-mode="area" aria-pressed="false">Stay inside an area</button><button data-mode="block" aria-pressed="false">Block an area</button></div></div>
+<button id="keyb" hidden></button><div class="rail" id="rail" hidden><button id="adj" aria-expanded="false" aria-controls="adjm"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h8M17.5 8H20M4 16h2.5M12 16h8"/><circle cx="14.7" cy="8" r="2.7"/><circle cx="9.2" cy="16" r="2.7"/></svg>Adjust</button><div id="adjm" hidden><button data-mode="place" aria-pressed="false">Go through a place</button><button data-mode="area" aria-pressed="false">Stay inside an area</button><button data-mode="block" aria-pressed="false">Block an area</button></div></div>
 <div id="key" hidden></div>
 <div id="nav" hidden><div id="navt" role="status"></div><button id="say" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg></button></div>
 <div id="lay" role="dialog" aria-label="Map layers" hidden></div>
@@ -106,6 +106,57 @@ details{border-top:1px solid var(--line);padding:2px 0}summary{min-height:46px;d
 .bars div{display:grid;grid-template-columns:8.5em minmax(0,1fr) 3em;gap:10px;align-items:center;padding:3px 0}.bars i{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.bars b{display:block;height:100%;background:var(--ink)}.bars em{font-style:normal;text-align:end;font-weight:600}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:600;white-space:normal;min-width:6.5em;vertical-align:bottom}td.name{position:sticky;inset-inline-start:0;background:var(--bg);font-weight:600;white-space:normal;min-width:7em}
 @media(min-width:860px){#app{flex-direction:row-reverse}#sheet,#sheet.min{width:400px;max-height:none;height:100dvh;overflow-y:auto;padding-top:16px;box-shadow:2px 0 12px #0003}.grab{display:none}}
+/* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
+:root{--ac:light-dark(#1b7434,#58c97c);--onac:light-dark(#fff,#04150a);--ctl:light-dark(#edf1ee,#25342e);--rail:light-dark(#d5ddd8,#3a4c44);--r:14px;--ch:46px;--gap:8px}
+:focus-visible{outline-color:var(--ac)}
+button,a,summary,select{-webkit-tap-highlight-color:transparent}
+button{transition:transform .09s,background-color .15s}button:not(:disabled):active{transform:scale(.965)}
+.bi{flex:none;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+/* the one main button on a screen */
+.go{min-height:52px;border-radius:var(--r);background:var(--ac);color:var(--onac)}.mkbar i b{background:var(--ac)}
+/* every other button */
+.alt,.secs button,.chips button,.wher button,#ranq .alt{min-height:var(--ch);border:0;border-radius:var(--r);background:var(--ctl);color:var(--ink);padding:0 14px;font-weight:600}
+.alt:has(.bi),.chips button:has(.bi),.wher button:has(.bi),.txt:has(.bi){display:inline-flex;align-items:center;justify-content:center;gap:7px}
+.chips [aria-pressed=true],.wher [aria-pressed=true],.alt[aria-pressed=true],.alt.on{background:var(--ink);color:var(--bg)}
+.chips{gap:var(--gap)}.wcard .alt:not(.on){background:var(--bg)}
+/* small buttons: header links, list actions, and words inside a sentence */
+.txt{min-height:38px;padding:0 12px;border-radius:12px;background:var(--ctl);text-decoration:none;position:relative}.txt::after{content:"";position:absolute;inset:-4px -2px}
+.row.sp:has(>h1){flex-wrap:nowrap;gap:var(--gap);min-height:44px;margin-bottom:6px}.row.sp>h1{flex:1}.row.sp>.txt{flex:none;margin:0!important}
+.list .txt{min-height:38px;padding:0 12px;margin:6px 6px 2px 0}p .txt,.lit .txt,.ranl .txt{min-height:32px;padding:0 10px;font-size:15px;margin-inline-start:4px}.wlk{display:flex;flex-wrap:wrap;gap:6px}
+.txt[data-w=farpick],.txt[data-w=tpick]{background:none;padding:0;margin:0;text-align:start}
+/* back: one arrow, always at the top left */
+.bk{order:-1;flex:none;width:44px;height:44px;border:0;border-radius:50%;background:var(--ctl);display:grid;place-items:center;padding:0 2px 0 0;margin-inline-end:4px}.bk .bi{width:22px;height:22px;stroke-width:2.5}
+/* pick one of a few */
+.seg{background:var(--ctl);border-radius:var(--r);padding:4px;min-height:var(--ch);margin:var(--gap) 0}.seg button{min-height:calc(var(--ch) - 8px);border-radius:calc(var(--r) - 4px)}
+/* the plan list: one row each for start, distance, drive and finish. The picker lies invisibly over the row, so the whole row is the target */
+.grp{background:var(--ctl);border-radius:18px;padding:0 14px;margin-bottom:12px}.grp+.row{margin:-4px 0 12px}.grp>div{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-top:1.5px solid var(--rail)}.grp>div:first-child{border:0}.pick>span:first-child{flex:none;color:var(--dim)}
+.gv{position:relative;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:1;align-self:stretch}.gv b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gv .bi{color:var(--dim)}
+.grp select,#view .grp #where{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0}.grp>div:has(select:focus-visible){outline:3px solid var(--ac);outline-offset:-3px;border-radius:14px}
+.near{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:38px;border:0;border-radius:12px;background:var(--bg);font-weight:600;padding:0 11px;margin-inline-start:-6px}.near[aria-pressed=true]{color:var(--ac)}
+select,.in{height:var(--ch);border:1.5px solid #0000;border-radius:var(--r);background-color:var(--ctl);padding:0 14px}#where{background-color:var(--ctl)}.in:focus{border-color:var(--ac);outline:0;background:var(--bg)}::placeholder{color:var(--dim);opacity:1}
+.top input,.top .bar button,.rail button{border-radius:var(--r)}.top input{padding:0 16px}#hits,#adjm,#lay,#key,#nav{border-radius:16px}.top input:focus{outline:2px solid var(--ac);outline-offset:0}
+/* drive: label on top, six buttons under it */
+.grp>.drv{display:block;padding:8px 0 10px}.drv>span{display:block;padding:0;font-size:16px;color:var(--dim)}.drv small{font-size:15px}.drv .seg{margin:5px -6px 0;padding:3px;min-height:0;border-radius:12px;background:var(--bg)}.drv .seg button{min-height:38px;border-radius:9px}
+/* distance: slider the full width under the number */
+.grp>.dist{flex-wrap:wrap;justify-content:space-between;gap:0 8px;margin:0;padding:6px 0 4px}.stp{display:flex;align-items:center;gap:6px}.dist .num{text-align:center;font-size:32px;min-width:96px}.dist .num small{font-size:17px;margin-inline-start:4px}.dist input{flex:1 0 100%;width:100%}
+.step,.dist .step{width:42px;height:42px;border:0;border-radius:50%;background:var(--ctl);font-size:25px;display:grid;place-items:center;padding:0 0 3px}.grp .step{background:var(--bg)}
+.unit{width:auto;height:38px;border:0;border-radius:12px;background:var(--bg);padding:3px;grid-auto-flow:column;font-size:15px;margin-inline-start:-6px}.unit b{padding:0 10px;height:100%;border-radius:9px}
+input[type=range]{appearance:none;-webkit-appearance:none;background:none;height:36px;margin:0;display:block;--stop:calc(14px + (100% - 28px)*var(--v,.5))}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) var(--stop),var(--rail) var(--stop))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--ac) var(--stop),var(--rail) var(--stop))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-11px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px #0006,0 0 0 1px #0002}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px #0006,0 0 0 1px #0002}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.12)}input[type=range]:focus-visible{outline:0}input[type=range]:focus-visible::-webkit-slider-thumb{outline:3px solid var(--ac);outline-offset:2px}
+/* the rest: more options, layers, route buttons */
+summary{min-height:44px}details:not(.weak)>summary{list-style:none;justify-content:space-between}details>summary::-webkit-details-marker{display:none}details:not(.weak)>summary::after{content:"";width:9px;height:9px;margin-inline-end:5px;border:solid var(--dim);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-2px,-2px)}details[open]:not(.weak)>summary::after{transform:rotate(-135deg) translate(-2px,-2px)}#allnum summary{text-decoration:none}
+.lays{gap:6px}.lays button{border-radius:12px;min-height:44px;border-color:#0000;background:var(--ctl)}.lays [aria-pressed=true]{background:var(--bg);border-color:var(--ac)}.keyrow{border-radius:12px;min-height:44px;background:var(--ctl)}
+.secs{gap:6px}.secs button{height:var(--ch);padding:0 4px}.acts .go{min-height:52px}.acts .alt{min-height:52px}.acts .alt:has(.bi){gap:5px;padding:0 11px}.colb{border-radius:12px}#say{background:var(--ctl)}.tags span,.tag1,.wks{border-radius:10px}
+[data-s=plan] #sheet .row:has(>.go){gap:var(--gap)}[data-s=plan] .row>.alt[data-w=work]{min-height:52px!important}
+@media(max-width:859px){[data-s=plan] #sheet:not(.min){max-height:72dvh}}
+@media(max-height:700px){.grp>.drv{padding:5px 0 7px}.drv .seg button{min-height:36px}:root{--ch:44px}.grp>div{min-height:46px}.grp{margin-bottom:8px}.grp>.dist{padding:3px 0 0}input[type=range]{height:32px}.go,.acts .alt,.acts .go{min-height:50px}}
+#adj{display:inline-flex;align-items:center;gap:6px}.go:has(.bi){display:flex;align-items:center;justify-content:center;gap:9px}[data-s=plan] .row>.alt[data-w=work]{padding:0 13px}.list .txt{gap:5px;padding:0 10px}
+.list .txt{display:inline-flex;align-items:center;vertical-align:top}.pace{padding-bottom:12px}
+.wcard .alt.on{background:var(--ac);color:var(--onac)}.colb:not([aria-pressed=true]){background:var(--ctl);border-color:#0000}.wlk{align-items:center}.wlk .txt{margin:0}
 </style>
 <div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet"><button class="grab" id="grab" aria-label="Expand or shrink panel"></button><div id="view"></div></main></div>
 <script src="shim.js"></script><script src="app.js"></script></body></html>

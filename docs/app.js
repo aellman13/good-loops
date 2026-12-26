@@ -245,19 +245,18 @@ const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${ope
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length + badCount(), tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
   const on = (S.hills !== 'rolling') + night() + !!S.water + !!S.toilet + !!S.coffee + !S.trails;
-  view.innerHTML = `<div class="row sp"><h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Trails</button><button class="txt" data-a="saved">Saved${Object.keys(saved.routes).length ? ' (' + Object.keys(saved.routes).length + ')' : ''}</button></div>
-  ${regBar()}
-  <div class="chips one">${wayChip()}${naming ? '' : myPlaces().some(([, p]) => same(p)) ? '<button data-a="unplace">Remove from places</button>' : '<button data-a="name">Save start</button>'}</div>
+  view.innerHTML = `<div class="row sp"><h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">${bi('tree')}Trails</button><button class="txt" data-a="saved">${bi('save')}Saved${Object.keys(saved.routes).length ? ' (' + Object.keys(saved.routes).length + ')' : ''}</button></div>
+  <div class="grp">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}</div>
   ${naming ? `<div class="row"><input class="in" id="pn" style="flex:1" placeholder="Name, like Home" aria-label="Name for this start"><button class="alt" data-a="place" style="flex:none">Save</button></div>` : ''}
-  ${oneWay() ? finSeg() : driveSeg()}
-  ${distRow()}
+  
+  
   ${S.include.length ? `<p>Via ${S.include.map((p, i) => esc(p.n || 'place ' + (i + 1))).join(', ')}. <button class="txt" data-a="clrp">Clear</button></p>` : ''}${S.area ? `<p>Staying in your circled area. <button class="txt" data-a="clra">Clear</button></p>` : ''}
   ${litNote() ? `<p class="lit">${litNote()} <button class="txt" data-w="litoff">Turn off</button></p>` : ''}
   ${msg ? `<p class="w" role="alert">${esc(msg)}</p>` : ''}
-  <div class="row" style="flex-wrap:nowrap"><button class="go" data-a="find" style="flex:1;width:auto" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : findWord()}</button><button class="alt" data-w="work" style="flex:none;min-height:54px">Workouts</button></div>
+  <div class="row" style="flex-wrap:nowrap"><button class="go" data-a="find" style="flex:1;width:auto" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : findWord()}</button><button class="alt" data-w="work" style="flex:none;min-height:54px">${bi('watch')}Workouts</button></div>
   ${det('more', `More options${on ? ` (${on} on)` : ''}`, `<label>Hills</label><div class="seg">${['flat', 'rolling', 'hilly'].map(h => `<button data-k="hills" data-v="${h}" ${pr('hills', h)}>${h[0].toUpperCase() + h.slice(1)}</button>`).join('')}</div>
   <label>I need</label><div class="chips">${[['trails', 'Trails first'], ['night', 'Lit streets'], ['water', 'Water'], ['toilet', 'Bathroom'], ['coffee', 'Coffee at the end']].map(([k, t]) => `<button data-t="${k}" aria-pressed="${k === 'night' ? night() : !!S[k]}">${t}</button>`).join('')}</div>
-  <label for="easy">Easy to follow</label><input type="range" id="easy" min="0" max="100" value="${S.easy}"><div class="row sp dim"><span>Better streets</span><span>Fewer turns</span></div>
+  <label for="easy">Easy to follow</label><input type="range" id="easy" min="0" max="100" value="${S.easy}" style="--v:${S.easy / 100}"><div class="row sp dim"><span>Better streets</span><span>Fewer turns</span></div>
   ${nb || na ? `<p>${nb} blocked area${nb === 1 ? '' : 's'}, ${na} avoided stretch${na === 1 ? '' : 'es'}. ${nb ? '<button class="txt" data-a="clrb">Unblock</button> ' : ''}${na ? '<button class="txt" data-a="clrv">Forget</button>' : ''}</p>` : ''}`)}
   ${S.drive && tl.length ? det('heads', `Trailheads within ${S.mins} min`, `<ul class="list">${tl.map(t => `<li><b>${esc(t.n)}</b>, ${t.m} min<br>${t.mi ? `${t.mi} mi, ${t.s.join(' and ')}, ${t.ft} ft climb per mile${t.fee ? ', may charge' : ''}<br>` : ''}<button class="txt" data-tr="${esc(t.n)}">${open === t.n ? 'Hide parking' : 'Start here'}</button>${open === t.n ? `<div class="chips">${t.starts.map((z, j) => `<button data-ts="${j}" data-tn="${esc(t.n)}">${esc(z[0])}</button>`).join('')}</div>` : ''}</li>`).join('')}</ul>`) : ''}`;
 }
@@ -273,7 +272,7 @@ function rate(r) { const m = r.miles; return [['Away from cars', share(r, [1, .6
 function results() {
   if (R()?.wk) return workResults();
   const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Miles', r => r.miles.toFixed(1)], ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', r => r.lights || 'None'], ['Crossings', crossCell], ['On trail', r => pc(r.trail)], ['Stops per mile', r => ((r.lights + r.crossings) / r.miles).toFixed(1)], ['No sidewalk', r => r.nosw > 25 ? mi(r.nosw) : 'None'], ['Loud', r => r.loud > .05 ? pc(r.loud) : 'No']], r0 = R();
-  view.innerHTML = `<div class="row sp"><h1>${routes.length} route${routes.length === 1 ? '' : 's'}</h1><button class="txt" data-a="plan">Change</button></div>${topLine()}
+  view.innerHTML = `<div class="row sp"><h1>${routes.length} route${routes.length === 1 ? '' : 's'}</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div>${topLine()}
   ${shortTable()}${reachBox()}${det("allnum", "All the numbers", `<div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}${PICK[r.pick] ? ', recommended by runners' : ''}">${recIcon(r)}${i + 1}. ${esc(label(r, i).replace(/ inside loop/, ' in').replace(/ outside sidewalk/, ' out').replace(/^Prospect Park: (\d)/, 'Prospect Park $1'))} ›</button></th>`).join('')}</tr></thead><tbody>${col.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r)}</td>`).join('')}</tr>`).join('')}${rate(r0).map(([n], k) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}
   ${recNote()}
   ${hint === null && !S.drive && M.trails ? '<p class="dim">Checking drive-to trails…</p>' : hint && hint.length ? `<div class="box"><b>Worth the drive</b><ul class="list">${hint.map(q => `<li>${recIcon(q)}<b>${esc(label(q, 0))}</b>, ${q.mins} min away, ${match({ sc: q.score })} match</li>`).join('')}</ul><button class="alt" data-a="hint" style="width:100%">Add to the table</button></div>` : ''}
@@ -307,7 +306,7 @@ const dl2 = rows => `<dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>
 const swatch = i => `<svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="${UNDER[i][1]}" stroke-width="6" ${UNDER[i][2].length ? `stroke-dasharray="${UNDER[i][2].map(q => q * .8)}"` : ''}/></svg>`;
 function popup() { const e = pop.e, E = G.edges, f = E.f[e], k = E.k[e], sd = k >= 1 && k < 7 ? f & 3 : 0, a = [k === 0 ? 'Path, no cars' : k === 7 ? 'Stairs' : k < 3 ? 'Quiet street' : k === 3 ? 'Medium street' : 'Avenue', k >= 1 && k < 7 ? ['sidewalk mapped', 'sidewalk not recorded', 'no sidewalk mapped'][sd] : '', ['lighting unknown', 'street lighting', 'not lit'][f >> 2 & 3], REG[S.region].crime ? ['fewer', 'about average', 'more', 'the most'][f >> 6 & 3] + ' street-crime reports for Brooklyn' : '', f >> 12 & 1 ? 'recognized trail' : '', ['', 'cobbles', 'dirt or rough', 'packed gravel'][f >> 4 & 3], E.v?.[e] ? `about ${(E.v[e] * 100).toLocaleString()} vehicles a day` : '', E.w?.[e] ? `${E.w[e]} ft shoulder` : ''].filter(Boolean); return `<div style="background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px"><b>${esc(G.names[E.n[e]] || 'Unnamed path')}</b><p>${a.join(', ')}.</p><div class="row"><a class="alt" style="color:inherit;text-decoration:none;display:grid;place-items:center" href="${sv(...at(R(), (pop.d0 + pop.d1) / 2))}">Street photos</a><button class="alt" data-a="avoid">Avoid this</button></div></div>`; }
 function stretch(d) { const r = R(), c = r.cum; let i = 0; while (i < r.E.length - 1 && c[r.at[i + 1]] < d) i++; const n = G.edges.n[r.E[i]]; let a = i, b = i + 1; const L = () => c[r.at[b]] - c[r.at[a]]; while (a > 0 && G.edges.n[r.E[a - 1]] === n && L() < 220) a--; while (b < r.E.length && G.edges.n[r.E[b]] === n && L() < 220) b++; pop = { e: r.E[i], i: a, j: b, d0: c[r.at[a]], d1: c[r.at[b]] }; $('#sheet').classList.remove('min'); render(); $('#sheet').scrollTop = 0; draw(); }
-function savedView() { const L = byTrip(Object.entries(saved.routes)); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="txt" data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>${L.length ? `<ul class="list">${L.map(([id, r], i) => `${tripHead(L, i)}<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: r.town || 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-w="slink" data-id="${esc(id)}">Send a link</button><button class="txt" data-x="${esc(id)}">Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}${ranList()}<p class="dim">Saved on this device only.</p>${mapList()}${paceRow()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
+function savedView() { const L = byTrip(Object.entries(saved.routes)); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div><button class="alt" data-w="trip" style="width:100%">${bi('trip')}Plan a trip</button>${L.length ? `<ul class="list">${L.map(([id, r], i) => `${tripHead(L, i)}<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: r.town || 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-w="slink" data-id="${esc(id)}">${bi('link')}Send a link</button><button class="txt" data-x="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}${ranList()}<p class="dim">Saved on this device only.</p>${mapList()}${paceRow()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
 // ---- actions
 function take(r, old) { r.cum = cumul(r.P); r.laps = old?.laps; for (const k of ['spot', 'trailOf', 'mins', 'lapName', 'pick', 'fin']) r[k] = old?.[k]; r.sc = old !== r && old?.sc != null && old.score != null ? r.score + old.sc - old.score : r.score; r.name = old?.name; r.note = old?.note; r.id = old?.id; return r; }
 async function change(op, x) { const old = R(); tip('Rerouting…', '', null, true); try { const r = await ask(op, { E: old.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps', ...x, o: prefs() }); if (!r) { tip('There’s no runnable way there.'); return; } undo.push(old); routes[sel] = take(r, old); if (op !== 'reverse') routes[sel].pick = undefined; else if (old.fin) routes[sel].fin = { ...old.fin, rev: !old.fin.rev }; workKeep(routes[sel], old); pop = null; const d = r.miles - old.miles; tip(op === 'reverse' ? 'Direction flipped.' : `Now ${r.miles.toFixed(1)} mi (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}).`); render(); draw(); } catch { tip('That edit didn’t work. Try a nearby street.'); } }
@@ -376,6 +375,15 @@ async function loadMap(id) {
   keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); if (!placeBack()) render(); draw(); lineFill(id); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);
 }
 window.__set = (x, y, s) => { off = [x, y]; scale = s; draw(); };
+// ---- website only: small shared pieces for the look in controls.css
+const BI = { back: 'M15 5l-7 7 7 7', gps: 'M12 5.5a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 2v3.5M12 18.5V22M2 12h3.5M18.5 12H22', save: 'M7 4h10v16l-5-4-5 4z', tree: 'M12 3l6 9h-3l4 6H5l4-6H6zM12 18v3', watch: 'M12 7a6.5 6.5 0 1 0 0 13a6.5 6.5 0 0 0 0-13M12 10.5v3.5M9.5 3.5h5M18 7l1.3-1.3', find: 'M10.5 4.5a6 6 0 1 0 0 12a6 6 0 0 0 0-12M15 15l5 5', trip: 'M5 8.5h14v11H5zM9 8.5V5h6v3.5', link: 'M12 15V4M8 7.5L12 3.5l4 4M6 12v8h12v-8', swap: 'M4 8.5h15M15.5 5L19 8.5L15.5 12M20 15.5H5M8.5 12L5 15.5L8.5 19', bin: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 13h8l1-13', map: 'M4 6.5l5-2l6 2l5-2v13l-5 2l-6-2l-5 2zM9 4.5v13M15 6.5v13', tune: 'M4 8h8M17.5 8H20M4 16h2.5M12 16h8M14.7 5.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4M9.2 13.3a2.7 2.7 0 1 0 0 5.4a2.7 2.7 0 0 0 0-5.4', down: 'M6 9l6 6 6-6', edit: 'M4 20l1-4L16 5l3 3L8 19z' };
+const bi = n => `<svg class="bi" viewBox="0 0 24 24" aria-hidden="true"><path d="${BI[n]}"/></svg>`;
+// the colored part of a slider follows the thumb
+const fillBar = e => e.style.setProperty('--v', (e.value - e.min) / (e.max - e.min));
+document.addEventListener('input', e => { if (e.target.type === 'range') fillBar(e.target); });
+document.addEventListener('touchstart', () => {}, { passive: true }); // iPhones only show the pressed look on pages that listen for touches
+// one row of the plan list: the word, the value, and the phone's own picker over the whole row
+const pickRow = (word, val, id, say, L) => `<div class="pick"><span>${word}</span><span class="gv"><b>${val}</b>${bi('down')}</span><select id="${id}" aria-label="${say}">${L.map(([v, t, on]) => `<option value="${esc(String(v))}" ${on ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
 // ---- website only: current location, following a route, map styles, photos
 const metres = m => m * 3.281 < 1000 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi';
 const toXY = (la, lo) => [(lo - M.origin[0]) * M.origin[2], (la - M.origin[1]) * M.origin[3]];
@@ -643,8 +651,8 @@ async function boot() {
   if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; const q = linkIn(); if (!q) placeOld = LS.get('place', null); await load(S.region); if (q) openRoute(q);
 }
 function openView() {
-  view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">Plan a trip</button><button class="txt" data-a="saved">Saved</button></div>
-  <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin:10px 0">Search a town or address</button>${whereList(spotsKept().length ? 'Saved places and maps' : 'Maps on this phone')}`;
+  view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">${bi('trip')}Plan a trip</button><button class="txt" data-a="saved">${bi('save')}Saved</button></div>
+  <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin:10px 0">${bi('find')}Search a town or address</button>${whereList(spotsKept().length ? 'Saved places and maps' : 'Maps on this phone')}`;
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
@@ -658,14 +666,14 @@ async function enough() {
 }
 // Saved places and maps share one dropdown, so a long list never pushes the screen down. Near me always stays beside it.
 const spotsKept = () => Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null).sort((a, b) => (b[1].region === S.region) - (a[1].region === S.region) || a[1].n.localeCompare(b[1].n));
-function whereList(first) {
+function whereList(first, extra = '') {
   const here = screen === 'plan' && !opening, P = spotsKept().filter(([, p]) => !(here && p.region === S.region && same(p))), T = [...maps].sort((a, b) => b.t - a.t).map(m => m.id).concat(Object.keys(BUILT)).filter(k => !here || k !== S.region), opt = (v, t) => `<option value="${esc(v)}">${esc(t)}</option>`;
-  return `<select id="where" aria-label="Where to run from"><option value="" selected>${esc(first)}</option>${P.length ? `<optgroup label="Your places">${P.map(([id, p]) => opt('p:' + id, p.n + (REG[p.region] && p.region !== S.region ? ', ' + REG[p.region].n : ''))).join('')}</optgroup>` : ''}${T.length ? `<optgroup label="Maps on this phone">${T.map(k => opt('t:' + k, REG[k].n)).join('')}</optgroup>` : ''}</select>`;
+  return `<select id="where" aria-label="Where to run from"><option value="" selected>${esc(first)}</option>${P.length ? `<optgroup label="Your places">${P.map(([id, p]) => opt('p:' + id, p.n + (REG[p.region] && p.region !== S.region ? ', ' + REG[p.region].n : ''))).join('')}</optgroup>` : ''}${T.length ? `<optgroup label="Maps on this phone">${T.map(k => opt('t:' + k, REG[k].n)).join('')}</optgroup>` : ''}${extra}</select>`;
 }
-const regBar = () => `<div class="wher"><button data-w="here" aria-pressed="${!!S.auto}">Near me</button>${whereList('From ' + S.startName)}</div>`;
+const startRow = () => { const kept = myPlaces().some(([, p]) => same(p)); return `<div><button class="near" data-w="here" aria-pressed="${!!S.auto}">${bi('gps')}Near me</button><span class="gv"><b>${esc(S.startName)}</b>${bi('down')}${whereList(S.startName, `<optgroup label="This start">${kept ? '<option value="x:unplace">Remove from saved places</option>' : '<option value="x:name">Save this start</option>'}</optgroup>`)}</span></div>`; };
 function toTown(id) { going++; opening = false; S.auto = false; keep(); id === S.region ? render() : load(id); }
-view.addEventListener('change', e => { if (e.target.id !== 'where' || !e.target.value) return; const [, k, id] = e.target.value.match(/^(.):(.*)$/); naming = false; k === 'p' ? toSpot(id) : toTown(id); });
-const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}${m.cars ? `, with ${m.cars} federal traffic counts` : ''}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">Delete</button>`}</li>`).join('')}</ul>` : '';
+view.addEventListener('change', e => { if (e.target.id !== 'where' || !e.target.value) return; const [, k, id] = e.target.value.match(/^(.):(.*)$/); naming = false; if (id === 'name') { naming = true; plan(); return $('#pn')?.focus(); } if (id === 'unplace') { const z = myPlaces().find(([, p]) => same(p)); if (z) store.del('places', z[0]); return plan(); } k === 'p' ? toSpot(id) : toTown(id); });
+const mapList = () => maps.length ? `<h2>Maps on this phone</h2><ul class="list">${maps.map(m => `<li><b>${esc(m.n)}</b>, ${Math.round(m.half * 2 / MI)} mi across, from ${esc(m.d)}${m.cars ? `, with ${m.cars} federal traffic counts` : ''}<br>${usedMap(m.id) || m.id === S.region ? '<span class="dim">In use</span>' : `<button class="txt" data-w="delmap" data-id="${m.id}">${bi('bin')}Delete</button>`}</li>`).join('')}</ul>` : '';
 view.addEventListener('click', e => { const b = e.target.closest('button'), a = b?.dataset.w; if (a === 'here') nearMe(); if (a === 'stopmap') making?.stop(); if (a === 'else') $('#q').focus(); if (a === 'delmap') dropMap(b.dataset.id).then(render); });
 // Search anywhere. One request per tap on the button, as the free address service asks.
 { const q = $('#q'), local = q.oninput, h = $('#hits');
@@ -741,7 +749,7 @@ const SECS = {
   cross: ['Crossings', crossings],
   dirs: ['Directions', r => `${voiceRow()}${spokenRow(r)}<h2>Turns</h2><ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
   ran: ['Ran it', r => ranView(r)],
-  more: ['More', (r, la, lo) => `<button class="alt" data-sec="ran" style="width:100%">I ran this. How was it?</button><label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">Save</button><button class="alt" data-a="rev">Reverse it</button><button class="alt" data-w="rlink">Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
+  more: ['More', (r, la, lo) => `<button class="alt" data-sec="ran" style="width:100%">I ran this. How was it?</button><label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">Save</button><button class="alt" data-a="rev">${bi('swap')}Reverse it</button><button class="alt" data-w="rlink">${bi('link')}Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
 };
 function detail() {
   const r = R(), sheet = $('#sheet'), app = $('#app'), T = r.cum.at(-1), [la, lo] = ll(...r.P[0]), inner = pop || SECS[sec];
@@ -749,12 +757,12 @@ function detail() {
   if (inner && !app.classList.contains('sec')) { sheet.style.setProperty('--h', Math.max(300, sheet.classList.contains('min') ? 0 : sheet.offsetHeight) + 'px'); app.classList.add('sec'); } else if (!inner) app.classList.remove('sec');
   app.classList.toggle('wk', sec === 'work' && !pop); if (sec !== 'work') wst.play = false;
   if (inner && sec === 'work' && !pop) { view.innerHTML = stepView(r); stepShow(); }
-  else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="txt" data-sec="">Back</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
+  else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="bk" data-sec="" aria-label="Back">${bi('back')}</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
   else {
     const k = r.wk, tg = tags(r);
-    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="txt" data-a="${placeFrom(r)}">Back</button></div>
+    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="bk" data-a="${placeFrom(r)}" aria-label="Back">${bi('back')}</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>
-  ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
+  ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">${bi('map')}On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>
   ${ranLine(r)}
   ${r.spot ? `<p class="park"><b>P</b><a href="https://www.google.com/maps/dir/?api=1&destination=${la.toFixed(6)},${lo.toFixed(6)}" target="_blank" rel="noopener">Park at ${esc(r.spot)}</a><span>, ${r.mins} min drive</span></p>` : ''}
@@ -763,7 +771,7 @@ function detail() {
   <button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>
   <button class="tags" data-sec="trail" aria-label="On the ground: ${tg.map(t => t[0].replace(/<.*>/, '')).join(', ')}">${tg.map(([t, w]) => `<span class="${w ? 'w' : ''}">${t}</span>`).join('')}</button>
   <div class="secs">${['cross', 'dirs', 'photos', 'more'].map(s => `<button data-sec="${s}">${SECS[s][0]}</button>`).join('')}</div>
-  <div class="row acts"><button class="go" data-a="gpx">Send to COROS</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : 'Edit'}</button><button class="alt" data-a="save">${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
+  <div class="row acts"><button class="go" data-a="gpx">Send to COROS</button><button class="alt" data-a="edit" aria-pressed="${edit}">${edit ? 'Done' : bi('edit') + 'Edit'}</button><button class="alt" data-a="save">${bi('save')}${r.id ? 'Saved' : 'Save'}</button>${undo.length ? '<button class="alt" data-a="undo">Undo</button>' : ''}</div></div>`;
   }
   chart(r);
 }
@@ -786,10 +794,10 @@ function setMin(m) { S.time = Math.max(20, Math.min(maxMin(), m)); S.miles = Mat
 function minNow() { if (S.tp !== S.pace || S.tm == null) setMin(S.time); else if (S.tm !== S.miles) { S.time = Math.max(20, Math.min(maxMin(), Math.round(S.miles * S.pace / 5) * 5)); S.tm = S.miles; } return S.time; }
 function distRow() {
   const t = byTime(), v = t ? minNow() : S.miles, what = t ? 'Minutes' : 'Miles';
-  return `<div class="dist"><div class="num"><span id="mi">${v}</span></div><button class="unit" data-w="unit" aria-label="Plan by ${t ? 'miles' : 'minutes'} instead"><b class="${t ? '' : 'on'}">mi</b><b class="${t ? 'on' : ''}">min</b></button><button class="step" data-d="-1" aria-label="${t ? 'Five minutes' : 'Half a mile'} less">−</button><input type="range" id="${t ? 'mins' : 'miles'}" min="${t ? 20 : 3}" max="${t ? maxMin() : 20}" step="${t ? 5 : .5}" value="${v}" aria-label="${what}"><button class="step" data-d="1" aria-label="${t ? 'Five minutes' : 'Half a mile'} more">+</button></div>`;
+  return `<div class="dist"><button class="unit" data-w="unit" aria-label="Plan by ${t ? 'miles' : 'minutes'} instead"><b class="${t ? '' : 'on'}">Miles</b><b class="${t ? 'on' : ''}">Time</b></button><span class="stp"><button class="step" data-d="-1" aria-label="${t ? 'Five minutes' : 'Half a mile'} less">−</button><span class="num"><span id="mi">${v}</span><small>${t ? 'min' : 'mi'}</small></span><button class="step" data-d="1" aria-label="${t ? 'Five minutes' : 'Half a mile'} more">+</button></span><input type="range" id="${t ? 'mins' : 'miles'}" min="${t ? 20 : 3}" max="${t ? maxMin() : 20}" step="${t ? 5 : .5}" value="${v}" style="--v:${t ? (v - 20) / (maxMin() - 20) : (v - 3) / 17}" aria-label="${what}"></div>`;
 }
 const findWord = () => byTime() ? `Find routes<small>, about ${S.miles.toFixed(1)} mi</small>` : 'Find routes';
-function distShow() { const b = view.querySelector('[data-a=find]'); $('#mi').textContent = byTime() ? S.time : S.miles; if (b && !busy) b.innerHTML = findWord(); }
+function distShow() { const b = view.querySelector('[data-a=find]'); const g = $(byTime() ? '#mins' : '#miles'); $('#mi').textContent = byTime() ? S.time : S.miles; if (g) fillBar(g); if (b && !busy) b.innerHTML = findWord(); }
 function stepDist(d) { // in place, so a fast tap never lands on a button being redrawn
   if (byTime()) setMin(minNow() + d * 5); else { S.miles = Math.max(3, Math.min(20, Math.round(S.miles * 2 + d) / 2)); keep(); }
   if (msg) { msg = ''; return plan(); } $(byTime() ? '#mins' : '#miles').value = byTime() ? S.time : S.miles; distShow();
@@ -805,8 +813,8 @@ const RIDES = {
 S.way ??= 'loop'; S.fk ??= 'station'; S.fspot ??= null;
 let finPick = false, finBox = []; // finBox: room the finish label takes, so other labels stay off it
  const oneWay = () => S.way === 'one';
-const wayChip = () => `<button data-w="way" aria-pressed="${oneWay()}">One way</button>`;
-const finSeg = () => `<div class="seg drv fin" role="group" aria-label="Where to finish"><span>Finish<br>at a</span>${FINS.map(([k, n]) => `<button data-fk="${k}" aria-pressed="${S.fk === k}">${k === 'spot' && S.fk === k && S.fspot ? esc(S.fspot.n) : n}</button>`).join('')}</div>`;
+const finRow = () => pickRow('Finish', oneWay() ? (S.fk === 'spot' ? S.fspot ? esc(S.fspot.n) : 'Pick a place' : cap(FINS.find(f => f[0] === S.fk)[2])) : 'Back at start', 'fin', 'Where to finish', [['loop', 'Back at start', !oneWay()], ...FINS.map(([k, , n]) => [k, k === 'spot' ? S.fspot ? `${S.fspot.n} (pick again)` : 'A place I pick' : cap(n), oneWay() && S.fk === k])]);
+view.addEventListener('change', e => { if (e.target.id !== 'fin') return; const k = e.target.value; S.way = k === 'loop' ? 'loop' : 'one'; if (k !== 'loop') S.fk = k; keep(); msg = ''; plan(); draw(); if (k === 'spot') pickFin(); });
 function pickFin() { setMode('place'); finPick = true; tip('Tap the map or search for where to finish.', 'Cancel', () => setMode(''), true); $('#q').placeholder = 'Finish: any address or place'; }
 function setFin(x, y, n) { const [la, lo] = ll(x, y); S.fspot = { la, lo, n: n || 'the spot you tapped' }; S.fk = 'spot'; S.way = 'one'; keep(); setMode(''); if (screen !== 'plan') go('plan'); else render(); draw(); }
 // Stations come with the map. For a map made before that, one small search finds them, and they're kept on the phone.
@@ -855,8 +863,6 @@ function finMarks(C) {
 }
 view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.w === 'way') { S.way = oneWay() ? 'loop' : 'one'; keep(); msg = ''; plan(); draw(); }
-  if (d.fk) { const again = d.fk === 'spot' && S.fk === 'spot'; S.fk = d.fk; keep(); msg = ''; plan(); draw(); if (d.fk === 'spot' && (again || !S.fspot)) pickFin(); } // tapping your place again changes it
 });
 // ---- website only: the short comparison table. A few columns, the best in green and the worst in amber,
 // and a note only where a route stands out from the others. The full table opens below it.
@@ -1004,7 +1010,7 @@ const driveMin = km => { const road = km * 1.3 / 1.609; return Math.round(3 + 60
 const driveKm = min => { let k = 1; while (k < 35 && driveMin(k + 1) <= min) k++; return k; };
 const kind = t => [t.s?.join(' and '), t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'lit' : t.lit < .2 ? 'no lights' : 'partly lit' : '', t.rough ? 'rough in places' : ''].filter(Boolean).join(', ');
 const DRIVES = [0, 10, 15, 20, 30, 45], COST = .008; // what a minute of driving costs in the ranking: about 4 match points per 10 minutes
-const driveSeg = () => `<div class="seg drv" role="group" aria-label="Most you’d drive, in minutes"><span>Drive up to<br>(minutes)</span>${DRIVES.map(q => `<button data-dr="${q}" aria-pressed="${q ? !!S.drive && S.mins === q : !S.drive}">${q}</button>`).join('')}</div>`;
+const driveRow = () => `<div class="drv"><span>Drive up to <small>(minutes)</small></span><div class="seg" role="group" aria-label="Most you’d drive, in minutes">${DRIVES.map(q => `<button data-dr="${q}" aria-pressed="${q ? !!S.drive && S.mins === q : !S.drive}">${q}</button>`).join('')}</div></div>`;
 const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.*\)$/, '');
 let far = { key: '', L: null, err: '' };
 function farFind() { // trails past the edge of this map
@@ -1023,7 +1029,7 @@ function farList() {
 function farScreen() { go('far'); farFind(); farView(); }
 function farView() {
   const L = farList().slice(0, 12);
-  view.innerHTML = `<div class="row sp"><h1>Trails to drive to</h1><button class="txt" data-a="plan">Back</button></div><p class="dim">Within about ${S.mins} min of ${esc(S.startName)}, best first. Drive times are estimates.</p>${far.err ? `<p class="w" role="alert">${far.err}</p><button class="alt" data-w="faragain" style="width:100%">Try again</button>` : !far.L ? '<p>Searching for trails…</p>' : L.length ? `<ul class="list">${L.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>${[t.m + ' min drive', t.mi + ' mi', kind(t)].filter(Boolean).join(', ')}</li>`).join('')}</ul>` : '<p>No long trails recorded that close.</p>'}`;
+  view.innerHTML = `<div class="row sp"><h1>Trails to drive to</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div><p class="dim">Within about ${S.mins} min of ${esc(S.startName)}, best first. Drive times are estimates.</p>${far.err ? `<p class="w" role="alert">${far.err}</p><button class="alt" data-w="faragain" style="width:100%">Try again</button>` : !far.L ? '<p>Searching for trails…</p>' : L.length ? `<ul class="list">${L.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>${[t.m + ' min drive', t.mi + ' mi', kind(t)].filter(Boolean).join(', ')}</li>`).join('')}</ul>` : '<p>No long trails recorded that close.</p>'}`;
 }
 // Farther trails that aren't mapped yet, under the routes, with an estimated match.
 function reachBox() {
@@ -1054,7 +1060,7 @@ view.addEventListener('click', e => { const d = e.target.closest('button')?.data
 // ---- website only: trips saved before leaving
 const trip = { n: '', mi: [5, 8], hits: null, at: null, q: '', busy: '' };
 function tripView() {
-  view.innerHTML = `<div class="row sp"><h1>Plan a trip</h1><button class="txt" data-a="saved">Back</button></div>${trip.busy ? `<p id="tripbusy">${esc(trip.busy)}</p>` : `<p class="dim">Saves the map and good routes on this phone, so they work without signal.</p>
+  view.innerHTML = `<div class="row sp"><h1>Plan a trip</h1><button class="bk" data-a="saved" aria-label="Back">${bi('back')}</button></div>${trip.busy ? `<p id="tripbusy">${esc(trip.busy)}</p>` : `<p class="dim">Saves the map and good routes on this phone, so they work without signal.</p>
   <label for="tq">Where you’re staying</label><div class="row"><input class="in" id="tq" style="flex:1" value="${esc(trip.at ? trip.at.n : trip.q)}" placeholder="Hotel, address or town"><button class="alt" data-w="tfind" style="flex:none">Search</button></div>
   ${trip.hits ? `<ul class="list">${trip.hits.map((x, i) => `<li><button class="txt" data-w="tpick" data-i="${i}">${esc(x.full)}</button></li>`).join('') || '<li class="dim">Nothing found. Try adding the town.</li>'}</ul>` : ''}
   <label for="tn">Trip name</label><input class="in" id="tn" value="${esc(trip.n)}" placeholder="Like Chicago in May">
@@ -1166,7 +1172,7 @@ function wcard(w) {
 }
 function workView() {
   const today = isoDay(new Date()), L = (icu.list || []).filter(w => w.date.slice(0, 10) >= today);
-  view.innerHTML = `<div class="row sp"><h1>Workouts</h1><button class="txt" data-a="plan">Back</button></div>${icu.err ? `<p class="w" role="alert">${icu.err}</p>` : ''}${icu.msg ? `<p class="w" role="alert">${esc(icu.msg)}</p>${icu.far ? `<button class="alt" data-w="wthere" style="width:100%">Start at that track</button>` : '<button class="alt" data-w="wfar" style="width:100%">Trails to drive to</button>'}` : ''}
+  view.innerHTML = `<div class="row sp"><h1>Workouts</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div>${icu.err ? `<p class="w" role="alert">${icu.err}</p>` : ''}${icu.msg ? `<p class="w" role="alert">${esc(icu.msg)}</p>${icu.far ? `<button class="alt" data-w="wthere" style="width:100%">Start at that track</button>` : '<button class="alt" data-w="wfar" style="width:100%">Trails to drive to</button>'}` : ''}
   ${!icu.key ? `<p>Finds a hill or a flat, car-free path for the workouts in your intervals.icu calendar, and for the fast miles in your long runs.</p><label for="ik">Your intervals.icu key</label><div class="row"><input class="in" id="ik" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="alt" data-w="wkey" style="flex:none">Connect</button></div><p class="dim">On <a href="https://intervals.icu/settings" target="_blank" rel="noopener" style="color:inherit">intervals.icu settings</a>, near the bottom, under Developer Settings. The key stays on this phone and goes only to intervals.icu. Good Loops only reads planned workouts.</p>`
   : `<p class="dim">From <b>${esc(S.startName)}</b>. Next four weeks.</p>${icu.track != null && M.tracks?.[icu.track] ? `<p>Track: <b>${esc(M.tracks[icu.track][0])}</b> <button class="txt" data-w="anytrack">Clear</button></p>` : ''}${icu.busy && !L.length ? '<p id="wbusy">Reading your calendar…</p>' : L.length ? `${wtiles()}<ul class="wcards">${L.map(wcard).join('')}</ul>` : icu.list ? '<p>No hill or speed workouts planned.</p>' : ''}
   <p class="dim">Easy runs aren’t listed, or long runs with no fast miles.</p><button class="txt" data-w="wload" style="margin-inline-end:20px">${icu.busy ? 'Reading…' : 'Refresh'}</button><button class="txt" data-w="wforget">Forget my key</button>`}`;
@@ -1203,7 +1209,7 @@ const runRows = q => [['Climb in all', Math.round(q.climb) + ' ft'], ['Time at e
 const workTable = (rows, open) => `<table><thead><tr><th></th>${routes.map((r, i) => `<th>${open ? `<button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}">${i + 1}. ${esc(label(r, i))} ›</button>` : i + 1}</th>`).join('')}</tr></thead><tbody>${rows.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r, i)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 function workResults() {
   const r0 = R(), w = r0.wk.w, mine = routes.map(q => new Map(wkRows(q).filter(([n]) => n !== 'Traffic lights'))), main = Math.max(0, routes.findIndex(q => q.wk.kind !== 'track')), track = routes.some(q => q.wk.kind === 'track'), cell = (i, n) => mine[i].get(n) ?? (n === 'Stretch' ? lapLen(M.tracks[routes[i].wk.i]) + ' lap' : { 'Climb each time': 'Flat', Turnarounds: 'None', 'Car-free': '100%', 'Roads crossed': 'None' }[n] ?? '–'), extra = routes.map(runRows), drive = routes.some(r => r.mins);
-  view.innerHTML = `<div class="row sp"><h1>${routes[main].wk.kind === 'track' ? 'Tracks' : track ? 'Places to run fast' : w.kind === 'hill' ? 'Hills' : w.long ? 'Long run' : 'Fast paths'}</h1><button class="txt" data-w="work">Change</button></div><p class="dim">${esc(searched)}</p>${wbar(w)}${wsay(w)}${w.loc ? `<p class="dim">Your plan says: ${esc(w.loc)}</p>` : ''}
+  view.innerHTML = `<div class="row sp"><h1>${routes[main].wk.kind === 'track' ? 'Tracks' : track ? 'Places to run fast' : w.kind === 'hill' ? 'Hills' : w.long ? 'Long run' : 'Fast paths'}</h1><button class="bk" data-w="work" aria-label="Back">${bi('back')}</button></div><p class="dim">${esc(searched)}</p>${wbar(w)}${wsay(w)}${w.loc ? `<p class="dim">Your plan says: ${esc(w.loc)}</p>` : ''}
   <div class="scroll">${workTable([['Match', r => match(r)], ...[...mine[main].keys()].map(n => [n, (r, i) => cell(i, n)]), ...(drive ? [['Drive', r => r.mins ? r.mins + ' min' : 'None']] : [])], true)}</div>${det('allnum', 'All the numbers', `<div class="scroll">${workTable(extra[0].map(([n], k) => [n, (r, i) => extra[i][k][1]]))}</div>`)}
   ${track ? `<p class="dim">${main || routes[main].wk.kind === 'track' ? '' : 'Track: '}${ASK}</p>` : ''}${routes[main].wk.kind === 'track' ? '' : w.kind === 'fast' ? '<p class="dim">*Estimate from the kind of place and the hour. There’s no live crowd data.</p>' : ''}
   <button class="go" data-a="open">Open route ${sel + 1}</button>${track ? '' : trackRow(w)}`;
@@ -1326,7 +1332,7 @@ function stepInfo(r) {
 }
 const stepTitle = r => wst.i == null ? esc(r.wk.w.name) : `<i style="background:${SC[steps(r)[wst.i].k]}"></i>${stepName(r, steps(r)[wst.i])}`;
 function stepView(r) {
-  return `<div class="row sp"><h1 id="wttl">${stepTitle(r)}</h1><button class="txt" data-sec="">Back</button></div><div id="wscrub">${wbar(r.wk.w, r)}<span id="whead" hidden></span></div>
+  return `<div class="row sp"><h1 id="wttl">${stepTitle(r)}</h1><button class="bk" data-sec="" aria-label="Back">${bi('back')}</button></div><div id="wscrub">${wbar(r.wk.w, r)}<span id="whead" hidden></span></div>
   <div class="row wctl"><button class="alt" data-w="wprev" aria-label="Previous part">${icon('M5.5 5H8v14H5.5zM19 5v14L9 12z')}</button><button class="alt on" data-w="wplay" aria-label="Play">${PLAY}</button><button class="alt" data-w="wnext" aria-label="Next part">${icon('M16 5h2.5v14H16zM5 5v14l10-7z')}</button><button class="alt" data-w="wall">Whole run</button></div><div id="winfo">${stepInfo(r)}</div>${det('d-how', 'How to run it', workBox(r))}`;
 }
 // Keep the panel on the current part without rebuilding it, so an opened section and the scroll stay put.
@@ -1731,7 +1737,7 @@ function mixRan(L) {
   for (const r of routes) { const q = ranOf(r); if (q && !r.ranked) { r.ranked = 1; r.sc += q.up > 0 ? -.09 : .25; } } if (routes.some(r => r.ranked)) routes.sort((a, b) => a.sc - b.sc); if (routes.length > 6) routes = routes.filter((r, i) => i < 6 || r.liked);
 }
 // ---- the Saved screen lists what was rated
-const ranList = () => { const L = runsAll(); return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${q.up > 0 ? 'ok' : 'bad'}">${thumb(q.up, 18)}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
+const ranList = () => { const L = runsAll(); return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${q.up > 0 ? 'ok' : 'bad'}">${thumb(q.up, 18)}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
 async function openRun(q, id, then = '') {
   const was = R(); await openRoute({ ...q, note: '' }); const r = R(); if (!r || r === was || screen !== 'detail') return;
   Object.assign(r, { mins: q.mins, spot: q.spot, lapName: q.lapName, trailOf: q.trailOf }); if (saved.routes[q.id]) { r.id = q.id; r.note = saved.routes[q.id].note; } rating = { id, r }; if (then) sec = then; render(); draw();

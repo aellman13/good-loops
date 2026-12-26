@@ -3,8 +3,8 @@ const RIDES = __STATIONS__, FINS = [['station', 'Station', 'a station'], ['cafe'
 S.way ??= 'loop'; S.fk ??= 'station'; S.fspot ??= null;
 let finPick = false, finBox = []; // finBox: room the finish label takes, so other labels stay off it
  const oneWay = () => S.way === 'one';
-const wayChip = () => `<button data-w="way" aria-pressed="${oneWay()}">One way</button>`;
-const finSeg = () => `<div class="seg drv fin" role="group" aria-label="Where to finish"><span>Finish<br>at a</span>${FINS.map(([k, n]) => `<button data-fk="${k}" aria-pressed="${S.fk === k}">${k === 'spot' && S.fk === k && S.fspot ? esc(S.fspot.n) : n}</button>`).join('')}</div>`;
+const finRow = () => pickRow('Finish', oneWay() ? (S.fk === 'spot' ? S.fspot ? esc(S.fspot.n) : 'Pick a place' : cap(FINS.find(f => f[0] === S.fk)[2])) : 'Back at start', 'fin', 'Where to finish', [['loop', 'Back at start', !oneWay()], ...FINS.map(([k, , n]) => [k, k === 'spot' ? S.fspot ? `${S.fspot.n} (pick again)` : 'A place I pick' : cap(n), oneWay() && S.fk === k])]);
+view.addEventListener('change', e => { if (e.target.id !== 'fin') return; const k = e.target.value; S.way = k === 'loop' ? 'loop' : 'one'; if (k !== 'loop') S.fk = k; keep(); msg = ''; plan(); draw(); if (k === 'spot') pickFin(); });
 function pickFin() { setMode('place'); finPick = true; tip('Tap the map or search for where to finish.', 'Cancel', () => setMode(''), true); $('#q').placeholder = 'Finish: any address or place'; }
 function setFin(x, y, n) { const [la, lo] = ll(x, y); S.fspot = { la, lo, n: n || 'the spot you tapped' }; S.fk = 'spot'; S.way = 'one'; keep(); setMode(''); if (screen !== 'plan') go('plan'); else render(); draw(); }
 // Stations come with the map. For a map made before that, one small search finds them, and they're kept on the phone.
@@ -53,6 +53,4 @@ function finMarks(C) {
 }
 view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;
-  if (d.w === 'way') { S.way = oneWay() ? 'loop' : 'one'; keep(); msg = ''; plan(); draw(); }
-  if (d.fk) { const again = d.fk === 'spot' && S.fk === 'spot'; S.fk = d.fk; keep(); msg = ''; plan(); draw(); if (d.fk === 'spot' && (again || !S.fspot)) pickFin(); } // tapping your place again changes it
 });
