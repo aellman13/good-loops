@@ -2707,8 +2707,9 @@ const litOn = r => night() || !!darkRun(r), litKnown = r => litOf(r).known >= .5
 // One line for the route page, and a few words for the list.
 function litSay(r) {
   if (!litOn(r)) return ''; const l = litOf(r); if (!litKnown(r)) return LITGUESS ? litGuess(r) : 'Lighting isn’t on the map here, so don’t count on it.';
-  if (!l.dark.length) return '<b class="lit1">Lit all the way</b>'; return `<b class="${l.un / r.cum.at(-1) > .25 ? 'miss' : 'lit1'}">Lit ${pc(1 - l.un / r.cum.at(-1))}</b> · ${mi(l.un)} unlit${l.dark.length > 1 ? `, longest at mile ${(l.long[0] / MI).toFixed(1)}` : ` at mile ${(l.long[0] / MI).toFixed(1)}`}`;
+  if (!l.dark.length) return '<b class="lit1">Lit all the way</b>'; return `<b class="${l.un / r.cum.at(-1) > .25 ? 'miss' : 'lit1'}">Lit ${pc(1 - l.un / r.cum.at(-1))}</b> · unlit at mile ${l.dark.length > 3 ? `${litAt(l.long)} and ${l.dark.length - 1} shorter stretches` : l.dark.map(litAt).join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
 }
+const litAt = z => { const a = (z[0] / MI).toFixed(1), b = (z[1] / MI).toFixed(1); return a === b ? a : `${a} to ${b}`; };
 const litShort = r => !litOn(r) || !litKnown(r) ? '' : litOf(r).dark.length ? `Lit ${pc(1 - litOf(r).un / r.cum.at(-1))}` : 'Lit';
 const litBadge = r => { const t = litShort(r); return t ? `<small class="litb${litOf(r).un / r.cum.at(-1) > .25 ? ' miss' : ''}">${t}</small>` : ''; };
 // Where nothing is recorded: streets with houses are probably lit, paths and trails probably not. Said in words, never as a share.
@@ -2720,8 +2721,10 @@ function litNone() { if (!night() || !routes.length || routes.some(r => r.wk)) r
 function litDraw(r) {
   if (!r || screen !== 'detail' || edit || !litOn(r) || !litKnown(r)) return; const l = litOf(r); if (!l.dark.length) return; const ink = dark() ? '#0b0b1c' : '#1b1b3a';
   for (const [a, b] of l.dark) { const P = []; for (let d = a; d < b; d += Math.max(8, 4 / scale)) P.push(at(r, d)); P.push(at(r, b)); cx.lineCap = 'round'; line(P, 10, '#fff'); line(P, 6, ink, 1, [1, 10]); cx.lineCap = 'butt'; }
-  const m = at(r, (l.long[0] + l.long[1]) / 2), t = `☾ Unlit ${mi(l.long[1] - l.long[0])}`; cx.font = '700 12.5px Barlow,sans-serif'; const w = cx.measureText(t).width + 16, X = sx(m[0]) + 12, Y = sy(m[1]) - 11;
-  cx.fillStyle = ink; cx.beginPath(); cx.roundRect(X, Y, w, 22, 11); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, X + 8, Y + 11.5);
+  const put = []; cx.font = '700 12.5px Barlow,sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'middle';
+  for (const z of [...l.dark].sort((a, b) => (b[1] - b[0]) - (a[1] - a[0])).slice(0, 5)) { // a tag on each stretch, the longest first; one that would sit on another is skipped
+    const m = at(r, (z[0] + z[1]) / 2), t = `☾ Unlit, mile ${litAt(z)}`, w = cx.measureText(t).width + 16, X = sx(m[0]) + 12, Y = sy(m[1]) - 11; if (put.some(q => Math.abs(q[0] - X) < Math.max(w, q[2]) && Math.abs(q[1] - Y) < 26)) continue; put.push([X, Y, w]);
+    cx.fillStyle = ink; cx.beginPath(); cx.roundRect(X, Y, w, 22, 11); cx.fill(); cx.fillStyle = '#fff'; cx.fillText(t, X + 8, Y + 11.5); }
 }
 // ---- what other runners said about the ground: one line with how many and how lately, and each report with its date on a tap.
 // Only words a runner tapped are shown, never the app's own guess.
