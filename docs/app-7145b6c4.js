@@ -1131,10 +1131,12 @@ function rankSay(k, r, o, up) {
     dist: up ? 'closer to the distance you asked for' : m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : 'farther from the distance you asked for', drive: up ? 'no drive' : `${r.mins} min drive` }[k];
 }
 const ranked = () => routes.length > 1 && routes.every((r, i) => !i || (match(routes[i - 1]) ?? 0) >= (match(r) ?? 0));
+// The line under each route: where it lost most of its points, then anything that moved it down the list without touching the score.
+const lossOf = r => { const q = r.parts; return q ? [[wayLen(r, 0) < .25 * r.cum.at(-1) ? 'little car-free path' : und(r, 4) > 150 ? 'running in the street' : 'streets between the paths', (q.ground - .4) * 4.5], [r.ob ? 'out and back' : r.laps > 1 ? 'laps' : 'repeats a stretch', q.repeat * 4.5], ['turns', q.turns * 4.5], ['crossings', q.cross * 4.5], ['traffic lights', q.lights * 4.5], ['wandering', q.detour * 4.5]].sort((x, y) => y[1] - x[1]) : []; };
 function whyRank(i) {
-  if (!ranked()) return ''; const r = routes[i], o = routes[i ? 0 : 1], a = rankParts(r), b = rankParts(o); if (!a || !b) return '';
-  const D = Object.keys(a).map(k => [(i ? a[k] - b[k] : b[k] - a[k]), k]).sort((x, y) => y[0] - x[0]), L = D.filter((d, j) => d[0] >= .03 && (!j || d[0] >= .05 && d[0] >= .6 * D[0][0])).slice(0, 2).map(d => rankSay(d[1], r, o, !i));
-  return i ? L.length ? `Lower than 1: ${L.join(', ')}` : 'Just behind 1' : L.length ? `Ranked first: ${L.join(', ')}` : '';
+  const r = routes[i], q = r.parts; if (!q || ten(r) == null) return ''; const L = lossOf(r).filter((z, j) => z[1] >= .5 && (!j || z[1] >= .6)).slice(0, 2).map(z => z[0]), m = missOf(r);
+  const down = [q.dist >= .03 && m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : ''].filter(Boolean);
+  return [L.length ? `Loses most for ${L.join(' and ')}` : ten(r) >= 9 ? 'Loses almost nothing' : '', down.length ? `Moved down the list: ${down.join(', ')}` : ''].filter(Boolean).join('. ');
 }
 // What a route's score lost, in points, for the runner who taps the score.
 let tenOpen = -1;
@@ -1146,7 +1148,7 @@ function shortTable() {
   const weak = weakOf(), open = weak.length && !weakShut().length, drv = routes.some(r => r.mins);
   const row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i), n = ten(r), why = whyRank(i), g = gist(r);
     return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td data-r="${i}"><div class="rh"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}${n ? ', ' + tenSay(r) : ''}${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${litBadge(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span></button><span class="rm"><b>${byTime() ? dur(r.miles * S.pace) : r.miles.toFixed(1) + ' mi'}</b>${missTag(r)}${n ? `<button class="s10 t${tenWord(n)}" data-s10="${i}" aria-expanded="${tenOpen === i}" aria-label="${tenSay(r)}. What goes into the score">${tenSay(r)}</button>` : ''}</span></div>
-<p class="rls">${esc(cap(g.head))}.${w ? ` <span class="rlw">${esc(w)}.</span>` : ''}</p><p class="rln">${byTime() ? `<span><b>${r.miles.toFixed(1)} mi</b></span>` : ''}<span>Climb <b>${Math.round(r.climb)} ft</b></span><span>Lights <b>${lightCell(r).toLowerCase()}</b></span>${drv ? `<span>${r.mins ? `<b>${r.mins} min</b> drive` : 'On foot'}</span>` : ''}</p>${why ? `<p class="rly${i ? ' lo' : ''}">${esc(why)}</p>` : ''}${tenOpen === i ? tenWhy(r) : ''}${bar(r)}</td></tr></tbody>`; };
+<p class="rls">${esc(cap(g.head))}.${w ? ` <span class="rlw">${esc(w)}.</span>` : ''}</p><p class="rln">${byTime() ? `<span><b>${r.miles.toFixed(1)} mi</b></span>` : ''}<span>Climb <b>${Math.round(r.climb)} ft</b></span><span>Lights <b>${lightCell(r).toLowerCase()}</b></span>${drv ? `<span>${r.mins ? `<b>${r.mins} min</b> drive` : 'On foot'}</span>` : ''}</p>${why ? `<p class="rly lo">${esc(why)}.</p>` : ''}${tenOpen === i ? tenWhy(r) : ''}${bar(r)}</td></tr></tbody>`; };
   const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), n = weak.length;
   return `${barKey(routes.filter((_, i) => open || !weak.includes(i)))}<table class="cmp rl">${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, ranked lower</span><span class="open1">${n} ranked lower</span></summary><table class="cmp rl">${weak.map(row).join('')}</table></details>` : ''}`;
 }
