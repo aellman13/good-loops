@@ -32,7 +32,7 @@ const runNames = r => [...new Set(routeNames(r).map(tKey))]; // the trails this 
 function ranView(r) {
   const q = runNow(r), b = q?.bad || [];
   if (!q) return `<button class="go" data-w="rran" style="width:100%">Say how it was</button><p class="dim">Great ones come back marked.${SHARE && runNames(r).length ? '' : ' Stays on this phone.'}</p>`;
-  return `${saidLine(q)}<button class="alt" data-w="rran" style="width:100%">Change what you said</button>${q.ks?.length && q.up ? `<p>This counts for the whole of ${esc(r.trailOf || pathsOf(r).names[0])}${mudOnly(q) ? ', whenever the ground is wet' : ''}.</p>` : ''}
+  return `${saidLine(q)}<button class="alt" data-w="rran" style="width:100%">Change what you said</button>${q.ks?.length && q.up ? `<p>This counts for the whole of ${esc(r.trailOf || pathsOf(r).names[0])}.</p>` : ''}
   ${q.up < 0 ? `<p><b>Tap the parts to avoid on the map.</b> ${b.length ? 'New routes will go around them.' : ''}</p>${b.length ? `<div class="chips">${b.map((z, i) => `<button data-rb="${i}" aria-label="Stop avoiding ${esc(z.n || 'this path')}">${esc(z.n || 'Path')}, mile ${(z.d / MI).toFixed(1)} ×</button>`).join('')}</div>` : ''}` : ''}
   ${q ? `<label for="rn">Note</label><input class="in" id="rn" value="${esc(q.note || '')}" placeholder="${q.up > 0 ? 'Great at 7am' : 'Too many strollers'}"><button class="txt" data-w="unran">Remove this rating</button>` : ''}`;
 }

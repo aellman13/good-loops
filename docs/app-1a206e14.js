@@ -2122,7 +2122,7 @@ const runNames = r => [...new Set(routeNames(r).map(tKey))]; // the trails this 
 function ranView(r) {
   const q = runNow(r), b = q?.bad || [];
   if (!q) return `<button class="go" data-w="rran" style="width:100%">Say how it was</button><p class="dim">Great ones come back marked.${SHARE && runNames(r).length ? '' : ' Stays on this phone.'}</p>`;
-  return `${saidLine(q)}<button class="alt" data-w="rran" style="width:100%">Change what you said</button>${q.ks?.length && q.up ? `<p>This counts for the whole of ${esc(r.trailOf || pathsOf(r).names[0])}${mudOnly(q) ? ', whenever the ground is wet' : ''}.</p>` : ''}
+  return `${saidLine(q)}<button class="alt" data-w="rran" style="width:100%">Change what you said</button>${q.ks?.length && q.up ? `<p>This counts for the whole of ${esc(r.trailOf || pathsOf(r).names[0])}.</p>` : ''}
   ${q.up < 0 ? `<p><b>Tap the parts to avoid on the map.</b> ${b.length ? 'New routes will go around them.' : ''}</p>${b.length ? `<div class="chips">${b.map((z, i) => `<button data-rb="${i}" aria-label="Stop avoiding ${esc(z.n || 'this path')}">${esc(z.n || 'Path')}, mile ${(z.d / MI).toFixed(1)} ×</button>`).join('')}</div>` : ''}` : ''}
   ${q ? `<label for="rn">Note</label><input class="in" id="rn" value="${esc(q.note || '')}" placeholder="${q.up > 0 ? 'Great at 7am' : 'Too many strollers'}"><button class="txt" data-w="unran">Remove this rating</button>` : ''}`;
 }
@@ -2312,7 +2312,7 @@ function fbTap(d) {
   fb.touched = 1; fb.set({ up: fb.up ?? 0, say: fb.say, was: fb.was, why: fb.why, off: fb.off }); fbShow();
 }
 const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
-const fbNote = f => { const z = { ...f, up: f.up ?? 0 }; return mudOnly(z) ? 'Saved. It ranks lower whenever the ground is wet.' : z.up < 0 ? saidMud(z) === 1 ? 'Saved. It ranks lower, and lower still when it’s wet.' : 'Saved. It ranks lower from now on.' : z.up > 0 ? 'Saved. It ranks a little higher.' : 'Saved.'; };
+const fbNote = f => `Thanks, got it. This helps the app pick better runs${SHARE && f.share ? ' for everyone' : ''}.`;
 function fbTrail(t) { // from a trail's own page, with no route needed
   const ks = [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], id = tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), q = saved.tfb?.[id];
   fbOpen({ name: t.n, share: 1, was: trailGuess(t), ...(q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });

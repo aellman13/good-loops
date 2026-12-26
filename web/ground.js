@@ -128,7 +128,7 @@ function fbTap(d) {
   fb.touched = 1; fb.set({ up: fb.up ?? 0, say: fb.say, was: fb.was, why: fb.why, off: fb.off }); fbShow();
 }
 const whyFlip = (L = [], k) => L.includes(k) ? L.filter(z => z !== k) : [...L, k];
-const fbNote = f => { const z = { ...f, up: f.up ?? 0 }; return mudOnly(z) ? 'Saved. It ranks lower whenever the ground is wet.' : z.up < 0 ? saidMud(z) === 1 ? 'Saved. It ranks lower, and lower still when it’s wet.' : 'Saved. It ranks lower from now on.' : z.up > 0 ? 'Saved. It ranks a little higher.' : 'Saved.'; };
+const fbNote = f => `Thanks, got it. This helps the app pick better runs${SHARE && f.share ? ' for everyone' : ''}.`;
 function fbTrail(t) { // from a trail's own page, with no route needed
   const ks = [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], id = tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), q = saved.tfb?.[id];
   fbOpen({ name: t.n, share: 1, was: trailGuess(t), ...(q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set: x => { store.put('tfb', id, { n: t.n, ks, at: [t.la, t.lo], t: Date.now(), ...x }); tfbV++; }, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
