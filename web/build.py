@@ -24,6 +24,17 @@ patch('index.html', [
 .mkbar i{display:block;height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:18px 0 10px}.mkbar i b{display:block;height:100%;background:var(--red);transition:width .3s}#mk .num{font-size:28px;margin-inline-end:8px}
 #look{border-radius:14px;overflow:hidden;background:var(--soft);height:min(46vh,340px);margin:10px 0}#look iframe,#sv iframe{width:100%;height:100%;border:0;display:block}#sv{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column}#sv iframe{flex:1}.svbar{display:flex;align-items:center;gap:16px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 16px}.svbar b{flex:1}.svbar a{color:inherit}.svbar .x{width:46px;height:46px;border:0;background:none;font-size:28px;color:inherit}
 .pics{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:8px -16px;padding:0 16px}.pics a{flex:0 0 72%;max-width:280px;scroll-snap-align:center;color:inherit;text-decoration:none;font-size:14px}.pics img{display:block;width:100%;height:170px;object-fit:cover;border-radius:12px;background:var(--soft);margin-bottom:4px}.pics b,.pics span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pics span{color:var(--dim)}
+.top{pointer-events:none}.top>*{pointer-events:auto}
+.rail{top:66px;gap:5px;height:calc(100% - 88px);grid-template-rows:repeat(auto-fill,36px);grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start;direction:rtl;pointer-events:none}.rail>*{pointer-events:auto;direction:ltr}.rail a,.rail button{height:36px}.rail a{font-size:13px;line-height:1.05}
+[data-s=detail] #q,[data-s=detail] #rail [data-mode],[data-s=detail] #heat{display:none}[data-s=detail] .top{left:auto}[data-s=detail] .top .bar{flex-direction:column}[data-s=detail] .rail{top:120px;height:auto}[data-s=detail] .rail button{min-width:46px;width:46px;height:46px;padding:0}[data-s=detail] #nav{top:12px;right:70px}
+.rt h1{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;line-height:1.2}.rt .row{flex-wrap:nowrap}.rt .sub{margin:-6px 0 4px}.rt .gist{margin:4px 0 8px}#view .gist a{margin:0;text-underline-offset:3px}
+.chart{display:block;width:100%;border:0;background:none;padding:0;text-align:start}.chart #prof{height:calc(32px + var(--f)*clamp(70px,13dvh,120px))}#prof.big{height:calc(32px + var(--f)*170px)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;width:100%;border:0;background:none;padding:8px 0;text-align:start}.tags i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}.tags span{background:var(--soft);border-radius:8px;padding:3px 9px;font-size:15px}
+.secs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.secs button{height:44px;padding:0 4px;border:1.5px solid var(--line);border-radius:10px;background:none;font-weight:600;font-size:15px;white-space:nowrap}
+.wks{display:flex;gap:10px;align-items:center;background:var(--soft);border-radius:10px;padding:4px 6px 4px 12px}.wks button:first-child{flex:1;border:0;background:none;padding:0;text-align:start;min-height:44px;line-height:1.25}.wks button b,.wks button span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wks svg{margin-inline-end:6px}.wks .alt{flex:none;min-height:40px}
+.acts{position:sticky;bottom:0;background:var(--bg);padding:10px 0 max(12px,env(safe-area-inset-bottom));z-index:2}.acts{gap:8px}.acts .alt{flex:1 0 auto;padding:0 10px}.acts .go{flex:3 1 120px;white-space:nowrap;width:auto;min-height:50px}#sheet.min .acts{position:static}[data-s=detail] #sheet{padding-bottom:0}
+@media(max-height:700px){.secs button{height:40px}.secs{gap:6px}}
+@media(max-width:859px){[data-s=detail] #sheet{max-height:72dvh}[data-s=detail] .sec #sheet{height:var(--h);padding-bottom:20px}[data-s=detail] #sheet.min{max-height:112px}[data-s=detail] .grab{height:22px}}
 '''),
   ('<div id="map"><canvas', '<div id="map"><div id="gl" hidden></div><canvas'),
   ('<input id="q" type="search" placeholder="Start: park, café or street & street" autocomplete="off" aria-label="Search for a start or a place">', '<div class="bar"><input id="q" type="search" placeholder="Start: any address or park" autocomplete="off" aria-label="Search for a start or a place"><button id="mapsel" aria-pressed="false" aria-label="Change map style">' + ico('<path d="M12 3 2 8l10 5 10-5zM2 12.5l10 5 10-5M2 17l10 5 10-5"/>') + '</button><button id="me" aria-pressed="false" aria-label="Show where I am">' + ico('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/>') + '</button></div>'),
@@ -31,7 +42,22 @@ patch('index.html', [
   ('<main id="sheet">', '<div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet">'),
   ('<script src="app.js">', '<script src="shim.js"></script><script src="app.js">'),
 ])
+# the route screen is rewritten in route.js, so the app's own version is cut out first
+def cut(name, a, b):
+    s = (out / name).read_text(); assert s.count(a) == 1 and s.count(b) == 1, f'{name}: {a!r} to {b!r}'
+    i, j = s.index(a), s.index(b); assert i < j; (out / name).write_text(s[:i] + s[j:])
+cut('app.js', 'function detail() {\n', 'const swatch = i =>')
+cut('app.js', 'const nx = r =>', 'const label = (r, i) =>')
+cut('app.js', "  if (d.a === 'watch') {", "  if (d.r) return pick(+d.r);")
 patch('app.js', [
+  # the route screen: single numbers move to the comparison table, one sentence instead of the verdict box
+  (", ['Climb', r => Math.round(r.climb) + ' ft'], ['On trail'", ", ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', r => r.lights || 'None'], ['Crossings', crossCell], ['On trail'"),
+  (" ['Busy crossings', r => nx(r) || 'None'],", ""),
+  (", r0 = R(), v = verdict(r0);", ", r0 = R();"),
+  ("${dl2(v.slice(0, 2).map(([a, b]) => [a, esc(b)]))}</div>", "<br>${gistLine(r0)}</div>"),
+  ("function go(s) { screen = s;", "function go(s) { sec = ''; screen = s;"),
+  ("r.name = $('#nm').value.trim() || label(r, sel); r.note = $('#nt').value.trim();", "r.name = ($('#nm') ? $('#nm').value.trim() : r.name) || label(r, sel); r.note = $('#nt') ? $('#nt').value.trim() : r.note || '';"),
+  ("pr = wide ? 100 : 84, pt = 78;", "one = screen === 'detail', pr = wide ? 100 : one ? 74 : 84, pt = one ? 34 : 78;"),
   ("U(); cx.fillStyle = C.water; cx.fillRect(0, 0, vw, vh); T(); cx.lineCap", "const own = !web, photo = web === 'photo'; U(); if (own) { cx.fillStyle = C.water; cx.fillRect(0, 0, vw, vh); } else { cx.clearRect(0, 0, vw, vh); syncWeb(); } T(); cx.lineCap"),
   ("  cx.fillStyle = C.land; cx.fill(base.land, 'evenodd');", "  const FR = M.nz ? 'nonzero' : 'evenodd'; if (own) { cx.fillStyle = C.land; cx.fill(base.land, FR);"),
   ("cx.fill(base.closed, 'evenodd')", "cx.fill(base.closed, FR)"),
@@ -48,11 +74,7 @@ patch('app.js', [
   ("  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n", "  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n  drawMe();\n"),
   ("placeholder=\"Name, like Kingston house\"", "placeholder=\"Name, like Home\""),
   ("'<p>Loops you save will show up here with your notes.</p>'}`; }", "'<p>Loops you save will show up here with your notes.</p>'}<p class=\"dim\">Saved on this device only.</p><button class=\"txt\" data-w=\"backup\" style=\"margin-inline-end:20px\">Copy to another device</button><button class=\"txt\" data-w=\"restore\">Add from a file</button>`; }"),
-  # photos move up, above the terrain, with Street View on the page when there's a key
-  ("  <h2>Photos</h2><ul class=\"list\">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>\n", ""),
-  ("  <h2>Terrain and hills</h2>", "  <h2>Photos</h2>${lookBox(r) || `<ul class=\"list\">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}<div id=\"webpics\"></div>\n  <h2>Terrain and hills</h2>"),
   # spoken directions, where to run, trips
-  ('data-a="undo">Undo</button>' + "' : ''}</div>\n", 'data-a="undo">Undo</button>' + "' : ''}</div>\n  ${spokenRow(r)}\n"),
   ('<h1>Plan a run</h1><button', '<h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Where to run</button><button'),
   ("detail, saved: savedView })", "detail, saved: savedView, work: workView, where: whereView, trip: tripView, far: farView })"),
   ("const L = Object.entries(saved.routes).sort((a, b) => b[1].t - a[1].t); view.innerHTML", "const L = byTrip(Object.entries(saved.routes)); view.innerHTML"),
@@ -62,7 +84,6 @@ patch('app.js', [
   # workouts from intervals.icu
   ("function results() {\n", "function results() {\n  if (R()?.wk) return workResults();\n"),
   ("<button class=\"go\" data-a=\"find\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button>", "<div class=\"row\" style=\"flex-wrap:nowrap\"><button class=\"go\" data-a=\"find\" style=\"flex:1;width:auto\" ${busy ? 'disabled' : ''}>${busy ? 'Looking…' : 'Find routes'}</button><button class=\"alt\" data-w=\"work\" style=\"flex:none;min-height:54px\">Workouts</button></div>"),
-  ("  <div class=\"box\">${dl2(verdict(r)", "  ${workBox(r)}<div class=\"box\">${dl2(verdict(r)"),
   ("nx = 70, acc = 0;", "nx = 70, acc = 0; if (r.wk) workLines(r, C);"),
   ("if (acc > nx && d > 3) {", "if (acc > nx && d > 3 && !onWork(r, i)) {"),
   ("  if (r?.spot && screen !== 'plan') dot(", "  if (r?.wk && screen !== 'plan') workMarks(r, C);\n  if (r?.spot && screen !== 'plan') dot("),
@@ -80,7 +101,7 @@ patch('app.js', [
   ("have[id] ||= await Promise.all([r.g, r.m]", "have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m]"),
   ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);"),
   ("    await load(S.region);\n", "    await boot();\n"),
-  ("function render() { if (!G) return;", "function render() { if (!G || making) return; if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
+  ("function render() { if (!G) return;", "function render() { if (!G || making) return; document.body.dataset.s = screen; if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
   ("async function findLoops() {\n", "async function findLoops() {\n  if (S.drive && REG[S.region].dyn) return farFind();\n  if (!await enough()) return;\n"),
   ("REG[r.region || 'brooklyn'].n}${r.note", "(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note"),
   ("<p class=\"dim\">Saved on this device only.</p>", "<p class=\"dim\">Saved on this device only.</p>${mapList()}"),
@@ -91,7 +112,7 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
+  ("// ---- start\n", (here / 'extra.js').read_text() + (here / 'places.js').read_text() + (here / 'route.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 patch('engine.js', [
   # stops near a route: look only at the route points around each place, which gives the same answer much faster
