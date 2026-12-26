@@ -2043,10 +2043,13 @@ function drawTrailNames(C) {
 }
 const fromStart = p => Math.hypot(p[0] - S.start[0], p[1] - S.start[1]);
 const closest = t => t.pts.reduce((a, p) => fromStart(p) < fromStart(a) ? p : a);
+// Hills in the same word the Trails list uses, and from its figure when that trail is in the list. The map's own figure adds the ups and the downs,
+// so it is halved, and a railway's banks fool it, as they do the list's (see rise() in builder.js).
+const hillWord = (t, q) => { const m = (tl.L || []).find(z => !z.park && tKey(z.n) === tKey(t.n)), ft = m?.ft ?? (q.ft == null ? null : /rail[ -]?trail/i.test(t.n) ? Math.min(20, q.ft / 2) : q.ft / 2); return hilly({ ft }); };
 function trailCard(t, x, y) {
   const q = t.t, near = closest(t), d = fromStart(near) * 1.3, lots = (q?.starts || []).map(z => [z[1], z[2], z[0]]).sort((a, b) => fromStart(a) - fromStart(b)), at = lots[0] || near, want = S.miles * MI, g = guide(t.n);
   const ground = t.run ? t.mark : cap(Object.entries(t.z).filter(z => z[1] > t.L * .15).sort((a, b) => b[1] - a[1]).map(z => +z[0] === 6 ? 'surface not recorded' : TC[z[0]][0].toLowerCase()).join(' and ')), via = t.pts.reduce((a, p) => Math.abs(fromStart(p) - want * .28) < Math.abs(fromStart(a) - want * .28) ? p : a);
-  const extra = q ? [q.w ? `${q.w[0] === q.w[1] ? q.w[0] : q.w.join(' to ')} ft wide` : '', q.lit != null ? q.lit > .8 ? 'lit' : q.lit < .2 ? 'no lights' : 'partly lit' : '', q.ft != null ? `${q.ft} ft climb per mile` : ''] : [];
+  const extra = q ? [q.w ? `${q.w[0] === q.w[1] ? q.w[0] : q.w.join(' to ')} ft wide` : '', q.lit != null ? q.lit > .8 ? 'lit' : q.lit < .2 ? 'no lights' : 'partly lit' : '', hillWord(t, q)] : [];
   mcard(esc(t.n), `${[ground, (t.L / MI).toFixed(1) + ' mi here', ...extra, d < 160 ? 'at your start' : mi(d) + ' away'].filter(Boolean).join(', ')}.${g ? '<br>' + esc(g.t) : ''}`, `${d < want * .4 ? lbtn('run', 'Run it') : ''}${lbtn('start', lots.length ? 'Start at the parking' : 'Start there')}${g ? lk(g.u, esc(g.s)) : ''}`, { card: 1, lay: 'trails', trail: t, x: at[0], y: at[1], n: at[2] || t.n, via: { x: via[0], y: via[1], n: t.n } }); clearCard(x, y);
 }
 function trailTap(x, y) {
