@@ -1769,7 +1769,7 @@ function settingsView() {
   const P = spotsKept(), row = (k, word) => { const z = pinOf(k); return pickRow(word, z ? esc(z[1].addr || z[1].n) : 'Not set', 'pin' + k, word, [...(z ? [['p:' + z[0], z[1].n, true]] : [['', 'Not set', true]]), ...P.filter(([id]) => id !== z?.[0]).map(([id, p]) => ['p:' + id, p.n]), ['new', 'Search for an address…'], ...(z ? [['none', 'Remove']] : [])]); };
   view.innerHTML = `<div class="row sp"><h1>Settings</h1><button class="bk" data-a="saved" aria-label="Back">${bi('back')}</button></div>
   <div class="grp setg">${row('home', 'Home')}${row('two', 'Second place')}</div><p class="dim">One tap from the opening screen. Home is also beside Near me.</p>
-  ${paceRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim" id="keepsay">${keepSay()}</p>`;
+  ${paceRow()}${wptRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim" id="keepsay">${keepSay()}</p>`;
 }
 // The next workout on the plan screen, for people who have connected intervals.icu. Everyone else finds Workouts under More options.
 function workRow() {
@@ -2824,8 +2824,8 @@ view.addEventListener('click', e => { const n = e.target.closest('.dist .num'); 
 // and buzzes on reaching it, sometimes as "check point 3" without the name, so the list is kept short, in running order, and each kind means "something to do here".
 // One checkpoint a place: a spot passed twice (out and back, laps) is sent once, since nobody has yet seen what the watch does with two on one spot.
 // The buzz comes on reaching a checkpoint, so a crossing's is put about 100 m before it (the simulated runners all said a buzz at the kerb is too late).
-const WPT_MAX = 8, WPT_EARLY = 100, WPT_KINDS = [['turn', 'Turnaround'], ['busy', 'Busy crossings'], ['work', 'Workout start and end'], ['wc', 'Bathrooms'], ['water', 'Water']];
-const wptOn = k => LS.get('wpt', {}) /* off until A picks which kinds; asked 2026-12-26 */[k];
+const WPT_MAX = 8, WPT_EARLY = 100, WPT_KINDS = [['wc', 'Bathrooms'], ['water', 'Water'], ['turn', 'Turnaround'], ['busy', 'Busy crossings'], ['work', 'Workout start and end']];
+const wptOn = k => LS.get('wpt', {})[k]; // all off until switched on in Settings (A's choice, 2026-12-26)
 function watchPts(r) {
   const T = (r.cum ||= cumul(r.P)).at(-1), far = r.ob ? T / 2 : T, L = [], add = (k, d, n, rank) => { if (wptOn(k) && d > 150 && d < T - 150) L.push({ k, d, n, rank }); };
   if (r.ob) add('turn', T / 2, 'Turn around', 0);
@@ -2842,6 +2842,9 @@ function watchPts(r) {
 const wptXml = r => watchPts(r).map(p => { const [a, b] = ll(p.x, p.y); return `<wpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><name>${esc(p.n)}</name><type>${p.k}</type></wpt>`; }).join('');
 // said after sending, so the numbers on the watch can be matched to what they are
 const wptSay = r => { const L = watchPts(r); return L.length ? ` ${L.length} checkpoint${L.length > 1 ? 's' : ''}: ${L.map((p, i) => `${i + 1} ${p.n.replace(/^Cross /, 'cross ')} at ${(p.d / MI).toFixed(1)} mi`).join(', ')}.` : ''; };
+// Settings: which kinds go to the watch. All off to begin with.
+const wptRow = () => `<h2>Checkpoints on the watch</h2><div class="chips">${WPT_KINDS.map(([k, t]) => `<button data-wp="${k}" aria-pressed="${!!wptOn(k)}">${t}</button>`).join('')}</div><p class="dim">Pick what Send to watch marks on the route. The watch shows the distance to the next one and buzzes there. Bathrooms and water come about every two miles. Some watches show a number, not the name.</p>`;
+view.addEventListener('click', e => { const k = e.target.closest('button')?.dataset.wp; if (!k) return; const o = LS.get('wpt', {}); o[k] ? delete o[k] : o[k] = 1; LS.set('wpt', o); e.target.closest('button').setAttribute('aria-pressed', !!o[k]); });
 // ---- website only: keeping what's saved. It all lives in this browser's storage for the site, which Safari may clear when the site goes unused,
 // and which goes with the Home Screen icon if that is deleted. Two defences: ask the browser to protect the storage as soon as there is something
 // to lose (Safari tends to agree for a Home Screen app), and remind about a copy when there are new things no copy holds. Nothing leaves the phone.
