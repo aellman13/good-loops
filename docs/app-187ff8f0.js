@@ -708,12 +708,12 @@ function pinGo(k) {
 function pinSet(k, id) { for (const [i, p] of Object.entries(saved.places)) if (p.pin === k && i !== id) { const { pin, ...r } = p; store.put('places', i, r); } if (id) store.put('places', id, { ...saved.places[id], pin: k }); }
 { const base = setStart; setStart = function (x, y, n) { // the start chosen while pinning becomes that place
     if (!pinning) return base(x, y, n); const k = pinning, name = k === 'home' ? 'Home' : n && !/^your /.test(n) ? n : 'Second place', [la, lo] = ll(x, y), id = uid(); pinEnd();
-    store.put('places', id, { n: name, x, y, region: S.region, la, lo, town: townIn(M, x, y, REG[S.region].n), ...(n && !/^your /.test(n) && n !== name ? { addr: n } : {}) }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Saved, Settings.`); }; }
+    store.put('places', id, { n: name, x, y, region: S.region, la, lo, town: townIn(M, x, y, REG[S.region].n), ...(n && !/^your /.test(n) && n !== name ? { addr: n } : {}) }); pinSet(k, id); base(x, y, name); tip(`${name} is set. Change it under Settings.`); }; }
 view.addEventListener('click', e => { const b = e.target.closest('[data-pin]'); if (b) pinGo(b.dataset.pin); });
 function openView() {
   const t = pinOf('two'); document.body.toggleAttribute('data-new', !been());
-  view.innerHTML = `<div class="row sp"><h1>Good Loops</h1><button class="txt" data-a="saved">${bi('save')}Saved</button></div><p class="dim what">Running routes on paths and quiet streets</p>
-  <button class="whereto" data-w="else">${bi('find')}<b>Where to?</b><span>Town, address or park</span></button>
+  view.innerHTML = `<div class="row sp"><h1>Good Loops</h1><span class="tops"><button class="txt" data-a="saved">${bi('save')}Saved</button><button class="txt" data-w="settings">${bi('tune')}Settings</button></span></div><p class="dim what">Running routes on paths and quiet streets</p>
+  <button class="whereto" data-w="else">${bi('find')}<b>Start from…</b><span>Town, address or park</span></button>
   <div class="openb${t ? ' four' : ''}"><button class="alt" data-w="here">${bi('gps')}Near me</button><button class="alt" data-pin="home">${bi('home')}Home</button>${t ? `<button class="alt" data-pin="two">${bi('save')}<span>${esc(t[1].n)}</span></button>` : ''}<button class="alt" data-w="where">${bi('tree')}Trails</button></div>`;
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
@@ -1767,7 +1767,7 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
 // ---- website only: things set once. Home and a second place, the easy pace, the maps kept on this phone, and moving saved routes between phones.
 function settingsView() {
   const P = spotsKept(), row = (k, word) => { const z = pinOf(k); return pickRow(word, z ? esc(z[1].addr || z[1].n) : 'Not set', 'pin' + k, word, [...(z ? [['p:' + z[0], z[1].n, true]] : [['', 'Not set', true]]), ...P.filter(([id]) => id !== z?.[0]).map(([id, p]) => ['p:' + id, p.n]), ['new', 'Search for an address…'], ...(z ? [['none', 'Remove']] : [])]); };
-  view.innerHTML = `<div class="row sp"><h1>Settings</h1><button class="bk" data-a="saved" aria-label="Back">${bi('back')}</button></div>
+  view.innerHTML = `<div class="row sp"><h1>Settings</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div>
   <div class="grp setg">${row('home', 'Home')}${row('two', 'Second place')}</div><p class="dim">One tap from the opening screen. Home is also beside Near me.</p>
   ${paceRow()}${wptRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim" id="keepsay">${keepSay()}</p>`;
 }
