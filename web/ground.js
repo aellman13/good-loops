@@ -109,20 +109,41 @@ const tidyRows = g => Object.fromEntries(Object.entries(g).filter(([, v]) => v?.
 
 // ---- one sheet for "How was it?": the app's guesses are outlined, so only what's wrong needs a tap. Every tap is saved at once.
 // fb: { name, up, say, was, why, off, set(x), spot() opens the map to mark a stretch, gone() }
-let fb = null; const fbOpen = f => { fb = { up: null, say: {}, was: {}, why: [], off: [], ...f }; askEl.scrollTop = 0; fbShow(); };
+// Short sheet: Bad, OK or Great, then a few chips that fit the answer and the place. The full sheet is behind "More detail".
+// A chip is a small thing (why) or one value of a row (k, v); on: shown only where it can apply.
+const GOODQ = [{ t: 'Beautiful', why: 'pretty' }, { t: 'Dry and firm', k: 'wet', v: 'dry', on: 'soft' }, { t: 'Quiet', k: 'ppl', v: 'quiet' }, { t: 'No cars', k: 'cars', v: 'none' }, { t: 'Smooth footing', k: 'foot', v: 'smooth' }, { t: 'Shady', why: 'shade' }, { t: 'Good for speed', why: 'fast' }, { t: 'Soft underfoot', why: 'soft', on: 'soft' }, { t: 'Easy parking', why: 'lot', on: 'lot' }];
+const BADQ = [{ t: 'Muddy', k: 'wet', v: 'muddy', on: 'soft' }, { t: 'Slippery', why: 'slip' }, { t: 'Rocks or roots', why: 'rock', on: 'soft' }, { t: 'Cars too close', k: 'cars', v: 'close', on: 'street' }, { t: 'Many stops', why: 'stops', on: 'street' }, { t: 'Crowded', k: 'ppl', v: 'crowded' }, { t: 'Hard to follow', why: 'lost' }, { t: 'Felt unsafe', why: 'unsafe' }, { t: 'Too dark', why: 'dark' }, { t: 'Closed or blocked', why: 'closed' }, { t: 'Bad parking', why: 'nolot', on: 'lot' }, { t: 'Boring', why: 'dull' }];
+const quick = up => up == null ? [] : (up > 0 ? GOODQ : BADQ).filter(c => !c.on || fb[c.on]).slice(0, 8), qOn = c => c.why ? fb.why.includes(c.why) : fb.say[c.k] === c.v;
+let fb = null; const fbOpen = f => { const w = f.was || {}; fb = { up: null, say: {}, was: {}, why: [], off: [], soft: !w.surf || w.surf.some(k => k !== 'paved'), street: w.cars !== 'none', ...f }; if (fb.up != null) fb.t0 = Date.now(); askEl.scrollTop = 0; fbShow(); };
 const segRow = (k, n, L, on, mine) => `<div class="fr" role="group" aria-label="${n}"><span>${n}</span><div class="seg">${L.map(([v, t]) => `<button data-fk="${k}" data-fv="${v}" aria-pressed="${on.includes(v)}"${on.includes(v) && !mine ? ' class="gs"' : ''}>${t}</button>`).join('')}</div></div>`;
+const UPS = [[-1, 'Bad'], [0, 'OK'], [1, 'Great']];
 function fbShow() {
   askEl.hidden = !fb; if (!fb) return askShow(); const y = askEl.scrollTop, any = Object.keys(fb.was).length, chip = ([k, t]) => { const g = fb.was.why?.includes(k) && !fb.off.includes(k), m = fb.why.includes(k); return `<button data-why="${k}" aria-pressed="${g || m}"${g && !m ? ' class="gs"' : ''}>${t}</button>`; };
-  askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b>${segRow('up', 'Overall', [[-1, 'Bad'], [0, 'OK'], [1, 'Great']], [fb.up], 1)}
+  const shn = SHARE && fb.share ? '<p class="dim shn">Shared with other runners, without your name.</p>' : '';
+  if (fb.full) askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b>${segRow('up', 'Overall', UPS, [fb.up], 1)}
   ${any ? '<p class="gkey"><i></i>Outlined is the app’s guess. Tap only what’s wrong.</p>' : ''}${Object.entries(ROWS).map(([k, [n, L]]) => segRow(k, n, L, [fb.say[k] ?? fb.was[k] ?? []].flat(), fb.say[k] != null)).join('')}
-  <p class="whyh">Small things that matter</p><div class="chips whyc" role="group" aria-label="Small things that matter">${[...SMALL, ...(fb.up > 0 ? NICE : [])].map(chip).join('')}</div>
-  ${SHARE && fb.share ? '<p class="dim shn">Shared with other runners, without your name.</p>' : ''}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : fb.up == null ? '<button class="alt" data-fu="x">Not now</button>' : ''}<button class="go" data-fu="done"${fb.up == null && !fb.touched ? ' disabled' : ''}>Done</button></div>`; askEl.scrollTop = y;
+  <p class="whyh">Problems</p><div class="chips whyc" role="group" aria-label="Problems">${SMALL.map(chip).join('')}</div><p class="whyh">Good things</p><div class="chips whyc" role="group" aria-label="Good things">${NICE.map(chip).join('')}</div>
+  ${shn}<div class="row fbend">${fb.spot && fb.up < 0 ? '<button class="alt" data-fu="spot">Mark a spot</button>' : ''}<button class="go" data-fu="done">Done</button></div>`;
+  else {
+    const qc = c => `<button ${c.why ? `data-why="${c.why}"` : `data-fk="${c.k}" data-fv="${c.v}"`} aria-pressed="${qOn(c)}">${c.t}</button>`, box = L => `<div class="chips whyc fbq${Date.now() - fb.t0 < 80 ? ' fbnew' : ''}" role="group" aria-label="Why"${fb.h ? ` style="min-height:${fb.h}px"` : ''}>${L.map(qc).join('')}</div>`, picked = fb.up != null;
+    askEl.innerHTML = `<b>How was ${esc(fb.name)}?</b><div class="row two fb3" role="group" aria-label="Overall">${UPS.map(([u, t]) => `<button class="alt" data-fk="up" data-fv="${u}" aria-pressed="${fb.up === u}">${t}</button>`).join('')}</div>
+    ${picked ? `<p class="whyh">${fb.up > 0 ? 'What made it great?' : fb.up < 0 ? 'What was wrong?' : 'Anything off?'} You can skip this.</p>${box(quick(fb.up))}${fb.spot ? `<button class="txt fbsp" data-fu="spot"${fb.up < 0 ? '' : ' style="visibility:hidden" tabindex="-1" aria-hidden="true"'}>Mark the bad stretch on the map</button>` : ''}${shn}` : ''}
+    <div class="row fbend"><button class="alt" data-fu="${picked ? 'more' : 'x'}">${picked ? 'More detail' : 'Not now'}</button><button class="go" data-fu="done"${picked ? '' : ' disabled'}>Done</button></div>`;
+    if (picked && !fb.h) { const q = askEl.querySelector('.fbq'), now = q.innerHTML; fb.h = Math.max(...[-1, 0, 1].map(u => { q.innerHTML = quick(u).map(qc).join(''); return q.offsetHeight; })); q.innerHTML = now; q.style.minHeight = fb.h + 'px'; } // Bad, OK and Great take the same room, so nothing moves when the answer changes
+  }
+  askEl.scrollTop = y;
 }
 function fbTap(d) {
   if (d.fu === 'x') { fb = null; return fbShow(); } if (d.fu === 'spot') { const f = fb.spot; fb = null; fbShow(); return f(); }
   if (d.fu === 'done') { const f = fb; fb = null; fbShow(); f.gone?.(); return tip(fbNote(f)); }
-  if (d.why) { const k = d.why, g = fb.was.why?.includes(k); if (g) fb.off = whyFlip(fb.off, k); else fb.why = whyFlip(fb.why, k); }
-  else if (d.fk === 'up') fb.up = +d.fv;
+  if (d.fu === 'more') { fb.full = 1; askEl.scrollTop = 0; return fbShow(); }
+  if (d.fk !== 'up' && Date.now() - fb.t0 < 400) return; // the sheet has just grown: a second tap meant for Bad, OK or Great must not land on a chip
+  if (d.why) { const k = d.why, g = fb.was.why?.includes(k), m = fb.why.includes(k); if (m) { fb.why = fb.why.filter(z => z !== k); if (g && fb.full) fb.off = [...new Set([...fb.off, k])]; } else if (g && fb.full) fb.off = whyFlip(fb.off, k); else { fb.why = [...fb.why, k]; fb.off = fb.off.filter(z => z !== k); } }
+  else if (d.fk === 'up') {
+    const was = fb.up, up = +d.fv; if (was == null) fb.t0 = Date.now();
+    if (was != null && !fb.full && (was > 0) !== (up > 0)) { const keep = quick(up); for (const c of quick(was)) if (qOn(c) && !keep.includes(c)) { if (c.why) fb.why = fb.why.filter(z => z !== c.why); else { fb.say = { ...fb.say }; delete fb.say[c.k]; } } } // praise doesn't ride along with Bad
+    fb.up = up;
+  }
   else if (d.fk === 'surf') { fb.say = { ...fb.say, surf: whyFlip(fb.say.surf ?? fb.was.surf ?? [], d.fv) }; if (!fb.say.surf.length) delete fb.say.surf; }
   else if (d.fk) { const say = { ...fb.say }; if (say[d.fk] === d.fv) delete say[d.fk]; else say[d.fk] = d.fv; fb.say = say; }
   fb.touched = 1; fb.set({ up: fb.up ?? 0, say: fb.say, was: fb.was, why: fb.why, off: fb.off }); fbShow();
@@ -133,9 +154,9 @@ const fbNote = f => `Thanks, got it. This helps the app pick better runs${SHARE 
 const trailRec = t => ({ id: tKey(t.within ? t.within + ' ' + t.n : t.n).replace(/[^\w]+/g, '-'), n: t.n, ks: [...new Set([t.n, t.osm, ...(t.subs || []).map(q => q.n)].filter(Boolean).map(tKey))], at: [t.la, t.lo], run: t.more?.run ? t.more.run.run / MI : t.mi });
 function fbTrail({ id, n, ks, at }, up, was, day = Date.now()) { // from a trail's own page, or when the app asks after a run; no route needed
   const q = saved.tfb?.[id], set = x => { store.put('tfb', id, { n, ks, at, t: day, ...x }); tfbV++; }; if (up != null) set({ up, say: {}, was, why: [], off: [] });
-  fbOpen({ name: n, share: 1, was, ...(up != null ? { up, touched: 1 } : q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
+  fbOpen({ name: n, share: 1, lot: 1, was, ...(up != null ? { up, touched: 1 } : q ? { up: q.up, say: q.say, was: q.was, why: q.why, off: q.off } : {}), set, gone: () => { shareIt(saved.tfb[id]); render(); draw(); } });
 }
-function fbRoute(r) { const q = runNow(r), old = q && Date.now() - q.t < 1728e5 ? q : null; fbOpen({ name: r.name || label(r, sel), share: runNames(r).length, was: routeGuess(r), ...(old ? { up: old.up, say: old.say || {}, was: old.was || {}, why: old.why || [], off: old.off || [] } : {}), set: x => rate1(r, x), spot: () => { shareIt(runNow(r)); sec = 'ran'; render(); draw(); }, gone: () => { shareIt(runNow(r)); render(); draw(); } }); }
+function fbRoute(r) { const q = runNow(r), old = q && Date.now() - q.t < 1728e5 ? q : null; fbOpen({ name: r.name || label(r, sel), share: runNames(r).length, lot: !!r.spot, was: routeGuess(r), ...(old ? { up: old.up, say: old.say || {}, was: old.was || {}, why: old.why || [], off: old.off || [] } : {}), set: x => rate1(r, x), spot: () => { shareIt(runNow(r)); sec = 'ran'; render(); draw(); }, gone: () => { shareIt(runNow(r)); render(); draw(); } }); }
 view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(trailRec(tIt), null, trailGuess(tIt)); if (d.w === 'rran' && R()) return fbRoute(R());
   if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; shareIt(q, 1); render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; shareIt(q); render(); tip(''); }); }

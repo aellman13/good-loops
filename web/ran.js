@@ -88,7 +88,7 @@ askEl.onclick = async e => {
   const b = e.target.closest('button')?.dataset; if (b && (b.why || b.fu || b.fk)) return fbTap(b); const u = b?.rq, q = LS.get('asked', null); if (!u || !q) return; LS.set('asked', null); if (u === 'x') return askShow();
   if (q.tr) return fbTrail(q.tr, +u, q.was, q.sent);
   const { sent, weak, was = {}, ...v } = q, id = uid(); putRun(id, { ...v, t: sent, up: +u, note: '', say: {}, was, why: [], off: [], bad: [] }); if (screen !== 'detail') render();
-  fbOpen({ name: v.name, up: +u, was, share: v.ks?.length, set: x => putRun(id, { ...saved.runs[id], ...x, ...(x.up > 0 ? { bad: [] } : {}) }), spot: () => { shareIt(saved.runs[id]); openRun(saved.runs[id], id, 'ran'); }, gone: () => { shareIt(saved.runs[id]); if (screen !== 'detail') render(); } });
+  fbOpen({ name: v.name, up: +u, lot: !!v.spot, was, share: v.ks?.length, set: x => putRun(id, { ...saved.runs[id], ...x, ...(x.up > 0 ? { bad: [] } : {}) }), spot: () => { shareIt(saved.runs[id]); openRun(saved.runs[id], id, 'ran'); }, gone: () => { shareIt(saved.runs[id]); if (screen !== 'detail') render(); } });
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') askShow(); }); setTimeout(askShow, 0);
 view.addEventListener('click', e => {
