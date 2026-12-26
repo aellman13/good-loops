@@ -243,7 +243,7 @@ const clock = d => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-d
 const pc = v => Math.round(v * 100) + '%', mi = m => m < 160 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi', pr = (k, v) => `aria-pressed="${S[k] === v}"`, sv = (x, y, h) => { const [a, b] = ll(x, y); return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${a.toFixed(6)},${b.toFixed(6)}${h == null ? '' : '&heading=' + Math.round(h)}`; };
 function reasons(r) { const o = []; if (r.ob) o.push('Out and back'); if (r.trail >= .3) o.push(pc(r.trail) + ' on trails' + (r.trailName ? ', mostly ' + r.trailName.replace(/^The /, 'the ') : '')); if (r.climb / r.miles < 30) o.push('Flat'); if (r.laps > 1) o.push(r.laps + ' laps of a good stretch'); if (r.park >= .2) o.push(pc(r.park) + ' in or beside parks'); if (r.water >= .12) o.push(pc(r.water) + ' by the water'); if (r.off >= .3) o.push(pc(r.off) + ' on paths, away from cars'); if (r.bridge && REG[S.region].river) o.push('Crosses the ' + REG[S.region].river); const s = (r.lights + r.crossings) / r.miles; if (s < 3) o.push(r.lights ? 'Few stops: about ' + r.lights + ' traffic light' + (r.lights === 1 ? '' : 's') : 'No traffic lights'); if (r.packed >= .25) o.push(pc(r.packed) + ' packed gravel'); if (r.fun >= .25) o.push(pc(r.fun) + ' on lively streets'); if (r.turns.length / r.miles < 2) o.push('Easy to follow: ' + r.turns.length + ' turns'); if (r.busy < .03 && o.length < 3) o.push('Almost no busy streets'); return o.slice(0, 5); }
 function go(s) { sec = ''; screen = s; pop = null; edit = false; $('#sheet').classList.remove('min'); if (mode) setMode(''); render(); $('#sheet').scrollTop = 0; draw(); }
-function render() { if (!G || making) return; document.body.dataset.s = screen; if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, work: workView, trip: tripView, far: farView })[screen](); }
+function render() { if (!G || making) return; document.body.dataset.s = screen; panelH(); if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView(); ({ plan, results, detail, saved: savedView, work: workView, trip: tripView, far: farView })[screen](); }
 const openSec = new Set(), det = (id, title, body) => `<details id="${id}" ${openSec.has(id) ? 'open' : ''}><summary>${title}</summary>${body}</details>`;
 function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length, tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
@@ -1461,6 +1461,37 @@ async function runThere() {
   const was = S.miles; for (let n = 0; n < 3; n++) { await findLoops(); const need = msg.match(/takes about ([\d.]+) miles/); if (!need && !/stretch that/.test(msg)) return; if (n === 2 || S.miles > 22) break; S.miles = need ? Math.ceil(+need[1] + .5) : S.miles + 2; keep(); }
   S.miles = was; keep(); if (screen === 'plan') render();
 }
+// ---- website only: drag the bottom panel to any height. The route screen and the list of routes each keep the height you leave them at, as a share of the screen.
+const panelAt = LS.get('panel', {}), sheetEl = $('#sheet'), PMIN = 112, phoneLay = matchMedia('(max-width:859px)');
+function panelSet(px) { sheetEl.classList.toggle('sized', px != null); if (px != null) sheetEl.style.setProperty('--sh', Math.round(px) + 'px'); }
+const panelMax = () => $('#app').clientHeight - 150;
+function panelH() { const f = panelAt[screen]; panelSet(f ? Math.max(PMIN, Math.min(panelMax(), f * $('#app').clientHeight)) : null); }
+// Frame whatever this screen is about: the whole route, the part of a workout, or every route in the list.
+function panelFit() { if (stepping()) return stepFit(R(), true); if (screen === 'detail') return fit(pop ? slice(R(), pop.d0, pop.d1) : R().P); if (screen === 'results') return fit(routes.flatMap(q => q.P)); }
+// True when the map still shows its own framing. A map someone has moved by hand stays where they put it.
+function panelAuto() {
+  if (edit || !routes.length || screen !== 'detail' && screen !== 'results') return false; const o = [...off], s = scale; panelFit(); if (Math.abs(scale / s - 1) < .03 && Math.hypot(off[0] - o[0], off[1] - o[1]) * s < 12) return true;
+  clearTimeout(fit.t); pendingFit = null; off = o; scale = s; draw(); return false;
+}
+let pdrag = null, pdragged = 0;
+sheetEl.addEventListener('pointerdown', e => {
+  if (!phoneLay.matches || !e.isPrimary || e.button || !e.target.closest('#grab,#view h1,#view .sub') || e.target.closest('a,#view button')) return;
+  pdrag = { id: e.pointerId, y: e.clientY, h: sheetEl.offsetHeight, on: false };
+});
+addEventListener('pointermove', e => {
+  if (!pdrag || e.pointerId !== pdrag.id) return; const dy = pdrag.y - e.clientY;
+  if (!pdrag.on) { if (Math.abs(dy) < 6) return; pdrag.auto = panelAuto(); pdrag.on = true; sheetEl.setPointerCapture(e.pointerId); sheetEl.classList.remove('min'); panelSet(pdrag.h); pdrag.max = Math.min(panelMax(), Math.max(pdrag.h, $('#grab').offsetHeight + view.offsetHeight + 20)); }
+  pdrag.px = Math.max(PMIN, Math.min(pdrag.max, pdrag.h + dy)); panelSet(pdrag.px); size(); if (pdrag.auto) panelFit();
+});
+function panelDrop(e) {
+  if (!pdrag || e.pointerId !== pdrag.id) return; const p = pdrag; pdrag = null; if (!p.on) return; pdragged = Date.now(); if (p.px == null) return panelH();
+  if (p.px < PMIN + 30) { sheetEl.classList.add('min'); sheetEl.scrollTop = 0; panelH(); } else { panelAt[screen] = p.px / $('#app').clientHeight; if (screen === 'detail' || screen === 'results') LS.set('panel', { detail: panelAt.detail, results: panelAt.results }); }
+  size(); if (p.auto) panelFit();
+}
+addEventListener('pointerup', panelDrop); addEventListener('pointercancel', panelDrop);
+// A tap on the handle folds the panel away or brings it back.
+$('#grab').onclick = () => { if (Date.now() - pdragged < 400) return; const auto = panelAuto(); sheetEl.classList.toggle('min'); size(); if (auto) panelFit(); };
+addEventListener('resize', () => { if (!pdrag && G) panelH(); });
 // ---- start
 (async () => {
   try {
