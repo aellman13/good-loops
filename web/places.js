@@ -23,12 +23,12 @@ async function mapAt(la, lo) {
   return maps.filter(m => fits(m, la, lo) && ((m.v || 1) >= MV || !navigator.onLine || usedMap(m.id))).sort((a, b) => b.t - a.t)[0]?.id;
 }
 const showMaking = (p, t) => { if (!making) return; const el = $('#mk'); if (el) { el.querySelector('.num').textContent = Math.round(p * 100) + '%'; el.querySelector('i b').style.width = p * 100 + '%'; el.querySelector('span').textContent = t; } };
-function makeMap(la, lo, name) {
+function makeMap(la, lo, name, least = 0) {
   // The map server only sees this area's rounded centre, never the exact spot.
-  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
+  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
-    const w = new Worker('builder.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) };
+    const w = new Worker('builder.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
@@ -44,32 +44,34 @@ function makeMap(la, lo, name) {
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
 async function arrive(la, lo, name, auto) { // put the start here, fetching a map if there isn't one
-  const tok = ++going, was = opening; S.auto = !!auto; opening = false;
+  const tok = ++going, was = opening; S.auto = !!auto; opening = false; placeWait();
   try {
     let id = await mapAt(la, lo); if (tok !== going) return false; id ||= await makeMap(la, lo, auto ? 'around you' : name); if (tok !== going) return false;
     if (id !== S.region || !G) await load(id); const [x, y] = toXY(la, lo); let b = 1e9; for (let i = 0; i < G.nodes.x.length; i++) { const d = Math.hypot(G.nodes.x[i] / 2 - x, G.nodes.y[i] / 2 - y); if (d < b) b = d; }
     off = [x, y]; zoom(Math.max(scale, .09)); setStart(x, y, name); if (b > 500) tip(`The nearest mapped street is ${metres(b)} away.`); return true;
   } catch (e) { if (tok !== going) return false; opening = was; const t = mapErr(e); if (!G) { await load(BUILT[S.region] ? S.region : 'kingston'); } else render(); if (t) tip(t, 'Try again', () => { tip(''); arrive(la, lo, name, auto); }, true); return false; }
+  finally { placeDone(); }
 }
 const locate = ms => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, maximumAge: 3000, timeout: ms }) : no({ code: 0 }));
 async function nearMe() {
-  const tok = ++going; tip('Finding you…', '', null, true);
+  const tok = ++going; tip('Finding you…', '', null, true); placeWait();
   try { const c = await locate(15000); if (tok !== going) return; tip(''); me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: null }; await arrive(me.la, me.lo, 'your location', true); }
   catch (e) { if (tok === going) tip(e.code === 1 ? 'Location is off for this site. Turn it on in your browser settings, or search for a place.' : 'Couldn’t find you. Try again, or search for a place.'); }
+  finally { placeDone(); }
 }
 // Opening the app asks where to run. Nothing is located or downloaded until you choose.
 async function boot() {
   const m = REG[S.region]; if (m.dyn) try { have[S.region] = await getMap(S.region); } catch { maps = maps.filter(z => z.id !== S.region); LS.set('maps', maps); S.region = 'kingston'; S.start = null; }
-  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; await load(S.region);
+  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; const q = linkIn(); if (!q) placeOld = LS.get('place', null); await load(S.region); if (q) openRoute(q);
 }
 function openView() {
-  const P = Object.entries(saved.places).filter(([, p]) => REG[p.region]);
+  const P = Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null);
   view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">Plan a trip</button><button class="txt" data-a="saved">Saved</button></div>
   <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin-top:10px">Search a town or address</button>
   ${P.length ? `<label>Your places</label><div class="chips">${P.map(([id, p]) => `<button data-w="spot" data-id="${esc(id)}">${esc(p.n)}</button>`).join('')}</div>` : ''}
   <label>On this phone</label><div class="chips">${[...maps].sort((a, b) => b.t - a.t).map(z => z.id).concat(Object.keys(BUILT)).sort((a, b) => (b === S.region) - (a === S.region)).map(k => `<button data-w="town" data-id="${k}">${esc(REG[k].n)}</button>`).join('')}</div>`;
 }
-async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
+async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
 async function enough() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;

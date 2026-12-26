@@ -307,7 +307,7 @@ const dl2 = rows => `<dl class="facts">${rows.map(([a, b]) => `<dt>${a}</dt><dd>
 const swatch = i => `<svg width="40" height="10" aria-hidden="true"><line x1="1" y1="5" x2="39" y2="5" stroke="${UNDER[i][1]}" stroke-width="6" ${UNDER[i][2].length ? `stroke-dasharray="${UNDER[i][2].map(q => q * .8)}"` : ''}/></svg>`;
 function popup() { const e = pop.e, E = G.edges, f = E.f[e], k = E.k[e], sd = k >= 1 && k < 7 ? f & 3 : 0, a = [k === 0 ? 'Path, no cars' : k === 7 ? 'Stairs' : k < 3 ? 'Quiet street' : k === 3 ? 'Medium street' : 'Avenue', k >= 1 && k < 7 ? ['sidewalk mapped', 'sidewalk not recorded', 'no sidewalk mapped'][sd] : '', ['lighting unknown', 'street lighting', 'not lit'][f >> 2 & 3], REG[S.region].crime ? ['fewer', 'about average', 'more', 'the most'][f >> 6 & 3] + ' street-crime reports for Brooklyn' : '', f >> 12 & 1 ? 'recognized trail' : '', ['', 'cobbles', 'dirt or rough', 'packed gravel'][f >> 4 & 3], E.v?.[e] ? `about ${(E.v[e] * 100).toLocaleString()} vehicles a day` : '', E.w?.[e] ? `${E.w[e]} ft shoulder` : ''].filter(Boolean); return `<div style="background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:12px"><b>${esc(G.names[E.n[e]] || 'Unnamed path')}</b><p>${a.join(', ')}.</p><div class="row"><a class="alt" style="color:inherit;text-decoration:none;display:grid;place-items:center" href="${sv(...at(R(), (pop.d0 + pop.d1) / 2))}">Street photos</a><button class="alt" data-a="avoid">Avoid this</button></div></div>`; }
 function stretch(d) { const r = R(), c = r.cum; let i = 0; while (i < r.E.length - 1 && c[r.at[i + 1]] < d) i++; const n = G.edges.n[r.E[i]]; let a = i, b = i + 1; const L = () => c[r.at[b]] - c[r.at[a]]; while (a > 0 && G.edges.n[r.E[a - 1]] === n && L() < 220) a--; while (b < r.E.length && G.edges.n[r.E[b]] === n && L() < 220) b++; pop = { e: r.E[i], i: a, j: b, d0: c[r.at[a]], d1: c[r.at[b]] }; $('#sheet').classList.remove('min'); render(); $('#sheet').scrollTop = 0; draw(); }
-function savedView() { const L = byTrip(Object.entries(saved.routes)); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="txt" data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>${L.length ? `<ul class="list">${L.map(([id, r], i) => `${tripHead(L, i)}<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-x="${esc(id)}">Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}<p class="dim">Saved on this device only.</p>${mapList()}${paceRow()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
+function savedView() { const L = byTrip(Object.entries(saved.routes)); view.innerHTML = `<div class="row sp"><h1>Saved loops</h1><button class="txt" data-a="plan">New loop</button></div><button class="alt" data-w="trip" style="width:100%">Plan a trip</button>${L.length ? `<ul class="list">${L.map(([id, r], i) => `${tripHead(L, i)}<li><b>${esc(r.name)}</b>, ${(+r.miles).toFixed(1)} mi, ${(REG[r.region || 'brooklyn'] || { n: r.town || 'map not on this phone' }).n}${r.note ? '<br>' + esc(r.note) : ''}<br><button class="txt" data-o="${esc(id)}">Open</button><button class="txt" data-w="slink" data-id="${esc(id)}">Send a link</button><button class="txt" data-x="${esc(id)}">Delete</button></li>`).join('')}</ul>` : '<p>Loops you save will show up here with your notes.</p>'}<p class="dim">Saved on this device only.</p>${mapList()}${paceRow()}<button class="txt" data-w="backup" style="margin-inline-end:20px">Copy to another device</button><button class="txt" data-w="restore">Add from a file</button>`; }
 // ---- actions
 function take(r, old) { r.cum = cumul(r.P); r.laps = old?.laps; for (const k of ['spot', 'trailOf', 'mins', 'lapName', 'pick']) r[k] = old?.[k]; r.sc = old !== r && old?.sc != null && old.score != null ? r.score + old.sc - old.score : r.score; r.name = old?.name; r.note = old?.note; r.id = old?.id; return r; }
 async function change(op, x) { const old = R(); tip('Rerouting…', '', null, true); try { const r = await ask(op, { E: old.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps', ...x, o: prefs() }); if (!r) { tip('There’s no runnable way there.'); return; } undo.push(old); routes[sel] = take(r, old); if (op !== 'reverse') routes[sel].pick = undefined; workKeep(routes[sel], old); pop = null; const d = r.miles - old.miles; tip(op === 'reverse' ? 'Direction flipped.' : `Now ${r.miles.toFixed(1)} mi (${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)}).`); render(); draw(); } catch { tip('That edit didn’t work. Try a nearby street.'); } }
@@ -324,7 +324,7 @@ async function findLoops() {
     if (!S.drive && !r.risky) { const sp = spots(Math.max(30, S.mins), 7); if (sp.length) ask('drive', { o: { ...o, spots: sp } }).then(d => { if (tok !== hintTok) return; hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away]; if (!hint.length) hint = []; if (screen === 'results') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; } }).catch(() => {}); } if (r.risky) tip('No clean route from here. This one uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); else if (routes.length < 3 && !S.drive) tip(routes.length === 1 ? 'Only one route here is worth running.' : 'Only two routes here are worth running.'); requestAnimationFrame(() => fit(routes.flatMap(q => q.P))); } catch (e) { busy = false; msg = 'Something broke while comparing loops. Try again.'; render(); }
 }
 function gpx(r) { const c = r.cum, T = c.at(-1), pts = []; let last = null; r.P.forEach((p, i) => { if (last && Math.hypot(p[0] - last[0], p[1] - last[1]) < 1.5 && i < r.P.length - 1) return; last = p; const [a, b] = ll(p[0], p[1]), z = r.prof[Math.round(c[i] / T * (r.prof.length - 1))] / 3.281; pts.push(`<trkpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><ele>${z.toFixed(1)}</ele></trkpt>`); }); const n = esc(r.name || `${r.top[0] || REG[S.region].n} ${r.miles.toFixed(1)} mi`); return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Good Loops" xmlns="http://www.topografix.com/GPX/1/1"><metadata><name>${n}</name></metadata><trk><name>${n}</name><type>running</type><trkseg>${pts.join('')}</trkseg></trk></gpx>`; }
-async function send() { const r = R(), x = gpx(r), f = `${(r.name || r.top[0] || 'loop').replace(/[^\w]+/g, '-')}-${r.miles.toFixed(1)}mi.gpx`; if (dl) { try { await dl.save({ filename: f, data: x }); tip('Open the file with the COROS app, save it, then sync it to your watch.', 'OK', () => tip(''), true); return; } catch { } } try { await navigator.clipboard.writeText(x); tip('Couldn’t save a file here, so the GPX is copied. Paste it into a file ending in .gpx.', 'OK', () => tip(''), true); } catch { tip('This app blocked the file. Open the page in your phone’s browser and try again.', 'OK', () => tip(''), true); } }
+async function send() { const r = R(), x = gpx(r), f = `${(r.name || r.top[0] || 'loop').replace(/[^\w]+/g, '-')}-${r.miles.toFixed(1)}mi.gpx`; if (dl) { try { const how = await dl.save({ filename: f, data: x, share: !iPhone || LS.get('coros', '') === 'share' }); if (how !== 'closed') tip(how === 'shared' ? 'In COROS: tap Save, then open the route and tap Sync with Your Device.' : iPhone ? 'Tap Download, open the file from your downloads, then share it to COROS.' : 'Open the file with the COROS app, save it, then sync it to your watch.', 'OK', () => tip(''), true); return; } catch { } } try { await navigator.clipboard.writeText(x); tip('Couldn’t save a file here, so the GPX is copied. Paste it into a file ending in .gpx.', 'OK', () => tip(''), true); } catch { tip('This app blocked the file. Open the page in your phone’s browser and try again.', 'OK', () => tip(''), true); } }
 function avoid(i, j) { const r = R(), c = r.cum, a = c[r.at[i]], pts = []; for (let q = i; q < j; q++) pts.push(at(r, (c[r.at[q]] + c[r.at[q + 1]]) / 2)); store.put('avoid', uid(), { pts, n: G.names[G.edges.n[r.E[i]]] || '' }); change('around', { i, j }); }
 view.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b && G) { const td = e.target.closest('td[data-r]'); if (td && +td.dataset.r !== sel) pick(+td.dataset.r); return; } if (!b || !G) return; const d = b.dataset;
@@ -343,7 +343,7 @@ view.addEventListener('click', async e => {
   if (d.d) { S.miles = Math.max(3, Math.min(20, S.miles + d.d / 2)); keep(); if (msg) { msg = ''; return plan(); } $('#mi').textContent = $('#miles').value = S.miles; return; }
   if (d.k) { S[d.k] = d.v; keep(); return plan(); } if (d.t) { if (d.t === 'night') litFlip(); else S[d.t] = !S[d.t]; keep(); return plan(); }
   if (d.r) return pick(+d.r); if (d.av) { const f = R().flags[d.av]; return avoid(f.from, f.to); }
-  if (d.o) { const q = saved.routes[d.o]; try { if ((q.region || 'brooklyn') !== S.region) await load(q.region || 'brooklyn'); const r = await ask('describe', { E: JSON.parse(q.E), s: q.s, laps: q.laps, o: prefs() }); routes = [take(r, { name: q.name, note: q.note, id: d.o, laps: q.laps, pick: q.pick })]; if (q.wk) routes[0].wk = { ...q.wk }; sel = 0; undo = []; go('detail'); requestAnimationFrame(() => fit(R().P)); } catch { tip('That loop couldn’t be opened.'); } return; }
+  if (d.o) { return openRoute(saved.routes[d.o], d.o); }
   if (d.x) { const q = saved.routes[d.x]; store.del('routes', d.x); render(); return tip('Deleted.', 'Undo', () => { store.put('routes', d.x, q); render(); tip(''); }); }
   const clr = (c) => { for (const id of Object.keys(saved[rk(c)])) store.del(c, id); plan(); draw(); };
   switch (d.a) {
@@ -353,7 +353,7 @@ view.addEventListener('click', async e => {
     case 'gpx': return send(); case 'rev': return change('reverse', {}); case 'avoid': return avoid(pop.i, pop.j);
     case 'undo': routes[sel] = undo.pop(); render(); return draw();
     case 'edit': edit = !edit; pop = null; render(); $('#sheet').classList.toggle('min', edit); $('#sheet').scrollTop = 0; tip(edit ? 'Drag the red line where you want it.' : '', edit && 'Done', () => { edit = false; $('#sheet').classList.remove('min'); render(); tip(''); draw(); }, true); return draw();
-    case 'save': { const r = R(); r.name = ($('#nm') ? $('#nm').value.trim() : r.name) || label(r, sel); r.note = $('#nt') ? $('#nt').value.trim() : r.note || ''; r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date, pick: r.pick, ...workSave(r) }); render(); return tip('Saved.'); }
+    case 'save': { const r = R(); r.name = ($('#nm') ? $('#nm').value.trim() : r.name) || label(r, sel); r.note = $('#nt') ? $('#nt').value.trim() : r.note || ''; r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date, pick: r.pick, ...lineSave(r), ...workSave(r) }); render(); return tip('Saved.'); }
   }
 });
 view.addEventListener('toggle', e => { const d = e.target; if (d.id) d.open ? openSec.add(d.id) : openSec.delete(d.id); }, true);
@@ -363,31 +363,34 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw); cons
 // ---- areas
 let open = ''; const have = {};
 async function load(id) {
+  const w = path.length > 0; if (w) placeWait(); try { await loadMap(id); } finally { if (w) placeDone(); }
+}
+async function loadMap(id) {
   tip('Loading ' + REG[id].n + '…', '', null, true); const r = REG[id];
   try { have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m].map(f => fetch(f).then(q => { if (!q.ok) throw 0; return q.json(); }))); } catch (e) { if (!G) throw e; return tip('Couldn’t load ' + r.n + '. Check your connection.'); }
   if (G) S.per[S.region] = { start: S.start, startName: S.startName, include: S.include, area: S.area };
   if (S.region !== id) { const p = S.per[id] || {}; S.start = p.start || null; S.startName = p.startName || ''; S.include = p.include || []; S.area = p.area || null; }
   S.region = id; [G, M] = have[id]; cells.clear(); streets = null; open = ''; routes = []; sel = -1; undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; addTracks(id); prep();
   if (!S.start) { S.start = [(r.at[1] - M.origin[0]) * M.origin[2], (r.at[0] - M.origin[1]) * M.origin[3]]; S.startName = r.sn; }
-  keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); render(); draw(); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);
+  keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); if (!placeBack()) render(); draw(); lineFill(id); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);
 }
 window.__set = (x, y, s) => { off = [x, y]; scale = s; draw(); };
 // ---- website only: current location, following a route, map styles, photos
 const metres = m => m * 3.281 < 1000 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi';
 const toXY = (la, lo) => [(lo - M.origin[0]) * M.origin[2], (la - M.origin[1]) * M.origin[3]];
 let me = null, meWatch = null, meFirst = false, lastD = null, offAt = 0, awake = null, track = false;
-const navEl = $('#nav'), meBtn = $('#me'), mapBtn = $('#mapsel');
+const navEl = $('#nav'), navTx = $('#navt'), meBtn = $('#me'), mapBtn = $('#mapsel');
 async function keepAwake(on) { try { if (on && !awake && document.visibilityState === 'visible') { awake = await navigator.wakeLock?.request('screen') || null; awake?.addEventListener('release', () => { awake = null; }); } else if (!on) { await awake?.release(); awake = null; } } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meWatch != null) keepAwake(true); });
 function stopMe() { if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; me = null; lastD = null; navEl.hidden = true; meBtn.setAttribute('aria-pressed', false); keepAwake(false); draw(); }
 function startMe() {
   if (!navigator.geolocation) return tip('This browser can’t share your location.');
-  meFirst = track = true; lastD = null; meBtn.setAttribute('aria-pressed', true); tip('Finding you…', '', null, true); keepAwake(true);
+  meFirst = track = true; lastD = null; voiceStart(); meBtn.setAttribute('aria-pressed', true); tip('Finding you…', '', null, true); keepAwake(true);
   meWatch = navigator.geolocation.watchPosition(gotMe, e => { if (me && e.code !== 1) return; stopMe(); tip(e.code === 1 ? 'Location is off for this site. Turn it on in your browser settings.' : 'Couldn’t find you. Try again with a clear view of the sky.'); }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 20000 });
 }
 async function gotMe(p) {
   const c = p.coords; if (!G) return;
-  me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: c.speed > .5 && c.heading != null && !isNaN(c.heading) ? c.heading : null };
+  me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, v: c.speed, h: c.speed > .5 && c.heading != null && !isNaN(c.heading) ? c.heading : null };
   if (meFirst) {
     meFirst = false; tip('');
     if (screen !== 'detail') {
@@ -411,11 +414,11 @@ function follow() {
   const r = screen === 'detail' && !edit && R(); if (!me || meWatch == null || !r) { navEl.hidden = true; lastD = null; return; }
   const [x, y] = toXY(me.la, me.lo), { h, d } = progress(r, x, y), T = r.cum.at(-1), slack = Math.max(40, Math.min(80, me.acc || 0));
   navEl.hidden = false;
-  if (h > slack) { navEl.innerHTML = `<b class="w">${metres(h)} off the route</b><span>Head back to the colored line</span>`; if (Date.now() - offAt > 60000 && lastD != null) { offAt = Date.now(); navigator.vibrate?.([200, 100, 200]); } return; }
-  offAt = 0; lastD = d;
+  if (h > slack) { voiceAt(r, null); navTx.innerHTML = `<b class="w">${metres(h)} off the route</b><span>Head back to the colored line</span>`; if (Date.now() - offAt > 60000 && lastD != null) { offAt = Date.now(); navigator.vibrate?.([200, 100, 200]); } return; }
+  offAt = 0; lastD = d; voiceAt(r, d);
   const turn = r.turns.find(q => q.d > d + 8), xr = r.xings.find(z => !z.light && z.d > d + 8), left = T - d;
   const next = turn && turn.d < T ? `<b>${metres(turn.d - d)}: ${esc(turn.dir)}</b>${turn.dir === 'Turn around' ? '' : `<span>onto ${esc(turn.on)}</span>`}` : `<b>${metres(left)} to the finish</b>`;
-  navEl.innerHTML = `${next}${xr && xr.d - d < 200 ? `<span class="w">Busy crossing in ${metres(xr.d - d)}, no light</span>` : ''}<span class="dim">Mile ${(d / MI).toFixed(1)} of ${(T / MI).toFixed(1)}</span>`;
+  navTx.innerHTML = `${next}${xr && xr.d - d < 200 ? `<span class="w">Busy crossing in ${metres(xr.d - d)}, no light</span>` : ''}<span class="dim">Mile ${(d / MI).toFixed(1)} of ${(T / MI).toFixed(1)}</span>`;
 }
 function drawMe() {
   if (!me) return; const [x, y] = toXY(me.la, me.lo), X = sx(x), Y = sy(y), blue = '#1a73e8', a = Math.min(400, me.acc * scale);
@@ -568,7 +571,7 @@ view.addEventListener('click', e => { const a = e.target.closest('[data-pic]'); 
 const picSeen = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting && !e.target.dataset.on && R()) photos(R()); }, { root: $('#sheet'), rootMargin: '200px' });
 new MutationObserver(() => { picSeen.disconnect(); const el = $('#webpics'); if (el && !el.dataset.on) picSeen.observe(el); const r = screen === 'detail' && R(); if (r && pinsOf !== r) { pins = []; pinsOf = r; findPics(r, job => { setPins(r, job); thumbs(r, job); }); } else if (r && $('#rtpics') && !$('#rtpics').childElementCount && picJobs.get(r)) thumbs(r, picJobs.get(r)); follow(); }).observe(view, { childList: true });
 // ---- saved items live in this browser only, so they can be carried to another device as a file
-async function backup() { const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
+async function backup() { await lineAll(); const o = { app: 'Good Loops', v: 1, saved: {} }; for (const c of COLS) o.saved[c] = saved[c]; try { await dl.save({ filename: 'good-loops-saved.json', data: JSON.stringify(o) }); } catch { tip('Couldn’t make the file here.'); } }
 function restore() { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try { const o = JSON.parse(await i.files[0].text()); if (o.app !== 'Good Loops') throw 0; let n = 0; for (const c of COLS) for (const [id, v] of Object.entries(o.saved?.[c] || {})) { if (!/^[\w-]+$/.test(id) || !v || typeof v !== 'object') continue; if (!(id in saved[c])) n++; saved[c][id] = v; LS.set(c, saved[c]); } render(); draw(); tip(n ? `Added ${n} saved item${n === 1 ? '' : 's'}.` : 'Nothing new in that file.'); } catch { tip('That isn’t a Good Loops file.'); } }; i.click(); }
 view.addEventListener('click', e => { const a = e.target.closest('button')?.dataset.w; if (a === 'backup') backup(); if (a === 'restore') restore(); });
 if (LS.get('style', '')) setTimeout(() => setStyle(LS.get('style', ''), true), 1500);
@@ -597,12 +600,12 @@ async function mapAt(la, lo) {
   return maps.filter(m => fits(m, la, lo) && ((m.v || 1) >= MV || !navigator.onLine || usedMap(m.id))).sort((a, b) => b.t - a.t)[0]?.id;
 }
 const showMaking = (p, t) => { if (!making) return; const el = $('#mk'); if (el) { el.querySelector('.num').textContent = Math.round(p * 100) + '%'; el.querySelector('i b').style.width = p * 100 + '%'; el.querySelector('span').textContent = t; } };
-function makeMap(la, lo, name) {
+function makeMap(la, lo, name, least = 0) {
   // The map server only sees this area's rounded centre, never the exact spot.
-  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
+  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
-    const w = new Worker('builder.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) };
+    const w = new Worker('builder.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
@@ -618,32 +621,34 @@ function makeMap(la, lo, name) {
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
 async function arrive(la, lo, name, auto) { // put the start here, fetching a map if there isn't one
-  const tok = ++going, was = opening; S.auto = !!auto; opening = false;
+  const tok = ++going, was = opening; S.auto = !!auto; opening = false; placeWait();
   try {
     let id = await mapAt(la, lo); if (tok !== going) return false; id ||= await makeMap(la, lo, auto ? 'around you' : name); if (tok !== going) return false;
     if (id !== S.region || !G) await load(id); const [x, y] = toXY(la, lo); let b = 1e9; for (let i = 0; i < G.nodes.x.length; i++) { const d = Math.hypot(G.nodes.x[i] / 2 - x, G.nodes.y[i] / 2 - y); if (d < b) b = d; }
     off = [x, y]; zoom(Math.max(scale, .09)); setStart(x, y, name); if (b > 500) tip(`The nearest mapped street is ${metres(b)} away.`); return true;
   } catch (e) { if (tok !== going) return false; opening = was; const t = mapErr(e); if (!G) { await load(BUILT[S.region] ? S.region : 'kingston'); } else render(); if (t) tip(t, 'Try again', () => { tip(''); arrive(la, lo, name, auto); }, true); return false; }
+  finally { placeDone(); }
 }
 const locate = ms => new Promise((ok, no) => navigator.geolocation ? navigator.geolocation.getCurrentPosition(p => ok(p.coords), no, { enableHighAccuracy: true, maximumAge: 3000, timeout: ms }) : no({ code: 0 }));
 async function nearMe() {
-  const tok = ++going; tip('Finding you…', '', null, true);
+  const tok = ++going; tip('Finding you…', '', null, true); placeWait();
   try { const c = await locate(15000); if (tok !== going) return; tip(''); me = { la: c.latitude, lo: c.longitude, acc: c.accuracy, h: null }; await arrive(me.la, me.lo, 'your location', true); }
   catch (e) { if (tok === going) tip(e.code === 1 ? 'Location is off for this site. Turn it on in your browser settings, or search for a place.' : 'Couldn’t find you. Try again, or search for a place.'); }
+  finally { placeDone(); }
 }
 // Opening the app asks where to run. Nothing is located or downloaded until you choose.
 async function boot() {
   const m = REG[S.region]; if (m.dyn) try { have[S.region] = await getMap(S.region); } catch { maps = maps.filter(z => z.id !== S.region); LS.set('maps', maps); S.region = 'kingston'; S.start = null; }
-  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; await load(S.region);
+  if (S.startName === 'your location') S.startName = 'your last spot'; S.auto = false; const q = linkIn(); if (!q) placeOld = LS.get('place', null); await load(S.region); if (q) openRoute(q);
 }
 function openView() {
-  const P = Object.entries(saved.places).filter(([, p]) => REG[p.region]);
+  const P = Object.entries(saved.places).filter(([, p]) => REG[p.region] || p.la != null);
   view.innerHTML = `<div class="row sp"><h1>Where to?</h1><button class="txt" data-w="trip" style="margin-inline-start:auto">Plan a trip</button><button class="txt" data-a="saved">Saved</button></div>
   <button class="go" data-w="here">Near me</button><button class="alt" data-w="else" style="width:100%;margin-top:10px">Search a town or address</button>
   ${P.length ? `<label>Your places</label><div class="chips">${P.map(([id, p]) => `<button data-w="spot" data-id="${esc(id)}">${esc(p.n)}</button>`).join('')}</div>` : ''}
   <label>On this phone</label><div class="chips">${[...maps].sort((a, b) => b.t - a.t).map(z => z.id).concat(Object.keys(BUILT)).sort((a, b) => (b === S.region) - (a === S.region)).map(k => `<button data-w="town" data-id="${k}">${esc(REG[k].n)}</button>`).join('')}</div>`;
 }
-async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
+async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
 async function enough() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
@@ -728,8 +733,8 @@ const SECS = {
   trail: ['On the ground', ground],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
-  dirs: ['Directions', r => `${spokenRow(r)}<h2>Turns</h2><ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
-  more: ['More', (r, la, lo) => `<label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">Save</button><button class="alt" data-a="rev">Reverse it</button></div>${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
+  dirs: ['Directions', r => `${voiceRow()}${spokenRow(r)}<h2>Turns</h2><ol class="list">${r.turns.map(q => `<li>Mile ${(q.d / MI).toFixed(1)}: ${q.dir}${q.dir === 'Turn around' ? '' : ' onto ' + esc(q.on)}</li>`).join('') || '<li class="dim">None.</li>'}</ol><h2>Mile by mile</h2>${mileList(r)}`],
+  more: ['More', (r, la, lo) => `<label for="nm">Name</label><input class="in" id="nm" value="${esc(r.name || '')}" placeholder="${esc(label(r, sel))}"><label for="nt">Notes</label><input class="in" id="nt" value="${esc(r.note || '')}" placeholder="Great at 7am"><div class="row" style="margin-top:10px"><button class="alt" data-a="save">Save</button><button class="alt" data-a="rev">Reverse it</button><button class="alt" data-w="rlink">Send a link</button></div>${corosRow()}${r.trail > .3 && guide(r.trailName) ? `<h2>Parking</h2><p>${esc(guide(r.trailName).park)}</p>` : ''}<h2>Ratings</h2><div class="bars">${rate(r).map(([n, v]) => `<div><span>${n}</span><i><b style="width:${v * 10}%"></b></i><em>${v}/10</em></div>`).join('')}</div><p><a href="https://www.strava.com/maps/global-heatmap?sport=Run#13/${la.toFixed(5)}/${lo.toFixed(5)}">Runners on Strava’s heat map</a></p>`]
 };
 function detail() {
   const r = R(), sheet = $('#sheet'), app = $('#app'), T = r.cum.at(-1), [la, lo] = ll(...r.P[0]), inner = pop || SECS[sec];
@@ -740,7 +745,7 @@ function detail() {
   else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="txt" data-sec="">Back</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
   else {
     const k = r.wk, tg = tags(r);
-    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="txt" data-a="${r.id ? 'saved' : 'results'}">Back</button></div>
+    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel))}</h1><button class="txt" data-a="${placeFrom(r)}">Back</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi ${r.ob ? 'out and back' : r.laps > 1 ? `in ${r.laps} laps` : 'loop'}, ${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   <p class="gist">${gistLine(r, true)}</p>
@@ -1061,16 +1066,16 @@ const favs = w => { const t = norm(w.text); return (M.parkNames || []).filter(p 
 const inPark = ([x, y]) => (M.parkNames || []).filter(p => !p[4] && Math.hypot(p[1] - x, p[2] - y) < Math.sqrt(p[3] / Math.PI) * 1.3).sort((a, b) => b[3] - a[3])[0]?.[0] || '';
 async function workFind(w, track) {
   if (busy) return; const was = S.miles; icu.cur = w; icu.msg = ''; icu.far = null; S.drive = false; S.miles = Math.max(2, Math.min(20, w.long ? w.miles : Math.max(w.miles, w.warm / MI * 3.4))); let ok = false; try { ok = await enough(); } finally { S.miles = was; keep(); } if (!ok) return;
-  screen = 'work'; busy = true; workView(); const when = new Date(w.date), good = !isNaN(when) && /T\d\d:/.test(w.date) && !/T00:00/.test(w.date), s = good ? sun(when) : null, night = s ? when < s.rise || new Date(+when + w.miles * S.pace * 6e4) > s.set : S.night;
+  screen = 'work'; busy = true; const tok = ++hintTok; workView(); const when = new Date(w.date), good = !isNaN(when) && /T\d\d:/.test(w.date) && !/T00:00/.test(w.date), s = good ? sun(when) : null, night = s ? when < s.rise || new Date(+when + w.miles * S.pace * 6e4) > s.set : S.night;
   const spots = (M.trails || []).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 6 && z.m <= Math.max(30, S.mins)).sort((a, b) => a.m - b.m).slice(0, 12), home = S.region, near = track ? tracksNear(w) : [];
   if (track && !near.some(t => t.ok)) { busy = false; icu.far = near[0] || null; icu.msg = near[0] ? `${icu.track == null ? 'The nearest track is' : 'That track is'} ${(near[0].d / MI).toFixed(1)} mi away (${near[0].t[0]}). That’s farther than your warmup.` : 'No track with a known lap length on this map.'; return go('work'); }
   try {
     const o = { ...prefs(), miles: w.miles, night, include: [], area: null, end: null };
     const r = await ask(...(w.kind === 'hilly' ? ['loops', { o: { ...o, miles: Math.max(2, w.miles), hills: 'hilly' } }] : ['workout', { o: { ...o, kind: w.kind, long: w.long, n: w.n, rep: w.rep, rec: w.rec, span: w.span, warm: w.warm, cool: w.cool, grade: w.grade, lap: w.lap, early: good && when.getHours() < 7, fav: favs(w), spots, ...(track ? { tracks: near.filter(t => t.ok).slice(0, 4).map(t => ({ i: t.i, n: t.t[0], v: t.t.v, e: t.t.e, lap: t.t[4].lap })) } : {}) } }]));
-    busy = false; if (S.region !== home) return; if (r.error) { icu.msg = r.error; return go('work'); }
+    if (tok !== hintTok) return; busy = false; if (S.region !== home) return; if (r.error) { icu.msg = r.error; return go('work'); }
     routes = r.routes.map(q => { q = take(q, q); if (q.wk?.ring && q.wk.name && !/loop/i.test(q.wk.name)) q.wk.name += ' loop'; if (q.wk) { q.wk.w = w; q.wk.night = night; const p = q.wk.kind === 'track' ? '' : inPark(q.wk.at), n = q.wk.name.replace(/^The /, ''); q.lapName = q.wk.long && !q.wk.ring ? (n ? 'Fast on ' + n : 'Fast stretch' + (p ? ' in ' + p : '')) : n || (w.kind === 'hill' ? 'Hill' : q.wk.laps ? 'Path loop' : 'Path') + (p ? ' in ' + p : ''); q.note = asks(w); } return q; });
     lost = r.lost || []; hint = []; hintTok++; searched = `${w.name}, from ${S.startName}`; sel = 0; undo = []; go('results'); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
-  } catch { busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
+  } catch { if (tok !== hintTok) return; busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
 }
 const people = (w, early) => { const c = w.crowd - (early ? .25 : 0); return c < .15 ? 'Few' : c < .6 ? 'Some' : 'Busy'; };
 const early = w => +w.date.slice(11, 13) > 0 && +w.date.slice(11, 13) < 7;
@@ -1543,6 +1548,158 @@ const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class=
 view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
+// ---- website only: saved routes keep their line as places on the earth, so they open on any phone. The street numbers
+// in `E` only fit the map they came from; on another map the line is traced onto its streets (match.js).
+const enc5 = L => { let o = '', a = 0, b = 0; const put = v => { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { o += String.fromCharCode((32 | v & 31) + 63); v >>= 5; } o += String.fromCharCode(v + 63); }; for (const p of L) { const y = Math.round(p[0] * 1e5), x = Math.round(p[1] * 1e5); put(y - a); put(x - b); a = y; b = x; } return o; };
+function dec5(s) { const o = []; let i = 0, a = 0, b = 0; const get = () => { let r = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; if (!(c >= 0) || k > 30) throw new Error('line'); r |= (c & 31) << k; k += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { a += get(); b += get(); o.push([a / 1e5, b / 1e5]); } return o; }
+const lineOf = r => enc5(r.P.map(p => ll(...p))), lineSave = r => ({ line: lineOf(r), town: REG[S.region].n });
+// The line of a saved route from its street numbers, or null when they don't fit this map.
+function chainOf(g, m, E, s) {
+  const n = g.nodes, e = g.edges, o = [], put = (x, y) => o.push([y / m.origin[3] + m.origin[1], x / m.origin[2] + m.origin[0]]); let v = s; if (!E?.length || n.x[s] == null) return null; put(n.x[s] / 2, n.y[s] / 2);
+  for (const i of E) { if (e.a[i] !== v && e.b[i] !== v) return null; const fwd = e.a[i] === v, P = []; let x = n.x[e.a[i]] / 2, y = n.y[e.a[i]] / 2; for (let j = 0, q = e.g[i] || []; j < q.length; j += 2) P.push([x += q[j] / 2, y += q[j + 1] / 2]); if (!fwd) P.reverse(); v = fwd ? e.b[i] : e.a[i]; P.push([n.x[v] / 2, n.y[v] / 2]); P.forEach(p => put(...p)); }
+  return o;
+}
+// Routes and places saved before this had no line or position. Add them while the map they fit is at hand.
+function lineFill(id, g = G, m = M) {
+  for (const [k, r] of Object.entries(saved.routes)) if (!r.line && (r.region || 'brooklyn') === id) { try { const L = chainOf(g, m, JSON.parse(r.E), r.s); if (L) store.put('routes', k, { ...r, line: enc5(L), town: REG[id].n }); } catch {} }
+  for (const [k, p] of Object.entries(saved.places)) if (p.la == null && p.region === id) store.put('places', k, { ...p, la: p.y / m.origin[3] + m.origin[1], lo: p.x / m.origin[2] + m.origin[0] });
+}
+async function lineAll() { const ids = new Set([...Object.values(saved.routes).filter(r => !r.line).map(r => r.region || 'brooklyn'), ...Object.values(saved.places).filter(p => p.la == null).map(p => p.region)]); for (const id of ids) { const r = REG[id]; if (!r) continue; try { lineFill(id, ...(have[id] || (r.dyn ? await getMap(id) : await Promise.all([r.g, r.m].map(f => fetch(f).then(q => q.json())))))); } catch {} } }
+const gapTo = (P, x, y) => { let b = 1e9; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], dx = P[i][0] - ax, dy = P[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); b = Math.min(b, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return b; };
+// The share of line A that lies more than 30 m from line B.
+const strayed = (A, B) => { let off = 0, all = 0; for (let i = 1; i < A.length; i++) { const l = Math.hypot(A[i][0] - A[i - 1][0], A[i][1] - A[i - 1][1]); all += l; if (gapTo(B, (A[i][0] + A[i - 1][0]) / 2, (A[i][1] + A[i - 1][1]) / 2) > 30) off += l; } return off / (all || 1); };
+const away = (r, X) => Math.max(strayed(X, r.P), strayed(r.P, X));
+// A map on this phone that holds the whole line, or a new one.
+async function mapForLine(L, name, skip) {
+  const [la, lo] = L[0], k = 111132, wide = c => Math.max(...L.map(p => Math.max(Math.abs(p[0] - c[0]) * k, Math.abs(p[1] - c[1]) * k * Math.cos(c[0] * Math.PI / 180))));
+  for (const [id, b] of Object.entries(BUILT)) if (id !== skip && L.every(p => p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3])) try { const r = REG[id]; have[id] ||= await Promise.all([r.g, r.m].map(f => fetch(f).then(q => { if (!q.ok) throw 0; return q.json(); }))); if (covers(...have[id], la, lo)) return id; } catch {}
+  const got = maps.filter(m => m.id !== skip && wide(m.at) + 100 <= m.half).sort((a, b) => b.t - a.t)[0]; return got ? got.id : makeMap(la, lo, name, wide(roundAt(la, lo)) + 600);
+}
+// A saved record ({ E, s, line, region, laps }) as a described route on the map that is loaded now, or null when it doesn't fit.
+async function fitRoute(q) {
+  const X = q.line ? dec5(q.line).map(p => toXY(...p)) : null; let E = null, r = null;
+  if ((q.region || 'brooklyn') === S.region) { try { E = JSON.parse(q.E); } catch {} if (E && chainOf(G, M, E, q.s)) r = await ask('describe', { E, s: q.s, laps: q.laps, o: prefs() }); if (r && (!X || away(r, X) <= .03)) return r; }
+  if (!X) return null; r = await ask('match', { P: X, laps: q.laps, o: prefs() }); if (!r) return null; const gap = away(r, X); return gap > (BUILT[S.region] ? .12 : .25) ? null : Object.assign(r, { traced: true, gap });
+}
+async function openRoute(q, id) {
+  const tok = ++going; placeWait();
+  try {
+    const own = q.region || !q.line ? q.region || 'brooklyn' : null, L = q.line ? dec5(q.line) : null; let r = null, skip = null;
+    if (REG[own]) { if (own !== S.region) await load(own); r = await fitRoute(q); if (!r) skip = own; }
+    for (let n = 0; !r && L && n < 2; n++) {
+      const to = await mapForLine(L, q.name, skip); if (tok !== going) return; const mine = to === S.region || !!S.per[to]?.start; if (to !== S.region) await load(to); r = await fitRoute(q); skip = to;
+      if (r && !mine) { S.start = [...r.P[0]]; S.startName = 'the start of ' + q.name; keep(); }
+    }
+    if (tok !== going) return; if (!r) throw new Error('nofit');
+    const { traced, gap } = r, z = { name: q.name, note: q.note, id, laps: q.laps, pick: q.pick, fin: q.fin && traced ? { ...q.fin, x: r.P.at(-1)[0], y: r.P.at(-1)[1] } : q.fin }; r = take(r, z); if (z.fin) r.fin = z.fin;
+    if (q.wk) { const f = traced ? r.cum.at(-1) / cumul(L.map(p => toXY(...p))).at(-1) : 1; r.wk = { ...q.wk, d0: q.wk.d0 * f, d1: q.wk.d1 * f, way: q.wk.way * f, home: q.wk.home * f }; }
+    if (traced && id) store.put('routes', id, { ...q, E: JSON.stringify(r.E), s: r.s, region: S.region, map: M.date, ...(z.fin ? { fin: z.fin } : {}), ...(r.wk ? { wk: r.wk } : {}) });
+    routes = [r]; sel = 0; undo = []; lost = []; hint = []; searched = ''; opening = false; go('detail'); requestAnimationFrame(() => fit(R().P)); tip(gap > .03 ? 'The map here differs a little from where this was saved, so check the line.' : '');
+  } catch (e) { if (tok !== going) return; const t = e.message === 'nofit' ? (q.line ? 'That route doesn’t fit the map here.' : 'That route needs the map it was saved on. Open it there once, then copy it over again.') : mapErr(e); render(); if (t) tip(t); }
+  finally { placeDone(); }
+}
+// ---- a link that holds the route itself. The part after # never leaves the phone when the link is opened.
+const thin = (P, t = 3) => { if (P.length < 3) return P; const keepP = new Uint8Array(P.length); keepP[0] = keepP[P.length - 1] = 1; const S2 = [[0, P.length - 1]]; while (S2.length) { const [a, b] = S2.pop(); let m = 0, k = -1; for (let i = a + 1; i < b; i++) { const d = gapTo([P[a], P[b]], ...P[i]); if (d > m) { m = d; k = i; } } if (m > t) { keepP[k] = 1; S2.push([a, k], [k, b]); } } return P.filter((_, i) => keepP[i]); };
+const linkOf = (line, name, laps) => { const L = dec5(line), k = 111132, kx = k * Math.cos(L[0][0] * Math.PI / 180), T = thin(L.map(p => [p[1] * kx, p[0] * k])).map(p => [p[1] / k, p[0] / kx]), b = new TextEncoder().encode(JSON.stringify([1, name.slice(0, 80), enc5(T), laps || 1])); return location.href.split('#')[0] + '#r=' + btoa(String.fromCharCode(...b)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+function linkIn() {
+  const m = /^#r=([\w-]{10,60000})$/.exec(location.hash); if (!m) return null; history.replaceState(history.state, '', location.href.split('#')[0]);
+  try { const [v, name, line, laps] = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))), L = dec5(String(line)); if (v !== 1 || L.length < 2 || L.length > 9000 || L.some(p => Math.abs(p[0]) > 85 || Math.abs(p[1]) > 180)) throw 0; return { name: String(name).slice(0, 80) || 'Shared route', line: String(line), laps: Math.max(1, Math.min(60, laps | 0)) }; } catch { setTimeout(() => tip('That route link is incomplete. Ask for it again.'), 500); return null; }
+}
+addEventListener('hashchange', () => { const q = G && linkIn(); if (q) openRoute(q); });
+async function sendLink(line, name, laps) { const url = linkOf(line, name, laps); if (matchMedia('(pointer:coarse)').matches && navigator.share) { try { await navigator.share({ url }); return; } catch (e) { if (e.name === 'AbortError') return; } } try { await navigator.clipboard.writeText(url); tip('Link copied. It opens this route on any device.'); } catch { tip('Couldn’t copy the link here.'); } }
+view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'rlink') { const r = R(); sendLink(lineOf(r), r.name || label(r, sel), r.laps); } if (d?.w === 'slink') { const q = saved.routes[d.id]; if (q?.line) sendLink(q.line, q.name, q.laps); else lineAll().then(() => { const z = saved.routes[d.id]; z?.line ? sendLink(z.line, z.name, z.laps) : tip('Open this route once first, then send it.'); }); } });
+// ---- Send to COROS on an iPhone: a download, or the share list for phones set up to pass files on from there
+const iPhone = /iPhone|iPad/.test(navigator.userAgent) || /Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
+const corosRow = () => iPhone ? `<label>Send to COROS with</label><div class="seg">${[['', 'Download'], ['share', 'Share list']].map(([k, t]) => `<button data-w="coros" data-v="${k}" aria-pressed="${LS.get('coros', '') === k}">${t}</button>`).join('')}</div>` : '';
+view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (d?.w === 'coros') { LS.set('coros', d.v); view.querySelectorAll('[data-w=coros]').forEach(b => b.setAttribute('aria-pressed', b === e.target.closest('button'))); } });
+// ---- website only: spoken turns while following a route. Off until you turn it on, then remembered. Works only while the page is open and the screen is on.
+const canSay = 'speechSynthesis' in window; let voice = canSay && LS.get('voice', false), said = null, offSaid = 0, offCount = 0;
+function say(t) { if (!voice) return; try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-US'; say.now = u; speechSynthesis.resume(); speechSynthesis.speak(u); } catch {} } // say.now keeps the phrase from being dropped halfway
+const sayFeet = m => { const f = m * 3.281; return (f > 100 ? Math.round(f / 50) * 50 : Math.max(20, Math.round(f / 10) * 10)) + ' feet'; };
+const sayTurn = (q, on) => q.dir === 'Turn around' ? 'turn around' : `turn ${q.dir.toLowerCase()}${on ? ' onto ' + q.on : ''}`;
+function voiceBtn() { const b = $('#say'); b.hidden = !canSay; b.setAttribute('aria-pressed', !!voice); b.setAttribute('aria-label', voice ? 'Turn the voice off' : 'Speak the turns'); }
+function voiceSet(on) { voice = on; LS.set('voice', on); if (on) say('Voice on.'); else { try { speechSynthesis.cancel(); } catch {} } voiceBtn(); }
+// Phones only let a page speak after a tap has made it speak once, so starting to follow says a word.
+function voiceStart() { said = null; if (voice) say('Finding you.'); }
+// d is how far along the route you are, or null when you are off it.
+function voiceAt(r, d) {
+  if (!voice) return; if (said?.r !== r) { said = { r, did: new Set() }; offCount = 0; offSaid = 0; if (d != null) say(`Following ${label(r, sel)}.`); } const did = said.did, once = (k, t) => { if (!did.has(k)) { did.add(k); say(t); } };
+  if (d == null) { if (offCount < 3 && Date.now() - offSaid > 60000) { offSaid = Date.now(); offCount++; say('You’re off the route.'); } return; }
+  if (offCount) { offCount = 0; offSaid = 0; say('Back on the route.'); }
+  const T = r.cum.at(-1), v = me.v > .8 ? Math.min(6, me.v) : 3, lead = Math.max(50, Math.min(100, v * 20)), now = Math.max(18, v * 6), i = r.turns.findIndex(q => q.d > d + 4 && q.d < T);
+  const z = r.xings.find(z => !z.light && z.d > d && z.d - d < lead + 20); if (z) once('x' + Math.round(z.d), `Busy crossing ahead, ${/^unnamed/i.test(z.name || 'unnamed') ? '' : z.name + ', '}no light.`);
+  if (i >= 0) { const q = r.turns[i], g = q.d - d, n = r.turns[i + 1], then = n && n.d - q.d < 50 ? `, then ${sayTurn(n)}` : '';
+    if (g <= now) { if (!did.has('n' + i)) { const known = did.has('a' + i); did.add('a' + i); once('n' + i, cap(sayTurn(q, !known)) + (known ? '' : then) + '.'); } } else if (g <= lead) once('a' + i, `In ${sayFeet(g)}, ${sayTurn(q, true)}${then}.`); }
+  if (d > T * .5) said.half = true; if (said.half && T - d < 25) once('end', `You’re done. ${r.miles.toFixed(1)} miles.`);
+}
+$('#say').onclick = () => voiceSet(!voice); voiceBtn();
+const voiceRow = () => canSay ? `<button class="alt" data-w="say" style="width:100%">${voice && meWatch != null ? 'Stop speaking turns' : 'Speak turns as you run'}</button><p class="dim">Keep this page open with the screen on.</p>` : '';
+view.addEventListener('click', e => { if (e.target.closest('button')?.dataset.w !== 'say') return; if (voice && meWatch != null) { voiceSet(false); return render(); } voiceSet(true); sec = ''; render(); if (meWatch == null) startMe(); });
+// ---- website only: the phone's back button goes back one screen, and reopening returns to the route you had open.
+// `path` mirrors the browser's own history, one entry per screen. Every change of screen ends in placeSync, which adds an
+// entry for a new screen, or steps back when the screen is one you came through. An entry is added at the tap, as a
+// "wait" that becomes the results later, because Safari's back button skips entries that no tap made.
+const PLACE_FOR = 12 * 36e5; // how long a route is remembered after you leave
+let path = [], pathAt = 0, pathTok = uid(), pathMove = false, pathSelf = false, pathOwed = 0, pathLater = 0, waits = 0, waitCut = false, placeOld = null, placeT = 0;
+const placeKey = () => waits > 0 && !waitCut || making || busy ? 'wait' : (opening && screen === 'plan' ? 'open' : screen + (screen !== 'detail' ? '' : edit ? '|edit' : pop ? '|pop' : sec ? '|' + sec : '')) + ($('#sv').hidden ? '' : '|photo');
+const placeSnap = () => ({ screen, sec, sel, opening, routes, undo, lost, hint, searched, region: S.region });
+const placeState = i => ({ tok: pathTok, i });
+function placeWait() { waits++; placeSync(); }
+function placeDone() { waits = Math.max(0, waits - 1); if (!waits) waitCut = false; placeSync(); }
+// Entries for a reopened route are added at the first tap, for the same reason.
+function placeOwed() { while (pathOwed) { history.pushState(placeState(path.length - pathOwed), ''); pathOwed--; } }
+function placeSync() {
+  if (!path.length || pathMove || pathSelf) return; clearTimeout(pathLater); const k = placeKey(), cur = path[pathAt], j = path.slice(0, pathAt).findLastIndex(p => p.k === k);
+  if (k === cur.k) { cur.s = placeSnap(); return placeKeep(); }
+  if (cur.k === 'wait' && j >= 0) { pathLater = setTimeout(() => { if (path[pathAt].k === 'wait' && placeKey() === k) placeJump(j); }, 300); return; } // it may be about to wait again
+  if (cur.k !== 'wait' && j >= 0 && k !== 'wait') return placeJump(j);
+  placeOwed(); if (cur.k === 'wait') { path[pathAt] = { k, s: placeSnap() }; path.length = pathAt + 1; history.replaceState(placeState(pathAt), ''); }
+  else { path.length = pathAt + 1; path.push({ k, s: placeSnap() }); history.pushState(placeState(++pathAt), ''); }
+  placeKeep();
+}
+function placeJump(j) { placeOwed(); const n = j - pathAt; pathAt = j; path[j] = { k: path[j].k, s: placeSnap() }; pathSelf = true; history.go(n); placeKeep(); }
+addEventListener('popstate', async e => {
+  if (!path.length) return; if (pathSelf) { pathSelf = false; return placeSync(); } clearTimeout(pathLater);
+  if (path[pathAt].k === 'wait') { waitCut = waits > 0; going++; hintTok++; busy = false; trip.busy = ''; making?.stop(); tip(''); }
+  const i = e.state?.tok === pathTok ? e.state.i : -1; if (!path[i]) { path = [{ k: 'open', s: { ...placeSnap(), screen: 'plan', opening: true } }]; pathAt = 0; history.replaceState(placeState(0), ''); } else pathAt = i;
+  await placeShow(path[pathAt].s); placeSync();
+});
+async function placeShow(s) {
+  pathMove = true; const was = screen, step = sec === 'work'; try {
+    if (!$('#sv').hidden) { $('#sv').hidden = true; $('#sv').innerHTML = ''; } if (xsel) xcard(null); if (mode || edit) setMode(''); pop = null; edit = false;
+    if (s.region !== S.region && REG[s.region]) await load(s.region);
+    ({ screen, sel, opening, lost, hint, searched } = s); routes = s.routes; undo = s.undo; if ((screen === 'results' || screen === 'detail') && !R()) { screen = 'plan'; opening = !S.start; }
+    sec = screen === 'detail' ? s.sec : ''; $('#sheet').classList.remove('min'); render(); if (sec === 'work') stepShow(); $('#sheet').scrollTop = 0; draw();
+    if (was !== screen || step) requestAnimationFrame(() => { size(); if (screen === 'detail') fit(R().P); else if (screen === 'results') fit(routes.flatMap(q => q.P)); });
+  } finally { pathMove = false; }
+}
+// What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.
+const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts']);
+function placeKeep() { clearTimeout(placeT); placeT = setTimeout(placeWrite, 400); }
+function placeWrite() {
+  clearTimeout(placeT); placeT = 0; if (!path.length) return; const c = path[pathAt]; if (c.k === 'wait') return;
+  if ((screen !== 'results' && screen !== 'detail') || !R()) { try { localStorage.removeItem('gl:place'); } catch {} return; }
+  const light = path.slice(0, pathAt + 1).map(({ k, s }) => ({ k, s: { screen: s.screen, sec: s.sec, sel: s.sel, opening: s.opening, own: s.routes === routes } }));
+  try { localStorage.setItem('gl:place', JSON.stringify({ t: Date.now(), tok: pathTok, region: S.region, n: G.edges.a.length, sel, routes, lost, searched, hint: hint || [], path: light }, (k, v) => PLACE_SKIP.has(k) ? undefined : v)); } catch {}
+}
+addEventListener('pagehide', placeWrite); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') placeWrite(); });
+// Called once, when the first map is ready. True when it put a route back on the screen.
+function placeBack() {
+  if (path.length) return false; history.scrollRestoration = 'manual'; const p = placeOld; placeOld = null;
+  const fresh = () => { path = [{ k: 'open', s: placeSnap() }]; pathAt = 0; history.replaceState(placeState(0), ''); return false; };
+  if (!p || p.region !== S.region || p.n !== G.edges.a.length || !(Date.now() - p.t < PLACE_FOR)) return fresh();
+  try {
+    routes = p.routes; for (const r of routes) r.cum = cumul(r.P); lost = p.lost; searched = p.searched; hint = p.hint; undo = []; sel = p.sel; const last = p.path.at(-1), same = history.state?.tok === p.tok && history.state.i < p.path.length;
+    // Same tab reloaded: its history is still there, so entries keep their numbers. Otherwise the way back is laid again.
+    const L = p.path.map(({ k, s }) => ({ k: k.replace(/\|(photo|pop|edit)/g, ''), s: { ...placeSnap(), ...s, ...(s.own || !/^(results|detail)$/.test(s.screen) ? {} : { screen: 'plan', opening: true }) } })).filter((z, i, a) => same || !i || z.k !== 'wait' && z.k !== a[i - 1].k);
+    path = L; pathAt = L.length - 1; if (same) { pathTok = p.tok; const d = pathAt - history.state.i; if (d > 0) { path.splice(history.state.i, d); pathAt = history.state.i; } } else { history.replaceState(placeState(0), ''); pathOwed = pathAt; }
+    screen = last.s.screen; opening = false; sec = screen === 'detail' && SECS[last.s.sec] ? last.s.sec : ''; render(); if (sec === 'work') stepShow(); requestAnimationFrame(() => { size(); fit(screen === 'detail' ? R().P : routes.flatMap(q => q.P)); }); return true;
+  } catch { path = []; routes = []; sel = -1; sec = ''; screen = 'plan'; opening = true; pathOwed = 0; return fresh(); }
+}
+// The route screen's own Back: to the list it came from.
+function placeFrom(r) { const L = path.slice(0, pathAt + 1).map(p => p.k), a = L.lastIndexOf('saved'), b = L.lastIndexOf('results'); return a > b || b < 0 && r.id ? 'saved' : b >= 0 ? 'results' : 'plan'; }
+addEventListener('click', placeOwed, true);
+new MutationObserver(placeSync).observe(view, { childList: true }); new MutationObserver(placeSync).observe($('#sv'), { attributes: true, attributeFilter: ['hidden'] });
 // ---- start
 (async () => {
   try {

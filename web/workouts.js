@@ -84,16 +84,16 @@ const favs = w => { const t = norm(w.text); return (M.parkNames || []).filter(p 
 const inPark = ([x, y]) => (M.parkNames || []).filter(p => !p[4] && Math.hypot(p[1] - x, p[2] - y) < Math.sqrt(p[3] / Math.PI) * 1.3).sort((a, b) => b[3] - a[3])[0]?.[0] || '';
 async function workFind(w, track) {
   if (busy) return; const was = S.miles; icu.cur = w; icu.msg = ''; icu.far = null; S.drive = false; S.miles = Math.max(2, Math.min(20, w.long ? w.miles : Math.max(w.miles, w.warm / MI * 3.4))); let ok = false; try { ok = await enough(); } finally { S.miles = was; keep(); } if (!ok) return;
-  screen = 'work'; busy = true; workView(); const when = new Date(w.date), good = !isNaN(when) && /T\d\d:/.test(w.date) && !/T00:00/.test(w.date), s = good ? sun(when) : null, night = s ? when < s.rise || new Date(+when + w.miles * S.pace * 6e4) > s.set : S.night;
+  screen = 'work'; busy = true; const tok = ++hintTok; workView(); const when = new Date(w.date), good = !isNaN(when) && /T\d\d:/.test(w.date) && !/T00:00/.test(w.date), s = good ? sun(when) : null, night = s ? when < s.rise || new Date(+when + w.miles * S.pace * 6e4) > s.set : S.night;
   const spots = (M.trails || []).flatMap(t => t.starts.map(z => ({ n: z[0], t: t.n, p: [z[1], z[2]], m: mins(z) })).sort((a, b) => a.m - b.m).slice(0, 2)).filter(z => z.m > 6 && z.m <= Math.max(30, S.mins)).sort((a, b) => a.m - b.m).slice(0, 12), home = S.region, near = track ? tracksNear(w) : [];
   if (track && !near.some(t => t.ok)) { busy = false; icu.far = near[0] || null; icu.msg = near[0] ? `${icu.track == null ? 'The nearest track is' : 'That track is'} ${(near[0].d / MI).toFixed(1)} mi away (${near[0].t[0]}). That’s farther than your warmup.` : 'No track with a known lap length on this map.'; return go('work'); }
   try {
     const o = { ...prefs(), miles: w.miles, night, include: [], area: null, end: null };
     const r = await ask(...(w.kind === 'hilly' ? ['loops', { o: { ...o, miles: Math.max(2, w.miles), hills: 'hilly' } }] : ['workout', { o: { ...o, kind: w.kind, long: w.long, n: w.n, rep: w.rep, rec: w.rec, span: w.span, warm: w.warm, cool: w.cool, grade: w.grade, lap: w.lap, early: good && when.getHours() < 7, fav: favs(w), spots, ...(track ? { tracks: near.filter(t => t.ok).slice(0, 4).map(t => ({ i: t.i, n: t.t[0], v: t.t.v, e: t.t.e, lap: t.t[4].lap })) } : {}) } }]));
-    busy = false; if (S.region !== home) return; if (r.error) { icu.msg = r.error; return go('work'); }
+    if (tok !== hintTok) return; busy = false; if (S.region !== home) return; if (r.error) { icu.msg = r.error; return go('work'); }
     routes = r.routes.map(q => { q = take(q, q); if (q.wk?.ring && q.wk.name && !/loop/i.test(q.wk.name)) q.wk.name += ' loop'; if (q.wk) { q.wk.w = w; q.wk.night = night; const p = q.wk.kind === 'track' ? '' : inPark(q.wk.at), n = q.wk.name.replace(/^The /, ''); q.lapName = q.wk.long && !q.wk.ring ? (n ? 'Fast on ' + n : 'Fast stretch' + (p ? ' in ' + p : '')) : n || (w.kind === 'hill' ? 'Hill' : q.wk.laps ? 'Path loop' : 'Path') + (p ? ' in ' + p : ''); q.note = asks(w); } return q; });
     lost = r.lost || []; hint = []; hintTok++; searched = `${w.name}, from ${S.startName}`; sel = 0; undo = []; go('results'); requestAnimationFrame(() => fit(routes.flatMap(q => q.P)));
-  } catch { busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
+  } catch { if (tok !== hintTok) return; busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
 }
 const people = (w, early) => { const c = w.crowd - (early ? .25 : 0); return c < .15 ? 'Few' : c < .6 ? 'Some' : 'Busy'; };
 const early = w => +w.date.slice(11, 13) > 0 && +w.date.slice(11, 13) < 7;
