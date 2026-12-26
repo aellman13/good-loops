@@ -68,7 +68,8 @@ function seen(t) {
   if (!said().length && !crowdN) return t; const v = saidV + '|' + crowdV; if (seenV !== v) { seenV = v; seenM = new WeakMap(); } let o = seenM.get(t); if (o) return o; o = t; const z = trailSaid(t), y = z?.crowd === 1 ? null : z?.say;
   if (y && (y.surf?.length || y.foot || y.hill)) o = { ...t, ...(y.surf?.length ? { s: y.surf.map(k => k === 'gravel' ? 'packed gravel' : k) } : {}), ...(y.foot ? { hard: { smooth: 0, uneven: .25, rough: .6 }[y.foot] } : {}), ...(y.hill ? { ft: { flat: 15, rolling: 45, hilly: 110, steep: 210 }[y.hill] } : {}) }; seenM.set(t, o); return o;
 }
-const saidLine = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z); return `<p class="ranl${z.crowd ? ' crw' : ''}"><span class="${c}">${z.up ? thumb(z.up, 18) : ''} ${t}${z.crowd ? '' : ', ' + runDay(z.t)}</span>${w ? `<span class="dim">${w}</span>` : ''}</p>`; };
+const saidLine = z => { if (!z || z.crowd) return ''; // what other runners said has its own line, crowdLine
+  const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z); return `<p class="ranl${z.crowd ? ' crw' : ''}"><span class="${c}">${z.up ? thumb(z.up, 18) : ''} ${t}${z.crowd ? '' : ', ' + runDay(z.t)}</span>${w ? `<span class="dim">${w}</span>` : ''}</p>`; };
 
 // ---- trails in the list. How much of it turns to mud: grass, dirt, and anything the map doesn't describe.
 const trailSaid = t => saidOf([t.n, t.osm, t.within], [t.la, t.lo]), trailWet = t => wetAt(t.la, t.lo);

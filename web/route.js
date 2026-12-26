@@ -98,7 +98,7 @@ function detail() {
   <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   ${facts(r)}
-  ${ranLine(r) || saidLine(routeSaid(r))}
+  ${ranLine(r) || saidLine(routeSaid(r))}${G ? crowdLine(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : ''}
   ${rideRow(r)}
   <div id="rtpics" class="thumbs">${satTiles(r)}</div>
   ${player(`<button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>`)}

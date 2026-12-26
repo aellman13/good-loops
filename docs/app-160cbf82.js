@@ -850,7 +850,7 @@ function detail() {
   <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">${bi('map')}On the map</button></div>` : ''}
   ${facts(r)}
-  ${ranLine(r) || saidLine(routeSaid(r))}
+  ${ranLine(r) || saidLine(routeSaid(r))}${G ? crowdLine(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : ''}
   ${rideRow(r)}
   <div id="rtpics" class="thumbs">${satTiles(r)}</div>
   ${player(`<button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>`)}
@@ -1893,7 +1893,7 @@ function trailView() {
   const rules = [t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'Lit' : t.lit < .2 ? 'No lights' : 'Partly lit' : '', t.hard > .1 ? `${Math.round(t.hard * 100)}% rocky footing` : '', t.fee === 'yes' ? 'Fee' : t.fee === 'no' ? 'Free' : '', { yes: 'Dogs allowed', leashed: 'Dogs on leash', no: 'No dogs' }[t.dog], t.hours ? 'Hours: ' + t.hours : ''].filter(Boolean);
   const short1 = whole && S.miles > run * 1.3, times = short1 ? Math.round(S.miles / run) : 1, plan1 = !short1 ? `<button class="go" data-w="tplan">Plan ${S.miles} mi here</button>` : times > 1 && times < 5 ? `<button class="alt" data-w="twhole" data-n="${times}">${times === 2 ? 'Twice' : times + ' times'}, ${(run * times).toFixed(1)} mi</button>` : '', all = whole ? `<button class="${short1 ? 'go' : 'alt'}" data-w="twhole">Run it all, ${run.toFixed(1)} mi</button>` : ''; // a trail much shorter than the run you set leads with the whole trail, once or repeated to about your distance
   view.innerHTML = `<div class="rt"><div class="row sp"><h1${t.n.length > 20 ? ' class="long"' : ''}>${esc(t.n)}</h1><button class="alt rate1" data-w="tran">${saved.tfb?.[trailRec(t).id] ? 'Rated' : 'Rate it'}</button><button class="bk" data-w="tback" aria-label="Back">${bi('back')}</button></div>
-  <p class="dim sub">${[t.park ? `${t.mi} mi of trails` : `Whole trail, ${t.mi} mi`, t.within ? 'in ' + esc(t.within) : ''].filter(Boolean).join(', ')}</p>${rateBar(t)}${mudChip(t)}${saidLine(trailSaid(t))}
+  <p class="dim sub">${[t.park ? `${t.mi} mi of trails` : `Whole trail, ${t.mi} mi`, t.within ? 'in ' + esc(t.within) : ''].filter(Boolean).join(', ')}</p>${rateBar(t)}${mudChip(t)}${saidLine(trailSaid(t))}${crowdLine([t.n, t.osm, t.within], [t.la, t.lo])}
   <div class="fx3"><a href="https://www.google.com/maps/dir/?api=1&destination=${at[1]},${at[2]}" target="_blank" rel="noopener"><span>${kmTo(at[1], at[2]) < 1.2 ? 'Near your start' : `${min} min drive`}</span><b>Directions</b></a>${lot ? `<a href="https://www.google.com/maps/search/?api=1&query=${lot[1]},${lot[2]}" target="_blank" rel="noopener"><span>${lot[3] ? 'Parking likely' : 'Parking'}</span><b>${esc(lot[0])}</b></a>` : `<button data-w="tnolot"><span>Parking</span><b>${m.lots ? m.lotErr ? 'Didn’t load' : 'None on the map' : 'Looking…'}</b></button>`}<a href="${esc(url || trailMaps(t))}" target="_blank" rel="noopener"><span>${url ? 'Website' : 'Reviews, photos'}</span><b>${url ? esc(host(url)).replace(/\./g, '<wbr>.') : 'Google Maps'}</b></a></div>
   <div id="tpics" class="thumbs">${trailThumbs(t)}</div>
   ${m.prof ? trailChart(m) : ''}
@@ -2397,7 +2397,8 @@ function seen(t) {
   if (!said().length && !crowdN) return t; const v = saidV + '|' + crowdV; if (seenV !== v) { seenV = v; seenM = new WeakMap(); } let o = seenM.get(t); if (o) return o; o = t; const z = trailSaid(t), y = z?.crowd === 1 ? null : z?.say;
   if (y && (y.surf?.length || y.foot || y.hill)) o = { ...t, ...(y.surf?.length ? { s: y.surf.map(k => k === 'gravel' ? 'packed gravel' : k) } : {}), ...(y.foot ? { hard: { smooth: 0, uneven: .25, rough: .6 }[y.foot] } : {}), ...(y.hill ? { ft: { flat: 15, rolling: 45, hilly: 110, steep: 210 }[y.hill] } : {}) }; seenM.set(t, o); return o;
 }
-const saidLine = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z); return `<p class="ranl${z.crowd ? ' crw' : ''}"><span class="${c}">${z.up ? thumb(z.up, 18) : ''} ${t}${z.crowd ? '' : ', ' + runDay(z.t)}</span>${w ? `<span class="dim">${w}</span>` : ''}</p>`; };
+const saidLine = z => { if (!z || z.crowd) return ''; // what other runners said has its own line, crowdLine
+  const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z); return `<p class="ranl${z.crowd ? ' crw' : ''}"><span class="${c}">${z.up ? thumb(z.up, 18) : ''} ${t}${z.crowd ? '' : ', ' + runDay(z.t)}</span>${w ? `<span class="dim">${w}</span>` : ''}</p>`; };
 
 // ---- trails in the list. How much of it turns to mud: grass, dirt, and anything the map doesn't describe.
 const trailSaid = t => saidOf([t.n, t.osm, t.within], [t.la, t.lo]), trailWet = t => wetAt(t.la, t.lo);
@@ -2512,7 +2513,7 @@ function crowd(K, at) {
     const need = n === 1 ? 1 : Math.max(2, n / 2), most = f => { const c = {}; for (const z of L) for (const v of f(z)) c[v] = (c[v] || 0) + 1; return Object.entries(c).filter(e => e[1] >= need).sort((a, b) => b[1] - a[1]).map(e => e[0]); }, avg = L.reduce((a, z) => a + z.up, 0) / n, say = {}, was = {};
     for (const k of ['foot', 'hill', 'cars', 'ppl']) { const v = most(z => z.say[k] ? [z.say[k]] : [])[0]; if (v) say[k] = v; } const s = most(z => z.say.surf || []); if (s.length) say.surf = s;
     const M = L.map(saidMud), y = M.filter(v => v === 1).length, d = M.filter(v => v === 0).length; if (y && y >= d) say.wet = 'muddy'; else if (d > 1) { say.wet = 'dry'; was.wet = 'muddy'; }
-    o = { crowd: n, all: new Set(L.map(z => z.up)).size === 1, up: avg > .33 ? 1 : avg < -.33 ? -1 : 0, say, was, why: most(z => z.why).filter(k => k !== 'slip' || say.wet !== 'dry'), t: Math.max(...L.map(z => z.day)) * 864e5 + 432e5 };
+    o = { L, crowd: n, all: new Set(L.map(z => z.up)).size === 1, up: avg > .33 ? 1 : avg < -.33 ? -1 : 0, say, was, why: most(z => z.why).filter(k => k !== 'slip' || say.wet !== 'dry'), t: Math.max(...L.map(z => z.day)) * 864e5 + 432e5 };
   }
   crowdMemo.set(id, o); return o;
 }
@@ -2722,6 +2723,34 @@ function litDraw(r) {
   const m = at(r, (l.long[0] + l.long[1]) / 2), t = `☾ Unlit ${mi(l.long[1] - l.long[0])}`; cx.font = '700 12.5px Barlow,sans-serif'; const w = cx.measureText(t).width + 16, X = sx(m[0]) + 12, Y = sy(m[1]) - 11;
   cx.fillStyle = ink; cx.beginPath(); cx.roundRect(X, Y, w, 22, 11); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, X + 8, Y + 11.5);
 }
+// ---- what other runners said about the ground: one line with how many and how lately, and each report with its date on a tap.
+// Only words a runner tapped are shown, never the app's own guess.
+const CWORD = Object.fromEntries([...SMALL, ...NICE, ...ROWS.wet[1], ['uneven', 'Uneven footing'], ['rough', 'Rough footing'], ['close', 'Cars too close'], ['crowded', 'Crowded']]);
+const crowdWords = z => [z.say?.wet, ['uneven', 'rough'].includes(z.say?.foot) && z.say.foot, z.say?.cars === 'close' && 'close', z.say?.ppl === 'crowded' && 'crowded', ...(z.why || [])].filter(k => k && CWORD[k]).filter((k, i, a) => a.indexOf(k) === i);
+const crowdDay = day => { const n = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) - day, d = new Date(day * 864e5 + 432e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', n < 7 ? { weekday: 'short', month: 'short', day: 'numeric' } : n < 300 ? { month: 'short', day: 'numeric' } : { month: 'short', year: 'numeric' }); };
+function crowdLine(names, at) {
+  const c = crowd(names.filter(Boolean).map(tKey), at); if (!c?.L?.length) return ''; const L = [...c.L].sort((a, b) => b.day - a.day), today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), wk = L.filter(z => today - z.day < 7), use = wk.length ? wk : L;
+  const n = {}; for (const z of use) for (const k of crowdWords(z)) n[k] = (n[k] || 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => CWORD[e[0]].toLowerCase()), up = use.reduce((a, z) => a + z.up, 0) / use.length;
+  const who = `${use.length} runner${use.length > 1 ? 's' : ''}${wk.length ? ' this week' : ', last ' + crowdDay(L[0].day).replace(/^[A-Z]/, c => /Today|Yesterday/.test(crowdDay(L[0].day)) ? c.toLowerCase() : 'on ' + c)}`, sum = top.join(', ') || (up > .33 ? 'liked it' : up < -.33 ? 'didn’t like it' : 'it was OK');
+  return `<details class="crw2"><summary><b>${who}:</b> ${sum}<span class="more">${L.length > 1 ? 'See all ' + L.length : 'See it'}</span></summary><ul>${L.slice(0, 12).map(z => `<li><b>${crowdDay(z.day)}</b> · ${z.up > 0 ? 'Great' : z.up < 0 ? 'Bad' : 'OK'}${crowdWords(z).length ? ' · ' + crowdWords(z).map(k => CWORD[k]).join(', ') : ''}</li>`).join('')}</ul><p class="dim">From runners using this app, for the whole trail. No names are kept.</p></details>`;
+}
+// ---- photos that fail. A photo that doesn't load leaves the row. A Street View tile is checked with Google first (its free "is there a photo here" lookup):
+// no photo, no tile; a photo, and the tile says its year. If the lookup isn't switched on for the key, tiles stay as they were.
+view.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.closest('[data-pic]')?.remove(); }, true);
+const svSeen = LS.get('svseen', {}); let svOff = false, svSaveT = 0;
+async function svHas(la, lo) {
+  const k = (+la).toFixed(4) + ',' + (+lo).toFixed(4); if (k in svSeen) return svSeen[k]; if (svOff || !SVKEY || !navigator.onLine) return null;
+  try { const a = await fetch(`https://maps.googleapis.com/maps/api/streetview/metadata?location=${la},${lo}&radius=80&source=outdoor&key=${SVKEY}`, { signal: AbortSignal.timeout(6000) }), j = await a.json();
+    if (j.status === 'OK') svSeen[k] = (j.date || '').slice(0, 4) || 1; else if (j.status === 'ZERO_RESULTS' || j.status === 'NOT_FOUND') svSeen[k] = 0; else { svOff = true; return null; }
+    clearTimeout(svSaveT); svSaveT = setTimeout(() => { const K = Object.keys(svSeen); for (const x of K.slice(0, Math.max(0, K.length - 400))) delete svSeen[x]; LS.set('svseen', svSeen); }, 2000); return svSeen[k];
+  } catch { return null; }
+}
+function svMark(b, v) {
+  if (v === 0) { const on = b.getAttribute('aria-pressed') === 'true', next = b.nextElementSibling || b.previousElementSibling, box = b.parentNode; b.remove(); if (b.dataset.lk && on) next?.dataset.lk ? next.click() : (box.previousElementSibling?.id === 'look' && box.previousElementSibling.remove(), box.remove()); }
+  else if (v > 1 && b.classList.contains('svt') && !b.querySelector('i')) b.querySelector('b').insertAdjacentHTML('beforeend', `<i> ${v}</i>`);
+}
+function svTidy() { for (const b of view.querySelectorAll('.svt:not([data-ck]), [data-lk]:not([data-ck])')) { b.dataset.ck = 1; const [la, lo] = (b.dataset.svt || b.dataset.lk).split(','); svHas(la, lo).then(v => { if (v != null && b.isConnected) svMark(b, v); }); } }
+new MutationObserver(svTidy).observe(view, { childList: true, subtree: true });
 // ---- start
 (async () => {
   try {

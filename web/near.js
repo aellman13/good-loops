@@ -53,3 +53,31 @@ function litDraw(r) {
   const m = at(r, (l.long[0] + l.long[1]) / 2), t = `☾ Unlit ${mi(l.long[1] - l.long[0])}`; cx.font = '700 12.5px Barlow,sans-serif'; const w = cx.measureText(t).width + 16, X = sx(m[0]) + 12, Y = sy(m[1]) - 11;
   cx.fillStyle = ink; cx.beginPath(); cx.roundRect(X, Y, w, 22, 11); cx.fill(); cx.fillStyle = '#fff'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillText(t, X + 8, Y + 11.5);
 }
+// ---- what other runners said about the ground: one line with how many and how lately, and each report with its date on a tap.
+// Only words a runner tapped are shown, never the app's own guess.
+const CWORD = Object.fromEntries([...SMALL, ...NICE, ...ROWS.wet[1], ['uneven', 'Uneven footing'], ['rough', 'Rough footing'], ['close', 'Cars too close'], ['crowded', 'Crowded']]);
+const crowdWords = z => [z.say?.wet, ['uneven', 'rough'].includes(z.say?.foot) && z.say.foot, z.say?.cars === 'close' && 'close', z.say?.ppl === 'crowded' && 'crowded', ...(z.why || [])].filter(k => k && CWORD[k]).filter((k, i, a) => a.indexOf(k) === i);
+const crowdDay = day => { const n = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5) - day, d = new Date(day * 864e5 + 432e5); return n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', n < 7 ? { weekday: 'short', month: 'short', day: 'numeric' } : n < 300 ? { month: 'short', day: 'numeric' } : { month: 'short', year: 'numeric' }); };
+function crowdLine(names, at) {
+  const c = crowd(names.filter(Boolean).map(tKey), at); if (!c?.L?.length) return ''; const L = [...c.L].sort((a, b) => b.day - a.day), today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4) / 864e5), wk = L.filter(z => today - z.day < 7), use = wk.length ? wk : L;
+  const n = {}; for (const z of use) for (const k of crowdWords(z)) n[k] = (n[k] || 0) + 1; const top = Object.entries(n).sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => CWORD[e[0]].toLowerCase()), up = use.reduce((a, z) => a + z.up, 0) / use.length;
+  const who = `${use.length} runner${use.length > 1 ? 's' : ''}${wk.length ? ' this week' : ', last ' + crowdDay(L[0].day).replace(/^[A-Z]/, c => /Today|Yesterday/.test(crowdDay(L[0].day)) ? c.toLowerCase() : 'on ' + c)}`, sum = top.join(', ') || (up > .33 ? 'liked it' : up < -.33 ? 'didn’t like it' : 'it was OK');
+  return `<details class="crw2"><summary><b>${who}:</b> ${sum}<span class="more">${L.length > 1 ? 'See all ' + L.length : 'See it'}</span></summary><ul>${L.slice(0, 12).map(z => `<li><b>${crowdDay(z.day)}</b> · ${z.up > 0 ? 'Great' : z.up < 0 ? 'Bad' : 'OK'}${crowdWords(z).length ? ' · ' + crowdWords(z).map(k => CWORD[k]).join(', ') : ''}</li>`).join('')}</ul><p class="dim">From runners using this app, for the whole trail. No names are kept.</p></details>`;
+}
+// ---- photos that fail. A photo that doesn't load leaves the row. A Street View tile is checked with Google first (its free "is there a photo here" lookup):
+// no photo, no tile; a photo, and the tile says its year. If the lookup isn't switched on for the key, tiles stay as they were.
+view.addEventListener('error', e => { if (e.target.tagName === 'IMG') e.target.closest('[data-pic]')?.remove(); }, true);
+const svSeen = LS.get('svseen', {}); let svOff = false, svSaveT = 0;
+async function svHas(la, lo) {
+  const k = (+la).toFixed(4) + ',' + (+lo).toFixed(4); if (k in svSeen) return svSeen[k]; if (svOff || !SVKEY || !navigator.onLine) return null;
+  try { const a = await fetch(`https://maps.googleapis.com/maps/api/streetview/metadata?location=${la},${lo}&radius=80&source=outdoor&key=${SVKEY}`, { signal: AbortSignal.timeout(6000) }), j = await a.json();
+    if (j.status === 'OK') svSeen[k] = (j.date || '').slice(0, 4) || 1; else if (j.status === 'ZERO_RESULTS' || j.status === 'NOT_FOUND') svSeen[k] = 0; else { svOff = true; return null; }
+    clearTimeout(svSaveT); svSaveT = setTimeout(() => { const K = Object.keys(svSeen); for (const x of K.slice(0, Math.max(0, K.length - 400))) delete svSeen[x]; LS.set('svseen', svSeen); }, 2000); return svSeen[k];
+  } catch { return null; }
+}
+function svMark(b, v) {
+  if (v === 0) { const on = b.getAttribute('aria-pressed') === 'true', next = b.nextElementSibling || b.previousElementSibling, box = b.parentNode; b.remove(); if (b.dataset.lk && on) next?.dataset.lk ? next.click() : (box.previousElementSibling?.id === 'look' && box.previousElementSibling.remove(), box.remove()); }
+  else if (v > 1 && b.classList.contains('svt') && !b.querySelector('i')) b.querySelector('b').insertAdjacentHTML('beforeend', `<i> ${v}</i>`);
+}
+function svTidy() { for (const b of view.querySelectorAll('.svt:not([data-ck]), [data-lk]:not([data-ck])')) { b.dataset.ck = 1; const [la, lo] = (b.dataset.svt || b.dataset.lk).split(','); svHas(la, lo).then(v => { if (v != null && b.isConnected) svMark(b, v); }); } }
+new MutationObserver(svTidy).observe(view, { childList: true, subtree: true });

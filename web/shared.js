@@ -19,7 +19,7 @@ function crowd(K, at) {
     const need = n === 1 ? 1 : Math.max(2, n / 2), most = f => { const c = {}; for (const z of L) for (const v of f(z)) c[v] = (c[v] || 0) + 1; return Object.entries(c).filter(e => e[1] >= need).sort((a, b) => b[1] - a[1]).map(e => e[0]); }, avg = L.reduce((a, z) => a + z.up, 0) / n, say = {}, was = {};
     for (const k of ['foot', 'hill', 'cars', 'ppl']) { const v = most(z => z.say[k] ? [z.say[k]] : [])[0]; if (v) say[k] = v; } const s = most(z => z.say.surf || []); if (s.length) say.surf = s;
     const M = L.map(saidMud), y = M.filter(v => v === 1).length, d = M.filter(v => v === 0).length; if (y && y >= d) say.wet = 'muddy'; else if (d > 1) { say.wet = 'dry'; was.wet = 'muddy'; }
-    o = { crowd: n, all: new Set(L.map(z => z.up)).size === 1, up: avg > .33 ? 1 : avg < -.33 ? -1 : 0, say, was, why: most(z => z.why).filter(k => k !== 'slip' || say.wet !== 'dry'), t: Math.max(...L.map(z => z.day)) * 864e5 + 432e5 };
+    o = { L, crowd: n, all: new Set(L.map(z => z.up)).size === 1, up: avg > .33 ? 1 : avg < -.33 ? -1 : 0, say, was, why: most(z => z.why).filter(k => k !== 'slip' || say.wet !== 'dry'), t: Math.max(...L.map(z => z.day)) * 864e5 + 432e5 };
   }
   crowdMemo.set(id, o); return o;
 }
