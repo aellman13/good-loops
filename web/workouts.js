@@ -112,7 +112,7 @@ view.addEventListener('click', e => { const b = e.target.closest('button'), d = 
   if (d.w === 'wkey') { const k = $('#ik').value.trim(); if (!/^[\x21-\x7e]{8,200}$/.test(k)) return tip('Paste the whole key first.'); icu.key = k; icu.list = null; icuLoad(); }
   if (d.w === 'wload') icuLoad(); if (d.w === 'wforget') { icu.key = ''; icu.list = null; icu.at = 0; icu.err = ''; for (const k of ['icu', 'icuW', 'icuT']) localStorage.removeItem('gl:' + k); workView(); tip('Key and workouts removed from this phone.'); }
   if (d.w === 'wtrack') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w, true); }
-  if (d.w === 'wgo') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w); } if (d.w === 'wfar') { icu.msg = ''; farFind(); }
+  if (d.w === 'wgo') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w); } if (d.w === 'wfar') { icu.msg = ''; farScreen(); }
 });
 view.addEventListener('keydown', e => { if (e.target.id === 'ik' && e.key === 'Enter') view.querySelector('[data-w=wkey]').click(); });
 // ---- the workout drawn on the map: where the fast parts and the recovery jogs fall, as distances along the route

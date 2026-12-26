@@ -23,6 +23,7 @@ patch('index.html', [
   ('#credit a{color:inherit}\n', '''#credit a{color:inherit}
 #gl{position:absolute!important;inset:0}#gl:not([hidden])~#credit{background:var(--bg);color:var(--ink);padding:0 6px;border-radius:6px;font-size:12px;right:4px;bottom:4px}.top .bar{display:flex;gap:8px}.top .bar input{flex:1}.top .bar button{flex:none;width:46px;height:46px;border:0;border-radius:10px;background:var(--bg);box-shadow:0 1px 6px #0004;display:grid;place-items:center;padding:0}.top .bar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 #nav{position:absolute;left:12px;right:88px;top:70px;max-width:420px;background:var(--bg);border-radius:12px;box-shadow:0 2px 10px #0005;padding:10px 14px;z-index:2;display:grid;gap:1px}#nav b{font:700 22px/1.15 "Barlow Semi Condensed",Barlow,sans-serif}
+.drv{grid-auto-columns:1fr;grid-template-columns:auto;align-items:center}.drv span{font-size:13px;line-height:1.15;padding:0 8px 0 9px;color:var(--dim)}.drv button{padding:0}
 .mkbar i{display:block;height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:18px 0 10px}.mkbar i b{display:block;height:100%;background:var(--red);transition:width .3s}#mk .num{font-size:28px;margin-inline-end:8px}
 #look{border-radius:14px;overflow:hidden;background:var(--soft);height:min(46vh,340px);margin:10px 0}#look iframe,#sv iframe{width:100%;height:100%;border:0;display:block}#sv{position:fixed;inset:0;z-index:9;background:var(--bg);display:flex;flex-direction:column}#sv iframe{flex:1}.svbar{display:flex;align-items:center;gap:16px;padding:max(8px,env(safe-area-inset-top)) 8px 8px 16px}.svbar b{flex:1}.svbar a{color:inherit}.svbar .x{width:46px;height:46px;border:0;background:none;font-size:28px;color:inherit}
 .pics{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x proximity;margin:8px -16px;padding:0 16px}.pics a{flex:0 0 72%;max-width:280px;scroll-snap-align:center;color:inherit;text-decoration:none;font-size:14px}.pics img{display:block;width:100%;height:170px;object-fit:cover;border-radius:12px;background:var(--soft);margin-bottom:4px}.pics b,.pics span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pics span{color:var(--dim)}.bigpic{flex:1;min-height:0;display:flex;background:#000}.bigpic img{width:100%;height:100%;object-fit:contain}.piccap{display:flex;align-items:center;gap:12px;padding:8px 12px max(8px,env(safe-area-inset-bottom))}.piccap a{flex:1;text-align:center;color:var(--dim);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.piccap button{flex:0 0 52px;width:52px;font-size:24px;line-height:1}
@@ -94,6 +95,11 @@ patch('app.js', [
   ("region: S.region, t: Date.now(), map: M.date });", "region: S.region, t: Date.now(), map: M.date, ...workSave(r) });"),
   ("id: d.o, laps: q.laps })];", "id: d.o, laps: q.laps })]; if (q.wk) routes[0].wk = { ...q.wk };"),
   ("undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; prep();", "undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; addTracks(id); prep();"),
+  # a drive limit means "up to": routes on foot and trails to drive to, ranked together
+  ("""<div class="seg" role="group" aria-label="How far you’ll travel to start"><button data-dr="0" aria-pressed="${!S.drive}">On foot</button>${[15, 30, 45].map(q => `<button data-dr="${q}" aria-pressed="${!!S.drive && S.mins === q}">Drive ${q}</button>`).join('')}</div>""", "${driveSeg()}"),
+  ("""<p class="dim">${esc(searched)}</p>\n""", """<p class="dim">${esc(searched)}</p>${reachBox()}\n"""),
+  ("const col = [['Match', r => match(r) ?? '–'],", "const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []),"),
+  (", ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'None']] : [])], r0", "], r0"),
   # half-mile steps
   ("S.miles + +d.d)", "S.miles + d.d / 2)"), ('aria-label="One mile less"', 'aria-label="Half a mile less"'), ('aria-label="One mile more"', 'aria-label="Half a mile more"'),
   # any place, not only the three built towns
@@ -105,7 +111,7 @@ patch('app.js', [
   ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && navigator.onLine) setStyle('streets', true);"),
   ("    await load(S.region);\n", "    await boot();\n"),
   ("function render() { if (!G) return;", "function render() { if (!G || making) return; document.body.dataset.s = screen; if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
-  ("async function findLoops() {\n", "async function findLoops() {\n  if (S.drive && REG[S.region].dyn) return farFind();\n  if (!await enough()) return;\n"),
+  ("async function findLoops() {\n", "async function findLoops() {\n  if (S.drive) return mixLoops();\n  if (!await enough()) return;\n"),
   ("REG[r.region || 'brooklyn'].n}${r.note", "(REG[r.region || 'brooklyn'] || { n: 'map not on this phone' }).n}${r.note"),
   ("<p class=\"dim\">Saved on this device only.</p>", "<p class=\"dim\">Saved on this device only.</p>${mapList()}"),
   ("(73.95 + s * ha)", "(-REG[S.region].at[1] + s * ha)"),
@@ -118,6 +124,8 @@ patch('app.js', [
   ("// ---- start\n", (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text() + (here / 'route.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + "// ---- start\n"),
 ])
 patch('engine.js', [
+  # with a drive limit, trails compete with routes on foot, so both go by the same score
+  ("const fine = z => z.score - .6 * Math.min(1, z.park + z.water)", "const fine = z => o.mix ? z.score : z.score - .6 * Math.min(1, z.park + z.water)"),
   # stops near a route: look only at the route points around each place, which gives the same answer much faster
   ("const stops = []; for (const [t, n, x, y, q] of this.places || []) { let b = 1e9, bd = 0; for (let q = 0; q < P.length; q++) { const d = Math.hypot(P[q][0] - x, P[q][1] - y); if (d < b) { b = d; bd = cum[q]; } }",
    "const stops = [], cells = new Map(), cell = v => Math.floor(v / 70); P.forEach((p, q) => { const k = cell(p[0]) * 1e5 + cell(p[1]), c = cells.get(k); c ? c.push(q) : cells.set(k, [q]); }); for (const [t, n, x, y, q] of this.places || []) { let b = 1e9, bd = 0; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const q of cells.get((cell(x) + i) * 1e5 + cell(y) + j) || []) { const d = Math.hypot(P[q][0] - x, P[q][1] - y); if (d < b || d === b && cum[q] < bd) { b = d; bd = cum[q]; } }"),
