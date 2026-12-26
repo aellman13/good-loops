@@ -121,6 +121,9 @@ patch('app.js', [
   ("routes = r.routes.map(q => take(q, q)); lost", "routes = r.routes.map(q => take(q, q)); mixRecs(near); lost"),
   ("hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3);", "hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away];"),
   ("<li><b>${esc(q.trailOf)}</b>, ${q.mins} min away", "<li>${recIcon(q)}<b>${esc(label(q, 0))}</b>, ${q.mins} min away"),
+  ("if (old === r) r.sc = r.score;", "r.sc = old !== r && old?.sc != null && old.score != null ? r.score + old.sc - old.score : r.score;"), # an edit keeps the cost of the drive
+  ("ask(op, { E: old.E, s: old.s, ...x, o: prefs() })", "ask(op, { E: old.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps', ...x, o: prefs() })"),
+  ("ask('describe', { E: JSON.parse(q.E), s: q.s, o: prefs() })", "ask('describe', { E: JSON.parse(q.E), s: q.s, laps: q.laps, o: prefs() })"),
   # half-mile steps
   ("S.miles + +d.d)); keep(); msg = ''; return plan(); }", "S.miles + d.d / 2)); keep(); if (msg) { msg = ''; return plan(); } $('#mi').textContent = $('#miles').value = S.miles; return; }"), # in place, so a fast tap never lands on a button being redrawn
   ("""<div class="dist"><button class="step" data-d="-1" aria-label="One mile less">−</button><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="1" aria-label="One mile more">+</button></div>""", """<div class="dist"><div class="num"><span id="mi">${S.miles}</span><small> mi</small></div><button class="step" data-d="-1" aria-label="Half a mile less">−</button><input type="range" id="miles" min="3" max="20" step="0.5" value="${S.miles}" aria-label="Miles"><button class="step" data-d="1" aria-label="Half a mile more">+</button></div>"""),
@@ -146,6 +149,8 @@ patch('app.js', [
   ("// ---- start\n", (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text() + (here / 'route.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + (here / 'picks.js').read_text().replace('__PICKS__', json.dumps(json.loads((here / 'picks.json').read_text()), ensure_ascii=False)) + (here / 'layers.js').read_text() + "// ---- start\n"),
 ])
 patch('engine.js', [
+  # an edited, reversed or reopened route is scored again, so it never shows without a match
+  ("      postMessage({ id: m.id, r });", "      if (r?.E && ['drag', 'around', 'reverse', 'describe'].includes(m.op)) r.score = E.rank({ E: r.E, R: r, L: E.L(r.E), laps: m.laps || 1, cir: m.cir }, o);\n      postMessage({ id: m.id, r });"),
   # with a drive limit, trails compete with routes on foot, so both go by the same score
   ("const fine = z => z.score - .6 * Math.min(1, z.park + z.water)", "const fine = z => o.mix ? z.score : z.score - .6 * Math.min(1, z.park + z.water)"),
   # stops near a route: look only at the route points around each place, which gives the same answer much faster

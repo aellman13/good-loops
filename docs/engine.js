@@ -555,6 +555,7 @@ else if (typeof WorkerGlobalScope !== 'undefined') {
     try {
       if (m.op === 'init') { E = ALL[m.rg] = new Engine(m.graph); E.places = m.places; E.circuits = m.circuits; return postMessage({ id: m.id, ok: 1 }); }
       E = ALL[m.rg]; const o = m.o, r = m.op === 'workout' ? E.workout(o, p => postMessage({ id: m.id, p })) : m.op === 'picks' ? E.picks(o) : m.op === 'loops' ? E.loops(o, p => postMessage({ id: m.id, p })) : m.op === 'drive' ? E.drive(o, p => postMessage({ id: m.id, p })) : m.op === 'drag' ? E.drag(m.E, m.s, m.d, m.x, m.y, o) : m.op === 'around' ? E.around(m.E, m.s, m.i, m.j, o) : m.op === 'reverse' ? E.reverse(m.E, m.s, o) : m.op === 'describe' ? (E.setPrefs(o), E.describe(m.E, m.s, o)) : null;
+      if (r?.E && ['drag', 'around', 'reverse', 'describe'].includes(m.op)) r.score = E.rank({ E: r.E, R: r, L: E.L(r.E), laps: m.laps || 1, cir: m.cir }, o);
       postMessage({ id: m.id, r });
     } catch (err) { postMessage({ id: m.id, err: String(err && err.message || err) }); }
   };
