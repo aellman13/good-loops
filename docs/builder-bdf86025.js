@@ -403,7 +403,7 @@ async function build(center, half, opt) {
     C.a.push(idn.get(e.c[0])); C.b.push(idn.get(e.c.at(-1))); C.g.push(d.length ? d : 0); C.l.push(Math.round(e.L * 10) / 10); C.k.push(k); C.n.push(nm(t.name || ''));
     const h = [0, 1].map(z => e.h[z * 2] >= .6 * e.L ? 1 : e.h[z * 2 + 1] >= .6 * e.L ? 2 : 0).map((v, z) => v !== 1 && e.h2[z] >= .5 ? 1 : v), sws = t.sidewalk || t['sidewalk:both'] || '', road = k === 1 || (k >= 3 && k <= 6);
     const sd = !(k >= 1 && k <= 6) ? 0 : /^(both|left|right|yes|separate)$/.test(sws) || e.side >= .4 || (road && h.includes(1)) ? 0 : k === 2 ? 1 : k === 1 && s < 40 && !(h[0] === 2 && h[1] === 2) ? 1 : 2;
-    const sf_ = t.surface, sf = [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : PACK.has(sf_) || T ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
+    const sf_ = t.surface, sf = [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : PACK.has(sf_) || (T && (sf_ || t.highway === 'cycleway')) ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
     C.f.push(sd | lit << 2 | sf << 4 | (k !== 8 && e.inf > .5 && !T) << 8 | uns << 9 | T << 10 | !!t.bridge << 11 | T << 12 | (s >= 45 && k >= 1) << 13 | (sf === 2 && !sf_) << 14);
     const m = along(e.g, e.L, [.5])[0], nf = funN(m[0], m[1]); C.q.push(Math.round(Math.max(e.pin, e.pnr * (k ? .8 : 1)) * 9) * 40 + Math.round(e.wf * 9) * 4 + Math.min(3, (nf >= 2) + (nf >= 5) + (nf >= 10)));
     const [vd, sh] = traffic(e, k); C.v.push(Math.round(vd / 100)); C.w.push(sh); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);

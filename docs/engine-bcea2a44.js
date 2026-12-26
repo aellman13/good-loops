@@ -66,7 +66,7 @@ class Engine {
       if (this.cars[i] > 50) c *= (this.cars[i] > 100 ? 1.3 : 1.15) * (sd ? 1.3 : 1);
       if (k !== 8) {
         c *= (1 - .32 * this.park[i]) * (1 - .3 * this.water[i]) * (1 - .035 * this.fun[i]);
-        c *= [1, 1.05, 1.18, 1.38][cr] * (iso ? (p.night ? 2.6 : 1.5) : 1) * (f >> 9 & 1 ? 1.8 : 1) * [1, 1.6, 1.6, 1.04][sf] * (k === 7 ? 1 + 40 / Math.max(3, this.len[i]) : 1) * (f >> 10 & 1 ? .92 : 1);
+        c *= [1, 1.05, 1.18, 1.38][cr] * (iso ? (p.night ? 2.6 : 1.5) : 1) * (f >> 9 & 1 ? 1.8 : 1) * [1, 1.6, p.mud ? 3.2 : 1.6, 1.04][sf] * (k === 7 ? 1 + 40 / Math.max(3, this.len[i]) : 1) * (f >> 10 & 1 ? .92 : 1);
         if (p.night) c *= lit === 2 ? 3 : lit === 0 ? 1.8 : 1;
         const gr = Math.abs(this.el[this.a[i]] - this.el[this.b[i]]) / Math.max(40, this.len[i]);
         if (p.hills === 'flat') c *= 1 + Math.min(1.2, gr * 18); else if (p.hills === 'hilly') c *= 1.12 - Math.min(.45, gr * 11);

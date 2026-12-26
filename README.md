@@ -19,6 +19,8 @@ The Trails button is `web/trails.js`: the list, the page for a whole trail, and 
 
 To add a lot the map is missing, add it to `web/parking.json` with the trail's name as OpenStreetMap spells it, `at` as [lat, lon], a few words in `info`, and the page you read it on in `src`. An entry with `"no": 1` marks a road where people are asked not to park.
 
+Wet ground and trail opinions are in `web/ground.js`. The last week of rain comes from Open-Meteo (free for non-commercial use, no key, credit required) for a place rounded to about 10 miles. `soak()` works out how much water the top of the ground still holds; above `MUD` mm, dirt, grass and unrecorded surfaces count as muddy: the engine makes them cost twice as much, and the Trails list groups them below firm trails. If the rain can't be fetched, nothing is said and nothing moves. `WHYS` holds the one-tap reasons after a run. A reason counts for the whole trail, by name, and Muddy and Slippery count only while the ground is wet. All of it stays on the phone.
+
 Map data © OpenStreetMap contributors (ODbL).
 
 Map data for new places comes from free public Overpass servers (ovp.dresel.systems, overpass.private.coffee), address search from Nominatim, hills from the AWS terrain tiles, official US trailheads from the USGS National Map (carto.nationalmap.gov, public domain), and US traffic counts from the Federal Highway Administration (geo.dot.gov, HPMS 2025; `COUNTS` in builder.js sets the year).

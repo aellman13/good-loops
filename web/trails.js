@@ -12,7 +12,7 @@ async function trailsFind() {
   const c = ll(...S.start).map(v => Math.round(v * 20) / 20), want = driveKm(tMins) + 4, key = c.join(','); if (tl.key === key && tl.km >= want && !tl.err) return;
   const f = tl = { key, c, km: want, L: tl.key === key ? tl.L : null, err: '', p: '' }, show = () => { if (tl === f && screen === 'trails') { const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; draw(); } }, name = [1, 2, 3].map(i => key + '|' + (driveKm(TMINS[i - 1]) + 4)); let old = null;
   try { const b = await trailBox(); for (const n of name) { const r = await b.match(trailUrl(n)), j = r && await r.json(); if (j && j.v === 3 && j.km >= want) { old = j; break; } } } catch {}
-  const use = (L, km, part) => { f.part = !!part; f.km = km; f.L = L.map(tidyTrail); f.p = ''; show(); if (tl === f && screen === 'trails' && !$('#sheet').scrollTop) trailsFit(); };
+  const use = (L, km, part) => { f.part = !!part; f.km = km; f.L = L.map(tidyTrail); f.p = ''; show(); rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && show()); if (tl === f && screen === 'trails' && !$('#sheet').scrollTop) trailsFit(); };
   if (old) { use(old.L, old.km); if (Date.now() - old.t < 30 * 864e5 || !navigator.onLine) return; }
   try {
     const say = (p, t) => { f.p = t; const e = $('#tlp'); if (e && tl === f && !f.L) e.textContent = t + '…'; };
@@ -33,11 +33,11 @@ function rateOf(t) {
   const ft = t.ft || 0, s = t.s || []; let p = (ft < 120 ? 0 : ft < 200 ? 1 : ft < 320 ? 2 : 3) + (t.hard > .5 ? 3 : t.hard > .2 ? 1 : 0);
   if (!s.length || s[0] === 'unpaved' || s.includes('grass') || t.mi < 1) p = Math.max(p, 1); if (s[0] === 'grass') p = Math.max(p, 2); return Math.max(1, 4 - p);
 }
-const rateWhy = t => [groundOf(t) || 'surface unknown', hilly(t), t.hard > .5 ? 'rocky' : t.hard > .2 ? 'some rocky footing' : '', t.wet || '', t.mi < 1 ? 'short' : ''].filter(Boolean).join(', ');
+const rateWhy = t => [groundOf(t) || 'surface not confirmed', hilly(t), t.hard > .5 ? 'rocky' : t.hard > .2 ? 'some rocky footing' : '', t.wet || '', t.mi < 1 ? 'short' : ''].filter(Boolean).join(', ');
 const rateBar = t => { const n = rateOf(t); return `<span class="rate"><span class="rs" style="--c:${RATES[n][1]}" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span><b>${RATES[n][0]}</b><em>${rateWhy(t)}</em></span>`; };
 const isHike = t => rateOf(t) < 2 || rateOf(t) < 3 && (t.ft >= 175 || t.hard > .2);
 // Best for running first: the rating, then enough length, a short drive and gentle ground.
-const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) - .8 * trailMin(t) - Math.min(10, (t.ft || 0) / 10) - (t.park && !t.named ? 15 : 0);
+const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) - .8 * trailMin(t) - Math.min(10, (t.ft || 0) / 10) - (t.park && !t.named ? 15 : 0) - (t.s?.length && t.s[0] !== 'unpaved' ? 0 : 12) - 100 * saidCost(trailSaid(t), trailWet(t));
 const hilly = t => t.ft == null ? '' : t.ft < 25 ? 'flat' : t.ft < 60 ? 'rolling' : t.ft < 175 ? 'hilly' : 'steep';
 const groundOf = t => t.s?.length ? t.s.map(s => ({ 'packed gravel': 'gravel', unpaved: t.s.length > 1 ? 'unpaved' : 'unpaved, type unknown' }[s] || s)).join(' and ') : '';
 function trailLists() {
@@ -57,14 +57,14 @@ function trailPic(t, w = 370, h = 150) {
 const picEye = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { picEye.unobserve(e.target); const t = tl.L?.find(q => trailId(q) === e.target.dataset.tp); if (t) e.target.innerHTML = trailPic(t); } }, { root: $('#sheet'), rootMargin: '300px' });
 const trailId = t => (t.park ? 'p:' : 't:') + (t.osm || t.n) + (t.within || '') + '@' + t.g[0].slice(0, 2);
 // ---- the list
-const trailCardBig = t => { const m = trailMin(t); return `<li><button class="tcard" data-tt="${esc(trailId(t))}"><span class="tph" data-tp="${esc(trailId(t))}"></span><span class="tn"><b>${esc(t.n)}</b><b>${t.mi} mi</b></span><span class="tf">${m ? m + ' min drive' : 'Near your start'}${t.subs?.length > 1 ? `, ${t.subs.length} trails` : ''}</span>${rateBar(t)}</button></li>`; };
+const trailCardBig = (t, told) => { const m = trailMin(t); return `<li><button class="tcard" data-tt="${esc(trailId(t))}"><span class="tph" data-tp="${esc(trailId(t))}"></span><span class="tn"><b>${esc(t.n)}</b><b>${t.mi} mi</b></span><span class="tf">${m ? m + ' min drive' : 'Near your start'}${t.subs?.length > 1 ? `, ${t.subs.length} trails` : ''}</span>${rateBar(t)}${told ? '' : mudChip(t)}${saidShort(trailSaid(t))}</button></li>`; };
 function trailsView() {
-  const [A, H] = tl.L ? trailLists() : [[], []], here = /^your location$/i.test(S.startName) ? 'you' : S.startName;
+  const [A0, H] = tl.L ? trailLists() : [[], []], best = tSort === 'best', wet = best ? A0.filter(t => trailMud(t)?.all) : [], A = wet.length ? [...A0.filter(t => !wet.includes(t)), ...wet] : A0, dry = A.length - wet.length, cards = L => L.map(t => trailCardBig(t, wet.includes(t))).join(''), here = /^your location$/i.test(S.startName) ? 'you' : S.startName;
   view.innerHTML = `<div class="row sp"><h1>Trails near ${esc(here)}</h1><button class="txt" data-a="plan">Back</button></div>
   <div class="seg" role="group" aria-label="Most you’d drive, in minutes">${TMINS.map(m => `<button data-tm="${m}" aria-pressed="${m === tMins}">${m} min</button>`).join('')}</div>
   <div class="chips tsort" role="group" aria-label="Order">${TSORT.map(([k, n]) => `<button data-tord="${k}" aria-pressed="${k === tSort}">${n}</button>`).join('')}</div>
-  ${tl.err ? `<p class="w" role="alert">${tl.err}</p><button class="alt" data-w="tagain" style="width:100%">Try again</button>` : ''}${!tl.L ? tl.err ? '' : `<p id="tlp" role="status">${tl.p || 'Looking for trails'}…</p><p class="dim">The first look at a new place can take half a minute.</p>` : `${tl.part ? `<p role="status">Closest ones first. Looking farther out…</p>` : ''}${A.length ? `<ul class="tlist">${A.slice(0, tShow).map(trailCardBig).join('')}</ul>${A.length > tShow ? `<button class="alt" data-w="tmore" style="width:100%">Show ${Math.min(20, A.length - tShow)} more</button>` : ''}` : `<p>No trails over a mile are recorded within ${tMins} minutes.</p>`}
-  ${H.length ? `<button class="rowb hik" data-w="thikes" aria-expanded="${tHikes}"><span>Rough or steep hikes</span><b>${H.length}</b>${bi('down')}</button>${tHikes ? `<ul class="tlist">${H.map(trailCardBig).join('')}</ul>` : ''}` : ''}<p class="dim">Drive times are estimates. Trails and surfaces come from OpenStreetMap, and some are missing details.</p>`}`;
+  ${tl.err ? `<p class="w" role="alert">${tl.err}</p><button class="alt" data-w="tagain" style="width:100%">Try again</button>` : ''}${!tl.L ? tl.err ? '' : `<p id="tlp" role="status">${tl.p || 'Looking for trails'}…</p><p class="dim">The first look at a new place can take half a minute.</p>` : `${tl.part ? `<p role="status">Closest ones first. Looking farther out…</p>` : ''}${A.length ? `<ul class="tlist">${cards(A.slice(0, Math.min(dry, tShow)))}</ul>${wet.length && tShow > dry ? `<h2 class="weth">${DROP}${wetHead(wet)}</h2><ul class="tlist">${cards(A.slice(dry, tShow))}</ul>` : ''}${A.length > tShow ? `<button class="alt" data-w="tmore" style="width:100%">Show ${Math.min(20, A.length - tShow)} more</button>` : ''}` : `<p>No trails over a mile are recorded within ${tMins} minutes.</p>`}
+  ${H.length ? `<button class="rowb hik" data-w="thikes" aria-expanded="${tHikes}"><span>Rough or steep hikes</span><b>${H.length}</b>${bi('down')}</button>${tHikes ? `<ul class="tlist">${H.map(t => trailCardBig(t)).join('')}</ul>` : ''}` : ''}<p class="dim">Drive times are estimates. Trails and surfaces come from OpenStreetMap, and some are missing details. Mud is a guess from recent rain, by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>.</p>`}`;
   view.querySelectorAll('[data-tp]').forEach(e => picEye.observe(e));
 }
 // ---- the whole trail as one line: every piece once, doubling back only where there is no other way
@@ -110,12 +110,13 @@ function trailView() {
   const rules = [t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'Lit' : t.lit < .2 ? 'No lights' : 'Partly lit' : '', t.hard > .1 ? `${Math.round(t.hard * 100)}% rocky footing` : '', t.fee === 'yes' ? 'Fee' : t.fee === 'no' ? 'Free' : '', { yes: 'Dogs allowed', leashed: 'Dogs on leash', no: 'No dogs' }[t.dog], t.hours ? 'Hours: ' + t.hours : ''].filter(Boolean);
   const short1 = whole && S.miles > run * 1.3, times = short1 ? Math.round(S.miles / run) : 1, plan1 = !short1 ? `<button class="go" data-w="tplan">Plan ${S.miles} mi here</button>` : times > 1 && times < 5 ? `<button class="alt" data-w="twhole" data-n="${times}">${times === 2 ? 'Twice' : times + ' times'}, ${(run * times).toFixed(1)} mi</button>` : '', all = whole ? `<button class="${short1 ? 'go' : 'alt'}" data-w="twhole">Run it all, ${run.toFixed(1)} mi</button>` : ''; // a trail much shorter than the run you set leads with the whole trail, once or repeated to about your distance
   view.innerHTML = `<div class="rt"><div class="row sp"><h1${t.n.length > 20 ? ' class="long"' : ''}>${esc(t.n)}</h1><button class="txt" data-w="tback">Back</button></div>
-  <p class="dim sub">${[t.park ? `${t.mi} mi of trails` : `Whole trail, ${t.mi} mi`, t.within ? 'in ' + esc(t.within) : ''].filter(Boolean).join(', ')}</p>${rateBar(t)}
+  <p class="dim sub">${[t.park ? `${t.mi} mi of trails` : `Whole trail, ${t.mi} mi`, t.within ? 'in ' + esc(t.within) : ''].filter(Boolean).join(', ')}</p>${rateBar(t)}${mudChip(t)}${saidLine(trailSaid(t))}
   <div class="fx3"><a href="https://www.google.com/maps/dir/?api=1&destination=${at[1]},${at[2]}" target="_blank" rel="noopener"><span>${kmTo(at[1], at[2]) < 1.2 ? 'Near your start' : `${min} min drive`}</span><b>Directions</b></a>${lot ? `<a href="https://www.google.com/maps/search/?api=1&query=${lot[1]},${lot[2]}" target="_blank" rel="noopener"><span>${lot[3] ? 'Parking likely' : 'Parking'}</span><b>${esc(lot[0])}</b></a>` : `<button data-w="tnolot"><span>Parking</span><b>${m.lots ? m.lotErr ? 'Didn’t load' : 'None on the map' : 'Looking…'}</b></button>`}<a href="${esc(url || trailMaps(t))}" target="_blank" rel="noopener"><span>${url ? 'Website' : 'Reviews, photos'}</span><b>${url ? esc(host(url)).replace(/\./g, '<wbr>.') : 'Google Maps'}</b></a></div>
   <div id="tpics" class="thumbs">${trailThumbs(t)}</div>
   ${m.prof ? trailChart(m) : ''}
   ${rules.length ? `<p class="tags">${rules.map(q => `<span>${esc(q)}</span>`).join('')}</p>` : ''}${t.note || g ? `<p class="tnote">${esc(t.note || g.t)}</p>` : ''}
   ${t.subs?.length ? `<h2>Trails here</h2><ul class="tsubs">${t.subs.map((q, i) => `<li><button class="rowb" data-tsub="${i}"><span><b>${esc(q.n)}</b>${rateBar(q)}</span><b>${q.mi} mi</b>${bi('next')}</button></li>`).join('')}</ul>` : ''}
+  <button class="alt" data-w="tran" style="width:100%">${bi('tick')}I ran this. How was it?</button>
   ${url ? `<p>${lk(esc(trailMaps(t)), 'Reviews and photos on Google Maps')}</p>` : ''}
   <div class="row acts">${short1 ? all + plan1 : plan1 + all}</div></div>`;
   trailPhotos(t);
@@ -158,7 +159,7 @@ async function trailPlan(t) {
 }
 async function trailWhole(t, n = 1) {
   const P = t.more?.run?.P; if (!P) return; const z = trailLot(t), from = ll(...S.start), L = P.slice(0, -1); let k = 0; if (z) { const d = L.map(p => Math.hypot(p[0] - z[1], (p[1] - z[2]) * .75)); k = d.indexOf(Math.min(...d)); } const Q = [...L.slice(k), ...L.slice(0, k)]; const once = Q.slice(); for (let i = 1; i < n; i++) Q.push(...once); Q.push(Q[0]); // begin at the lot
-  const m = z ? minsFrom(from, z[1], z[2]) : trailMin(t); await openRoute({ name: n > 1 ? `${t.n}, ${n === 2 ? 'twice' : n + ' times'}` : t.n, line: enc5(Q) }); const r = screen === 'detail' && R(); if (r && z && m > 4) { Object.assign(r, { mins: m, spot: z[0], spotSoft: z[3] || 0, spotInfo: z[5] || '' }); render(); draw(); }
+  const m = z ? minsFrom(from, z[1], z[2]) : trailMin(t); await openRoute({ name: n > 1 ? `${t.n}, ${n === 2 ? 'twice' : n + ' times'}` : t.n, line: enc5(Q) }); const r = screen === 'detail' && R(); if (r) r.trailOf = t.n; if (r && z && m > 4) { Object.assign(r, { mins: m, spot: z[0], spotSoft: z[3] || 0, spotInfo: z[5] || '' }); render(); draw(); }
 }
 view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return;

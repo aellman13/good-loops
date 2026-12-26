@@ -1,7 +1,7 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
 const LOTS = __LOTS__; // lots and no-parking roads looked up by hand, from parking.json
-const MV = 6; // raise when new maps hold more than old ones; unused old maps are then made again
+const MV = 7; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -71,7 +71,8 @@ function openView() {
 }
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
-async function enough() {
+async function enough() { const ok = await enoughMap(); if (ok && S.start) await rainSoon([ll(...S.start)]); return ok; } // the map, and whether the ground there is wet
+async function enoughMap() {
   const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
   const n = S.startName, au = S.auto, old = S.region, oldO = M.origin, keepInc = S.include.map(p => [...ll(p.x, p.y), p.n]), area = S.area?.map(p => ll(...p)), bl = Object.values(saved['blocks_' + old] || {}).map(r => r.map(p => ll(...p))), av = Object.values(saved['avoid_' + old] || {}).map(a => ({ ...a, pts: a.pts.map(p => ll(...p)) }));
   if (!await arrive(la, lo, n, au) || S.region === old) return false;

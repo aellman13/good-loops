@@ -82,7 +82,8 @@ patch('app.js', [
   ("line(slice(r, a, b), 6, UNDER[z][1], 1, UNDER[z][2]);", "{ const w = screen === 'results' && !r.wk && WAYS[wayOf(z)]; line(slice(r, a, b), 6, w ? w[1] : UNDER[z][1], 1, w ? [] : UNDER[z][2]); }"),
   ("<div>${dotm('#d22a20')}<span>No light, major", "<div><svg width=\"40\" height=\"16\"><rect y=\"1\" width=\"40\" height=\"14\" rx=\"7\" fill=\"${CROWD}\" opacity=\".5\"/></svg><span>Likely crowded (estimate)</span></div><div>${dotm('#d22a20')}<span>No light, major"),
   # fewer controls: see simple.js
-  ("night: S.night, easy: S.easy, trails", "night: night(), easy: S.easy, trails"),
+  ("night: S.night, easy: S.easy, trails", "night: night(), mud: !!wetHere(), easy: S.easy, trails"),
+  ("['Dirt or rough', ", "['Dirt, grass or rough', "),
   ("wind: S.wind === '' ? null : +S.wind", "wind: null"),
   ("!!S.night + !!S.water", "night() + !!S.water"), (" + !S.trails + (S.wind !== '');", " + !S.trails;"),
   ("aria-pressed=\"${!!S[k]}\">${t}</button>`).join('')}</div>", "aria-pressed=\"${k === 'night' ? night() : !!S[k]}\">${t}</button>`).join('')}</div>"),
@@ -125,7 +126,7 @@ patch('app.js', [
   ("  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n", "  if (dragPt) { dot(dragPt[0], dragPt[1], 11, C.red, C.bg); }\n  ranMarks(); finMarks(C); drawMe(); if (stepping()) stepTop(r, C); else { drawPics(); if (r) runTop(r); }\n"),
   ("  if (moved) return; tap(x, y);", "  if (moved) return; if (trailListTap(x, y) || stepTap(x, y) || ranTap(x, y) || pinTap(p)) return; tap(x, y);"),
   ("placeholder=\"Name, like Kingston house\"", "placeholder=\"Name, like Home\""),
-  ("'<p>Loops you save will show up here with your notes.</p>'}`; }", "'<p>Loops you save will show up here with your notes.</p>'}${ranList()}<p class=\"dim\">Saved on this device only.</p><button class=\"txt\" data-w=\"backup\" style=\"margin-inline-end:20px\">Copy to another device</button><button class=\"txt\" data-w=\"restore\">Add from a file</button>`; }"),
+  ("'<p>Loops you save will show up here with your notes.</p>'}`; }", "'<p>Loops you save will show up here with your notes.</p>'}${ranList()}${tfbList()}<p class=\"dim\">Saved on this device only.</p><button class=\"txt\" data-w=\"backup\" style=\"margin-inline-end:20px\">Copy to another device</button><button class=\"txt\" data-w=\"restore\">Add from a file</button>`; }"),
   # spoken directions, where to run, trips
   ('<h1>Plan a run</h1><button', '<h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">Trails</button><button'),
   ("detail, saved: savedView })", "detail, saved: savedView, work: workView, trip: tripView, far: farView, trails: trailsView, trail: trailView })"),
@@ -182,7 +183,7 @@ patch('app.js', [
   ("if (old === r) r.sc = r.score;", "r.sc = old !== r && old?.sc != null && old.score != null ? r.score + old.sc - old.score : r.score;"), # an edit keeps the cost of the drive
   ("ask(op, { E: old.E, s: old.s, ...x, o: prefs() })", "ask(op, { E: old.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps', ...x, o: prefs() })"),
   # "Ran it": verdicts live beside the saved routes, and disliked stretches are avoided like marked ones
-  ("COLS = ['routes', 'places',", "COLS = ['routes', 'places', 'runs',"), ("const rk = c => c === 'routes' ||", "const rk = c => c === 'runs' || c === 'routes' ||"),
+  ("COLS = ['routes', 'places',", "COLS = ['routes', 'places', 'runs', 'tfb',"), ("const rk = c => c === 'routes' ||", "const rk = c => c === 'runs' || c === 'tfb' || c === 'routes' ||"),
   (".flatMap(a => a.pts) })", ".flatMap(a => a.pts).concat(badPts()) })"),
   ("na = Object.keys(saved[rk('avoid')]).length", "na = Object.keys(saved[rk('avoid')]).length + badCount()"), ("case 'clrv': return clr('avoid');", "case 'clrv': forgetBad(); return clr('avoid');"),
   # one-way runs: the next tap or search picks the finish
@@ -211,9 +212,11 @@ patch('app.js', [
   ("encodeURIComponent(n + ' ' + REG[S.region].n + ' NY')}\">Photos of", "encodeURIComponent(n + ' ' + REG[S.region].n + (REG[S.region].dyn ? '' : ' NY'))}\">Photos of"),
   ("const guide = n => GUIDE.find(g => g.m.test(n));", "const guide = n => { const [a, b] = REG[S.region].at; return a > 40.9 && a < 42.2 && b > -74.6 && b < -73.7 ? GUIDE.find(g => g.m.test(n)) : undefined; };"),
   ("[10, 11, 0, 1, 2].includes(new Date().getMonth())", "Math.abs(REG[S.region].at[0]) > 38.8 && [10, 11, 0, 1, 2].includes((new Date().getMonth() + (REG[S.region].at[0] < 0 ? 6 : 0)) % 12)"),
-  ("// ---- start\n", (here / 'controls.js').read_text() + (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text().replace('__LOTS__', json.dumps(json.loads((here / 'parking.json').read_text()), ensure_ascii=False)) + (here / 'route.js').read_text() + (here / 'start.js').read_text() + (here / 'time.js').read_text() + (here / 'finish.js').read_text().replace('__STATIONS__', (here / 'stations.json').read_text().strip()) + (here / 'compare.js').read_text() + (here / 'names.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'steps.js').read_text() + (here / 'play.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + (here / 'picks.js').read_text().replace('__PICKS__', json.dumps(json.loads((here / 'picks.json').read_text()), ensure_ascii=False)) + (here / 'trails.js').read_text().replace('__SITES__', json.dumps(json.loads((here / 'trail-sites.json').read_text()), ensure_ascii=False)) + (here / 'layers.js').read_text() + (here / 'panel.js').read_text() + (here / 'simple.js').read_text() + (here / 'ran.js').read_text() + (here / 'lines.js').read_text() + (here / 'history.js').read_text() + "// ---- start\n"),
+  ("// ---- start\n", (here / 'controls.js').read_text() + (here / 'extra.js').read_text().replace('__MLYKEY__', MLY) + (here / 'places.js').read_text().replace('__LOTS__', json.dumps(json.loads((here / 'parking.json').read_text()), ensure_ascii=False)) + (here / 'route.js').read_text() + (here / 'start.js').read_text() + (here / 'time.js').read_text() + (here / 'finish.js').read_text().replace('__STATIONS__', (here / 'stations.json').read_text().strip()) + (here / 'compare.js').read_text() + (here / 'names.js').read_text() + (here / 'directions.js').read_text() + (here / 'drive.js').read_text() + (here / 'trips.js').read_text() + (here / 'workouts.js').read_text() + (here / 'tracks.js').read_text().replace('__TRACKS__', (here / 'tracks.json').read_text()) + (here / 'steps.js').read_text() + (here / 'play.js').read_text() + (here / 'photos.js').read_text().replace('__SVKEY__', KEY) + (here / 'picks.js').read_text().replace('__PICKS__', json.dumps(json.loads((here / 'picks.json').read_text()), ensure_ascii=False)) + (here / 'trails.js').read_text().replace('__SITES__', json.dumps(json.loads((here / 'trail-sites.json').read_text()), ensure_ascii=False)) + (here / 'layers.js').read_text() + (here / 'panel.js').read_text() + (here / 'simple.js').read_text() + (here / 'ran.js').read_text() + (here / 'ground.js').read_text() + (here / 'lines.js').read_text() + (here / 'history.js').read_text() + "// ---- start\n"),
 ])
 patch('engine.js', [
+  # after rain, dirt, grass and unrecorded paths cost twice as much, so routes keep to firm ground when they can
+  ("[1, 1.6, 1.6, 1.04][sf]", "[1, 1.6, p.mud ? 3.2 : 1.6, 1.04][sf]"),
   # an edited, reversed or reopened route is scored again, so it never shows without a match
   ("      postMessage({ id: m.id, r });", "      if (r?.E && ['drag', 'around', 'reverse', 'describe', 'match'].includes(m.op)) r.score = E.rank({ E: r.E, R: r, L: E.L(r.E), laps: m.laps || 1, cir: m.cir }, o);\n      postMessage({ id: m.id, r });"),
   # with a drive limit, trails compete with routes on foot, so both go by the same score

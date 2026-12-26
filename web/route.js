@@ -13,7 +13,7 @@ const SHORT = [
   ['trailway', 'Width unknown', 'Asphalt', 'Crowds unknown', 'there’s no water or restroom on it']
 ];
 const short = n => { const g = guide(n || ''); return g && SHORT.find(s => g.m.source.includes(s[0])); };
-const UNAME = ['Paved path', 'Sidewalk', 'Gravel or dirt', 'Rough dirt', 'Road, no sidewalk', 'Sidewalk unknown', 'Surface unknown'];
+const UNAME = ['Paved path', 'Sidewalk', 'Gravel or dirt', 'Dirt or grass', 'Road, no sidewalk', 'Sidewalk unknown', 'Surface not confirmed'];
 const FLAGGED = { 'You marked this to avoid': 'it uses a stretch you marked to avoid', 'Fast road, 45 mph or more, no sidewalk mapped': 'part is on a fast road with no sidewalk', 'No sidewalk mapped': 'part has no sidewalk', Stairs: 'there are stairs', 'Unnamed path, check it’s public': 'check that one unnamed path is public', 'Not lit': 'part isn’t lit', 'Isolated or industrial': 'part is isolated or industrial', 'More street crime reported here': 'part has more reported street crime', 'Path surface not recorded': 'part has no surface recorded', 'Dirt or rough path': 'part is rough dirt', Cobblestones: 'part is cobblestones' };
 // Surfaces from most to least, with any road running always near the front.
 const surfaces = r => UNDER.map((u, i) => [i, und(r, i)]).filter(z => z[1] > 25).sort((a, b) => b[1] - a[1]);
@@ -30,7 +30,7 @@ const gistLine = (r, link) => { const g = gist(r); return esc(g.head) + (g.but ?
 // Path, sidewalk and street with their shares. Surfaces carry the color they have on the map and chart, so the tags double as the key.
 function tags(r) {
   const T = r.cum.at(-1), s = r.trail > .3 && short(r.trailName), u = surfaces(r), all = u.length === 1, box = i => sq(UNDER[i][1]), one = u[0] && u[0][1] / T > .85, name = i => s && one && i === u[0][0] && s[2] !== 'Mixed surface' ? s[2] : UNAME[i], o = [];
-  if (u.some(z => z[0] === 4)) o.push([`${box(4)}${mi(und(r, 4))} in the street`, 1]);
+  if (mudSay(r)) o.push([DROP + mudSay(r), 1]); if (u.some(z => z[0] === 4)) o.push([`${box(4)}${mi(und(r, 4))} in the street`, 1]);
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
   const c = crowdLen(r); if (c > 250) o.push([`${sq(CROWD)}Likely crowded ${mi(c)}`, 1]); else o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']);
   const w = !s && r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, ''))?.w; if (s ? s[1] !== 'Width unknown' : w) o.push([s ? s[1] : (w[0] === w[1] ? w[0] : w.join(' to ')) + ' ft wide']);
@@ -79,7 +79,7 @@ function detail() {
   <p class="dim sub">${r.miles.toFixed(1)} mi ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   ${facts(r)}
-  ${ranLine(r)}
+  ${ranLine(r) || saidLine(routeSaid(r))}
   ${rideRow(r)}
   <div id="rtpics" class="thumbs">${satTiles(r)}</div>
   ${player(`<button class="chart" data-sec="hills" aria-label="Terrain and hills, ${Math.min(...r.prof)} to ${Math.max(...r.prof)} feet"><svg id="prof" style="--f:${relief(r)}" aria-hidden="true"></svg></button>`)}
