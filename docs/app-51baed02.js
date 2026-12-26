@@ -1134,11 +1134,18 @@ const ranked = () => routes.length > 1 && routes.every((r, i) => !i || (match(ro
 // The line under each route: where it lost most of its points, then anything that moved it down the list without touching the score.
 const groundWhy = r => { const T = r.cum.at(-1); return und(r, 4) > 150 ? 'running in the street' : und(r, 3) > .25 * T ? 'dirt or rough ground' : wayLen(r, 0) < .25 * T ? 'little car-free path' : und(r, 5) > .25 * T ? 'streets with no sidewalk data' : 'streets between the paths'; };
 const lossOf = r => { const q = r.parts; return q ? [[groundWhy(r), (q.ground - .4) * 4.5], [r.ob ? 'out and back' : r.laps > 1 ? 'laps' : 'repeats a stretch', q.repeat * 4.5], ['turns', q.turns * 4.5], ['crossings', q.cross * 4.5], ['traffic lights', q.lights * 4.5], ['wandering', q.detour * 4.5]].sort((x, y) => y[1] - x[1]) : []; };
+const downSay = (r, i) => { const q = r.parts, m = missOf(r); return !i || !q ? '' : [q.dist >= .03 && m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : ''].filter(Boolean).join(', '); };
 function whyRank(i) {
-  const r = routes[i], q = r.parts; if (!q || ten(r) == null) return ''; const L = lossOf(r).filter((z, j) => z[1] >= .5 && (!j || z[1] >= .6)).slice(0, 2).map(z => z[0]), m = missOf(r);
-  const down = [q.dist >= .03 && m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : ''].filter(Boolean);
-  return [L.length ? `Loses most for ${L.join(' and ')}` : ten(r) >= 9 ? 'Loses almost nothing' : '', i && down.length ? `Moved down the list: ${down.join(', ')}` : ''].filter(Boolean).join('. ');
+  const r = routes[i], q = r.parts; if (!q || ten(r) == null) return ''; const L = lossOf(r).filter((z, j) => z[1] >= .5 && (!j || z[1] >= .6)).slice(0, 2).map(z => z[0]);
+  return L.length ? `Loses most for ${L.join(' and ')}` : ten(r) >= 9 ? 'Loses almost nothing' : '';
 }
+// ---- the facts on each row of the list: ground in miles, hills as feet a mile and the steepest grade, stops and the longest run between them
+const GROUND1 = ['paved path', 'sidewalk', 'gravel', 'dirt', 'in the street', 'street, sidewalk unknown', 'path, surface unknown'];
+const groundSay = r => surfaces(r).filter(z => z[1] >= 160).slice(0, 3).map(([i, l]) => `${(l / 1609.34).toFixed(1)} mi ${GROUND1[i]}`).join(', ');
+const steepest = r => { const P = r.prof, T = r.cum.at(-1), k = Math.max(1, Math.round(160 / (T / (P.length - 1)))); let g = 0; for (let i = k; i < P.length; i++) g = Math.max(g, Math.abs(P[i] - P[i - k]) / 3.281 / (k * T / (P.length - 1))); return Math.round(g * 100); };
+const hillsSay = r => { const f = Math.round(r.climb / r.miles), g = steepest(r); return `${Math.round(r.climb)} ft of climb, ${f} ft a mile${g >= 2 ? `, steepest ${g}%` : ''}`; };
+const clearRun = r => { const { busy, lit } = xPlaces(r), D = [0, ...[...busy, ...lit].flatMap(g => g.at).sort((a, b) => a - b), r.cum.at(-1)]; let m = 0; for (let i = 1; i < D.length; i++) m = Math.max(m, D[i] - D[i - 1]); return m; };
+const stopsSay = r => { const f = xFacts(r), L = [f.lights ? withRep(plur(f.lights, 'traffic light'), f.lightRep) : '', busySay(r)].filter(Boolean); return L.length ? `${L.join(', ')}. Longest clear run ${(clearRun(r) / 1609.34).toFixed(1)} mi` : 'None to stop for'; };
 // What a route's score lost, in points, for the runner who taps the score.
 let tenOpen = -1;
 function tenWhy(r) {
@@ -1147,9 +1154,9 @@ function tenWhy(r) {
 }
 function shortTable() {
   const weak = weakOf(), open = weak.length && !weakShut().length, drv = routes.some(r => r.mins);
-  const row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i), n = ten(r), why = whyRank(i), g = gist(r);
+  const row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i), n = ten(r), why = whyRank(i), down = downSay(r, i);
     return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td data-r="${i}"><div class="rh"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}${n ? ', ' + tenSay(r) : ''}${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${litBadge(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span></button><span class="rm"><b>${byTime() ? dur(r.miles * S.pace) : r.miles.toFixed(1) + ' mi'}</b>${missTag(r)}${n ? `<button class="s10 t${tenWord(n)}" data-s10="${i}" aria-expanded="${tenOpen === i}" aria-label="${tenSay(r)}. What goes into the score">${tenSay(r)}</button>` : ''}</span></div>
-<p class="rls">${esc(cap(g.head))}.${w ? ` <span class="rlw">${esc(w)}.</span>` : ''}</p><p class="rln">${byTime() ? `<span><b>${r.miles.toFixed(1)} mi</b></span>` : ''}<span>Climb <b>${Math.round(r.climb)} ft</b></span><span>Lights <b>${lightCell(r).toLowerCase()}</b></span>${drv ? `<span>${r.mins ? `<b>${r.mins} min</b> drive` : 'On foot'}</span>` : ''}</p>${why ? `<p class="rly lo">${esc(why)}.</p>` : ''}${tenOpen === i ? tenWhy(r) : ''}${bar(r)}</td></tr></tbody>`; };
+${down ? `<p class="rld">${ten(r) > Math.min(...routes.slice(0, i).map(q => ten(q) ?? 10)) ? 'Scores higher but ranked lower' : 'Ranked lower'}: ${esc(down)}.</p>` : ''}${w && !(busySay(r) && w === cap(busySay(r))) ? `<p class="rls"><span class="rlw">${esc(w)}.</span></p>` : ''}<dl class="rlf"><dt>Ground</dt><dd>${groundSay(r)}</dd><dt>Hills</dt><dd>${hillsSay(r)}</dd><dt>Stops</dt><dd>${stopsSay(r)}</dd>${byTime() ? `<dt>Miles</dt><dd>${r.miles.toFixed(1)}</dd>` : ''}${drv ? `<dt>Drive</dt><dd>${r.mins ? r.mins + ' min' : 'None, on foot'}</dd>` : ''}</dl>${why ? `<p class="rly lo">${esc(why)}.</p>` : ''}${tenOpen === i ? tenWhy(r) : ''}${bar(r)}</td></tr></tbody>`; };
   const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), n = weak.length;
   return `${barKey(routes.filter((_, i) => open || !weak.includes(i)))}<table class="cmp rl">${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, ranked lower</span><span class="open1">${n} ranked lower</span></summary><table class="cmp rl">${weak.map(row).join('')}</table></details>` : ''}`;
 }
@@ -2888,7 +2895,7 @@ keepAsk().then(() => { const el = document.getElementById('keepsay'); if (el) el
 (async () => {
   try {
     view.innerHTML = '<h1>Plan a loop</h1><p class="dim">Loading streets, parks and sidewalks. This takes a few seconds the first time.</p>';
-    W = new Worker('engine-d8210767.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
+    W = new Worker('engine-87ebbb2e.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
     await boot();
   } catch (err) { console.error(err); G = null; view.innerHTML = '<h1>The map didn’t load</h1><p>Check your connection and reopen this page.</p>'; tip(''); }
 })();

@@ -237,7 +237,7 @@ class Engine {
   rank(c, o, D) {
     const r = c.R, mi = r.miles; let cost = 0; for (const e of c.E) cost += Math.min(20, this.w[e]) * this.len[e];
     // the parts of the score are kept (r.parts) so the app can say why one route ranks above another
-    const q = { ground: cost / c.L, lights: r.lights / mi * .035, cross: r.crossings / mi * .012 + r.xings.filter(z => !z.light).length / mi * .03, turns: r.turns.length / mi * (.015 + (o.easy ?? 60) / 100 * .085) + r.selfCross * .02 * ((o.easy ?? 60) / 60), repeat: r.repeat * (r.ob ? (r.trail > .9 ? .06 : r.trail > .6 ? .28 : .42) : c.cir ? .08 : c.laps > 1 ? .26 : .45), detour: r.detour * .9, ask: 0, dist: 0 };
+    const q = { ground: cost / c.L, lights: r.lights / mi * .13, cross: r.crossings / mi * .012 + r.xings.filter(z => !z.light).length / mi * .25, turns: r.turns.length / mi * (.015 + (o.easy ?? 60) / 100 * .085) + r.selfCross * .02 * ((o.easy ?? 60) / 60), repeat: r.repeat * (r.ob ? (r.trail > .9 ? .03 : r.trail > .6 ? .1 : .2) : c.cir ? .08 : c.laps > 1 ? .26 : .45), detour: r.detour * .9, ask: 0, dist: 0 };
     if (o.water && mi > 3) q.ask += r.stops.some(p => p.t === 0) ? 0 : .25;
     if (o.toilet) q.ask += r.stops.some(p => p.t === 1) ? 0 : .25;
     const g = r.climb / mi; if (o.hills === 'flat') q.ask += g / 250; if (o.hills === 'hilly') q.ask -= Math.min(.35, g / 250);
