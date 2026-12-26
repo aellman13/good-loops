@@ -20,11 +20,12 @@
     keepRecent({ n, sub: sub || '', la, lo }); if (screen !== 'plan') go('plan'); arrive(la, lo, n);
   }
   const onMap = (n, x, y) => ({ k: 'pin', n, sub: townIn(M, x, y, REG[S.region].n), d: gap(...ll(x, y)), run() { const [la, lo] = ll(x, y); hide(); q.value = ''; q.blur(); if (mode === 'place') return addPlace(x, y, n); keepRecent({ n, sub: this.sub, la, lo }); going++; opening = false; S.auto = false; off = [x, y]; scale = Math.max(scale, .15); if (screen !== 'plan') go('plan'); setStart(x, y, n); } });
-  function local(t) { if (!G) return []; let r = find(t); if (!r.length && /^\d+\s+\D/.test(t)) r = find(t.replace(/^\d+\s+/, '')); return r.map(z => onMap(...z)); }
-  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).sort((a, b) => !!b[1].pin - !!a[1].pin).map(([id, p]) => ({ k: p.pin === 'home' ? 'home' : 'save', n: p.n, sub: p.town || REG[p.region]?.n || '', run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
+  const isCorner = t => /\S\s+(and|at|&|@)\s+\S/i.test(t);
+  function local(t) { if (!G) return []; let r = find(t); if (!r.length && /^\d+\s+\D/.test(t)) r = find(t.replace(/^\d+\s+/, '')); for (let w = t.split(/\s+/), i = 0; !r.length && isCorner(t) && i < 4 && w.length > 2; i++) { const [x, y] = corner(w.join(' ')).split('&').map(z => z.trim()); r = find(x + ' & ' + y); for (const d of ['north ', 'south ', 'east ', 'west ']) if (!r.length && y) r = [...find(x + ' & ' + d + y), ...find(d + x + ' & ' + y)]; w.pop(); } return r.map(z => onMap(...z)); } // a corner typed with its town still matches the streets on this map
+  const kept = t => mode === 'place' ? [] : spotsKept().filter(([, p]) => !t || p.n.toLowerCase().includes(t.toLowerCase())).sort((a, b) => !!b[1].pin - !!a[1].pin).map(([id, p]) => ({ k: p.pin === 'home' ? 'home' : 'save', n: p.n, sub: placeTown(p), run() { hide(); q.value = ''; q.blur(); if (screen !== 'plan') go('plan'); toSpot(id); } }));
   function empty() {
     if (mode === 'place') return hide(); const P = pinning ? [] : kept(''), R = recent().filter(r => !P.some(p => p.n === r.n));
-    show([{ k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length && !pinning ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
+    show([...(pinning ? [{ head: pinning === 'home' ? 'Set Home: type the address, or pick Near me' : 'Second place: type its address, or pick Near me' }] : []), { k: 'gps', n: 'Near me', sub: 'Use my location', run() { hide(); q.blur(); nearMe(); } }, ...(P.length ? [{ head: 'Saved places' }, ...P] : []), ...(R.length && !pinning ? [{ head: 'Recent' }, ...R.map(r => ({ k: 'clock', n: r.n, sub: r.sub, d: gap(r.la, r.lo), run: () => land(r.la, r.lo, r.n, r.sub) }))] : [])]);
   }
   // Google's suggestions. One session covers the typing and the pick, which is how Google counts a search.
   const gAsk = (u, o = {}) => fetch('https://places.googleapis.com/v1/' + u, { ...o, headers: { 'X-Goog-Api-Key': SVKEY, 'Content-Type': 'application/json', ...o.headers } });
@@ -47,7 +48,7 @@
   function typed() {
     const t = q.value.trim(), my = ++seq; clearTimeout(wait); if (!t) return document.activeElement === q ? empty() : hide(); if (t.length < 2) return hide();
     const K = pinning ? [] : kept(t), loc = local(t), off = gOff || !navigator.onLine; show([...K, ...loc], off ? (loc.length || K.length ? '' : 'Nothing on this map.') + (navigator.onLine && t.length > 2 ? ' Press search on the keyboard to look everywhere.' : '') : '');
-    if (!off && t.length > 2) wait = setTimeout(async () => { try { const g = await google(t); if (my !== seq) return; show([...K, ...(g.length ? g : loc)], g.length ? 'Powered by Google' : 'Nothing found. Try adding the town.'); } catch { if (my === seq) typed(); } }, 220);
+    if (!off && t.length > 2) wait = setTimeout(async () => { try { const g = await google(t); if (my !== seq) return; const near = g.filter(r => r.d != null && r.d < 80000), G2 = bias() ? [...near, ...g.filter(r => !near.includes(r))] : g; const C = isCorner(t) ? loc.slice(0, 2) : []; show([...K, ...C, ...(g.length ? G2.filter(r => !C.some(c => c.n.toLowerCase() === r.n.toLowerCase())) : C.length ? [] : loc)], g.length ? 'Powered by Google' : 'Nothing found. Try adding the town.'); } catch { if (my === seq) typed(); } }, 220);
   }
   q.oninput = typed; q.addEventListener('focus', typed);
   q.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault(); if (gOff || !gUsed) return world(); L[0]?.run(); });

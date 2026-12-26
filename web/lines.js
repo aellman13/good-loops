@@ -4,7 +4,7 @@ const enc5 = L => { let o = '', a = 0, b = 0; const put = v => { v = v < 0 ? ~(v
 function dec5(s) { const o = []; let i = 0, a = 0, b = 0; const get = () => { let r = 0, k = 0, c; do { c = s.charCodeAt(i++) - 63; if (!(c >= 0) || k > 30) throw new Error('line'); r |= (c & 31) << k; k += 5; } while (c >= 32); return r & 1 ? ~(r >> 1) : r >> 1; }; while (i < s.length) { a += get(); b += get(); o.push([a / 1e5, b / 1e5]); } return o; }
 const lineOf = r => enc5(r.P.map(p => ll(...p))), lineSave = r => ({ line: lineOf(r), town: townIn(M, ...r.P[0], REG[S.region].n), tk: 1 });
 // The town a saved route says it is in: the nearest city or town on its map, not the map's own name (the Kingston map reaches New Paltz and Rhinebeck).
-function townIn(m, x, y, fb) { const T = m.towns || [], near = k => T.filter(t => t[3] < k).map(t => [Math.hypot(t[1] - x, t[2] - y), t[0]]).sort((a, b) => a[0] - b[0])[0]; return (near(2) || near(3) || [0, fb])[1]; }
+function townIn(m, x, y, fb) { const T = m.towns || [], near = k => T.filter(t => t[3] < k).map(t => [Math.hypot(t[1] - x, t[2] - y), t[0]]).sort((a, b) => a[0] - b[0])[0], big = T.filter(t => t[3] < 2); return big.length === 1 && big[0][3] === 0 ? big[0][0] : (near(3) || [0, fb])[1]; } // a map of one city says the city; elsewhere the nearest town or village
 // The line of a saved route from its street numbers, or null when they don't fit this map.
 function chainOf(g, m, E, s) {
   const n = g.nodes, e = g.edges, o = [], put = (x, y) => o.push([y / m.origin[3] + m.origin[1], x / m.origin[2] + m.origin[0]]); let v = s; if (!E?.length || n.x[s] == null) return null; put(n.x[s] / 2, n.y[s] / 2);
@@ -14,7 +14,7 @@ function chainOf(g, m, E, s) {
 // Routes and places saved before this had no line or position. Add them while the map they fit is at hand.
 function lineFill(id, g = G, m = M) {
   for (const [k, r] of Object.entries(saved.routes)) if ((r.region || 'brooklyn') === id && (!r.line || !r.tk)) { try { const L = r.line ? dec5(r.line) : chainOf(g, m, JSON.parse(r.E), r.s); if (L) store.put('routes', k, { ...r, line: r.line || enc5(L), town: townIn(m, (L[0][1] - m.origin[0]) * m.origin[2], (L[0][0] - m.origin[1]) * m.origin[3], REG[id].n), tk: 1 }); } catch {} }
-  for (const [k, p] of Object.entries(saved.places)) if (p.la == null && p.region === id) store.put('places', k, { ...p, la: p.y / m.origin[3] + m.origin[1], lo: p.x / m.origin[2] + m.origin[0] });
+  for (const [k, p] of Object.entries(saved.places)) if ((p.la == null || !p.town) && p.region === id) store.put('places', k, { ...p, la: p.y / m.origin[3] + m.origin[1], lo: p.x / m.origin[2] + m.origin[0], town: townIn(m, p.x, p.y, REG[id].n) });
 }
 async function lineAll() { const ids = new Set([...Object.values(saved.routes).filter(r => !r.line).map(r => r.region || 'brooklyn'), ...Object.values(saved.places).filter(p => p.la == null).map(p => p.region)]); for (const id of ids) { const r = REG[id]; if (!r) continue; try { lineFill(id, ...(have[id] || (r.dyn ? await getMap(id) : await Promise.all([r.g, r.m].map(f => fetch(f).then(q => q.json())))))); } catch {} } }
 const gapTo = (P, x, y) => { let b = 1e9; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], dx = P[i][0] - ax, dy = P[i][1] - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); b = Math.min(b, Math.hypot(x - ax - t * dx, y - ay - t * dy)); } return b; };

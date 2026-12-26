@@ -6,7 +6,7 @@ $('#key').addEventListener('click', e => { if (e.target.closest('.kx')) keyShut(
 layEl.addEventListener('click', e => { if (e.target.closest('[data-key]')) { layOpen(false); if ($('#key').hidden) $('#keyb').click(); } });
 // Go through, stay inside and block sit behind one button, where they can change the search.
 const adjMenu = on => { $('#adjm').hidden = !on; $('#adj').setAttribute('aria-expanded', on); };
-function railH() { $('#rail').hidden = !(screen === 'plan' && !opening || screen === 'results' && !R()?.wk); adjMenu(false); keyShut(); }
+function railH() { document.body.toggleAttribute('data-open', opening && screen === 'plan'); $('#rail').hidden = !(screen === 'plan' && !opening || screen === 'results' && !R()?.wk); adjMenu(false); keyShut(); }
 $('#adj').onclick = () => { layOpen(false); adjMenu($('#adjm').hidden); }; $('#adjm').addEventListener('click', () => adjMenu(false)); cv.addEventListener('pointerdown', () => adjMenu(false)); mapBtn.addEventListener('click', () => adjMenu(false));
 // ---- darkness. The first and last 20 minutes around the sun still have light. Skipped for a place in another time zone, where "now" isn't when you'd run.
 function darkness(m, at = new Date()) {
@@ -33,7 +33,7 @@ function darkRow(r) {
 if (!S.paceSet && S.pace === 8.5) { S.pace = 9.5; keep(); } // 8:30 was the old default, stored without anyone choosing it
 const paceText = () => { const s = Math.round(S.pace * 60); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const paceRow = () => `<div class="row sp pace"><span>Easy pace<br><small class="dim">For run times and sunset</small></span><span class="row"><button class="step" data-pace="-.25" aria-label="15 seconds faster">−</button><b><span class="pacev">${paceText()}</span><small> a mile</small></b><button class="step" data-pace=".25" aria-label="15 seconds slower">+</button></span></div>`;
-view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); distShow(); } });
+view.addEventListener('click', e => { const b = e.target.closest('[data-pace]'); if (!b) return; S.pace = Math.max(5, Math.min(16, S.pace + +b.dataset.pace)); S.paceSet = true; keep(); view.querySelectorAll('.pacev').forEach(q => q.textContent = paceText()); if ($('#mins')) { setMin(S.time); plan(); } });
 // ---- water markers wait until water is switched on in the layers or picked under "I need"
 const stopOn = p => p.t !== 4 && (p.t !== 2 || S.coffee) && (p.t !== 0 || S.water || layOn('water'));
 // A map menu that reaches over the panel closes when the panel is touched.

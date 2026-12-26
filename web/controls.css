@@ -1,4 +1,6 @@
 /* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
+/* the opening screen has one search box: the bar on the map shows once Where to? is tapped */
+[data-open] #q:not(:focus):placeholder-shown{opacity:0;pointer-events:none}
 /* settings, and the workout row on the plan list */
 .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}.one{display:grid;gap:var(--gap)}.wrow .rowb b{flex:1;min-width:0;text-align:end;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.setg{margin-top:12px}
 /* opening screen: the name, one Where to? box, then the one-tap starts. A first-time visitor sees a plain backdrop, not a town they aren't in */
