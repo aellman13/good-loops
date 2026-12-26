@@ -244,7 +244,9 @@ patch('app.js', [
   ("if (draft.length) line(draft, 3, C.ink);", "if (draft.length) line(draft, 3, C.ink); if (ghost && edit) line(ghost.P, 3, C.ink, 1, [7, 6]);"),
   ("</b><br>${esc(l.why)}</li>`).join('')}</ul>`) : ''}`;", "</b>${l.r ? ` <span class=\"dim\">${Math.round(l.r.climb)} ft climb, ${l.r.turns.length} turns</span>` : ''}<br>${esc(l.why)}${l.r ? ` <button class=\"txt\" data-lost=\"${lost.indexOf(l)}\">Open it</button>` : ''}</li>`).join('')}</ul>`) : ''}`;"),
   ("['On trail', r => pc(r.trail)]", "['Car-free path', r => pc(r.trail)]"),
-  ("(r.name || r.top[0] || 'loop').replace(/[^\\w]+/g, '-')", "(r.name || r.top[0] || 'loop').replace(/[^\\p{L}\\p{N}]+/gu, '-')"),
+  # the watch gets the name the app shows, in the route and in the file's name
+  ("(r.name || r.top[0] || 'loop').replace(/[^\\w]+/g, '-')", "(r.name || label(r, sel)).replace(/[^\\p{L}\\p{N}]+/gu, '-').replace(/^-|-$/g, '')"),
+  ("const n = esc(r.name || `${r.top[0] || REG[S.region].n} ${r.miles.toFixed(1)} mi`);", "const n = esc(r.name || label(r, routes.indexOf(r)));"),
   ("`What lost (${lost.length})`", "`${lost.length} route${lost.length > 1 ? 's' : ''} left out, and why`"),
   ("['trails', 'Trails first']", "['trails', 'Prefer trails']"),
   ('<label for="easy">Easy to follow</label><input type="range" id="easy" min="0" max="100" value="${S.easy}"><div class="row sp dim"><span>Better streets</span><span>Fewer turns</span></div>', "${icu.key ? '' : `<label>Planned workouts</label><button class=\"alt\" data-w=\"work\" style=\"width:100%\">Workouts</button><p class=\"dim\">For people who plan in intervals.icu.</p>`}"),
