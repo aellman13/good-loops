@@ -28,7 +28,7 @@ function farView() {
 // Farther trails that aren't mapped yet, under the routes, with an estimated match.
 function reachBox() {
   if (!S.drive || !REG[S.region].dyn || R()?.wk) return ''; if (far.err) return `<p class="dim">${far.err} <button class="txt" data-w="faragain">Try again</button></p>`; if (!far.L) return '<p class="dim" id="farwait">Looking for trails farther out…</p>';
-  const F = farList().slice(0, 5); return F.length ? `<div class="box"><b>Trails farther out</b><ul class="list">${F.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${t.g} match, ${t.m} min drive, ${[t.mi + ' mi', groundOf(t) || 'surface not confirmed'].filter(Boolean).join(', ')}${mudChip(t)}</li>`).join('')}</ul><p class="dim">Not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>` : '';
+  const F = farList().slice(0, 5); return F.length ? `<div class="box"><b>Trails farther out</b><ul class="list">${F.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${tenOfMatch(t.g)}, ${t.m} min drive, ${[t.mi + ' mi', groundOf(t) || 'surface not confirmed'].filter(Boolean).join(', ')}${mudChip(t)}</li>`).join('')}</ul><p class="dim">Not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>` : '';
 }
 async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
@@ -41,7 +41,7 @@ async function mixLoops() {
     const A = foot.error ? [] : foot.routes, C = (car.routes || []).filter(q => !A.some(r => r.trail > .5 && trailKey(r.trailName) === trailKey(q.trailOf) && r.score <= q.score + q.mins * COST)), cost = q => q.score + (q.mins || 0) * COST, by = (a, b) => cost(a) - cost(b);
     const must = [...[...A].sort(by).slice(0, 2), ...[...C].sort(by).slice(0, 1)], L = [...must, ...[...A, ...C].sort(by).filter(q => !must.includes(q)).slice(0, 5 - must.length)].sort(by); // always the best two on foot and the best drive
     if (!L.length && !rec.length && !liked.length) { msg = foot.error; go('plan'); return; }
-    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); await rainSoon([...routes, ...rec, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
+    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); await rainSoon([...routes, ...rec, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive moves a route down the list, not its score.`; sel = 0; undo = []; go('results');
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }

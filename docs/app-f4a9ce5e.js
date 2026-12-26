@@ -272,7 +272,7 @@ function rate(r) { const m = r.miles; return [['Away from cars', share(r, [1, .6
 
 function results() {
   if (R()?.wk) return workResults();
-  const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Miles', r => r.miles.toFixed(1)], ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ['Car-free path', r => pc(r.trail)], ['Stops per mile', r => stopsPer(r).toFixed(1)], ['No sidewalk', r => r.nosw > 25 ? mi(r.nosw) : 'None'], ['Loud', r => r.loud > .05 ? pc(r.loud) : 'No']], r0 = R();
+  const col = [['Score', r => tenSay(r) || '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []), ['Miles', r => r.miles.toFixed(1)], ['Climb', r => Math.round(r.climb) + ' ft'], ['Run time', r => dur(r.miles * S.pace)], ['Turns', r => r.turns.length], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ['Car-free path', r => pc(r.trail)], ['Stops per mile', r => stopsPer(r).toFixed(1)], ['No sidewalk', r => r.nosw > 25 ? mi(r.nosw) : 'None'], ['Loud', r => r.loud > .05 ? pc(r.loud) : 'No']], r0 = R();
   view.innerHTML = `<div class="row sp"><h1>${routes.length} route${routes.length === 1 ? '' : 's'}${routes.length > 1 && routes.every((r, i) => !i || (match(routes[i - 1]) ?? 0) >= (match(r) ?? 0)) ? ', best first' : ''}</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div>${topLine()}
   ${shortTable()}${reachBox()}${det("allnum", "Compare side by side", `<div class="scroll"><table><thead><tr><th></th>${routes.map((r, i) => `<th><button class="colb" data-ro="${i}" aria-pressed="${i === sel}" aria-label="Open route ${i + 1}${PICK[r.pick] ? ', recommended by runners' : ''}">${recIcon(r)}${i + 1}. ${esc(label(r, i).replace(/ inside loop/, ' in').replace(/ outside sidewalk/, ' out').replace(/^Prospect Park: (\d)/, 'Prospect Park $1'))} ›</button></th>`).join('')}</tr></thead><tbody>${col.map(([n, f]) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${f(r)}</td>`).join('')}</tr>`).join('')}${rate(r0).map(([n], k) => `<tr><td class="name">${n}</td>${routes.map((r, i) => `<td data-r="${i}" class="${i === sel ? 'on' : ''}">${rate(r)[k][1]}/10</td>`).join('')}</tr>`).join('')}</tbody></table></div>`)}
   ${recNote()}
@@ -848,7 +848,7 @@ function detail() {
   else {
     const k = r.wk, tg = tags(r);
     view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel) + wayTag(r)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel) + wayTag(r))}</h1><button class="alt rate1" data-w="rran">${ranOf(r) || routeSaid(r) && !routeSaid(r).crowd ? 'Rated' : 'Rate it'}</button><button class="bk" data-a="${placeFrom(r)}" aria-label="Back">${bi('back')}</button></div>
-  <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
+  <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${tenSay(r) ? ` · <b class="ten1">${tenSay(r)}</b>` : ''}${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">${bi('map')}On the map</button></div>` : ''}
   ${facts(r)}
   ${ranLine(r) || saidLine(routeSaid(r))}${G ? crowdLine(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : ''}
@@ -1115,13 +1115,42 @@ function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(
 const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}${hillSay() ? `<p class="top1 miss">${hillSay()}</p>` : ''}${litNone() ? `<p class="top1 miss">${litNone()}</p>` : ''}`; };
 // One line saying what the bar colors mean, with only the colors that are on screen.
 const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street', 3], ['Unknown', 2]].filter(([, i]) => L.some(r => i === 2 ? unk(r) : wayLen(r, i) > 25)).map(([n, i]) => `<span>${sq(i === 2 ? PALE : WAYS[i][1])}${n}</span>`).join('')}</p>`;
-function shortTable() {
-  const n1 = v => v < .05 ? '0' : v.toFixed(1), C = [byTime() ? ['Time', r => dur(r.miles * S.pace) + missTag(r)] : ['Miles', r => r.miles.toFixed(1) + missTag(r)], ...(routes.some(r => r.mins) ? [['Drive min', r => r.mins || '–']] : []), ['Climb ft', r => Math.round(r.climb)], ['Stops/mi', r => n1(stopsPer(r))]], weak = weakOf(), open = weak.length && !weakShut().length;
-  const cols = `<colgroup><col style="width:38px">${C.map(() => `<col style="width:${C.length > 3 ? 15 : 18}%">`).join('')}<col></colgroup>`, row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i);
-    return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td colspan="${C.length + 2}" data-r="${i}"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}, ${match(r) ?? 'no'} match${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${litBadge(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span><em class="${low ? 'bad' : 'ok'}"><small>match</small>${match(r) ?? '–'}</em></button></td></tr><tr class="nums"><td data-r="${i}"></td>${C.map(c => `<td data-r="${i}">${c[1](r)}</td>`).join('')}<td data-r="${i}" class="watch"><span>${esc(w)}</span></td></tr><tr><td data-r="${i}"></td><td colspan="${C.length + 1}" data-r="${i}">${bar(r)}</td></tr></tbody>`; };
-  const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), hi = Math.max(...weak.map(i => match(routes[i]) ?? 0)), n = weak.length;
-  return `${barKey(routes.filter((_, i) => open || !weak.includes(i)))}<table class="cmp">${cols}<thead><tr><th></th>${C.map(c => `<th scope="col">${c[0]}</th>`).join('')}<th scope="col" class="watch">Watch for</th></tr></thead>${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, match ${hi}${n > 1 ? ' and under' : ''}</span><span class="open1">${n} weaker match${n > 1 ? 'es' : ''}</span></summary><table class="cmp">${cols}${weak.map(row).join('')}</table></details>` : ''}`;
+// ---- one score for every place: a word and a number out of 10, from the same parts of the map everywhere.
+// How close a route is to the distance asked for, extras asked for and any drive change its place in the list, not its score.
+const qual = r => r.score == null ? null : r.score - (r.parts ? r.parts.ask + r.parts.dist : 0), tenOf = q => Math.max(1, Math.min(10, Math.round(10 - (q - .4) * 4.5)));
+const ten = r => { const q = qual(r); return q == null ? null : tenOf(q); }, tenWord = n => n >= 9 ? 'Great' : n >= 7 ? 'Good' : n >= 5 ? 'OK' : 'Rough';
+const tenSay = r => { const n = ten(r); return n == null ? '' : `${tenWord(n)} ${n}/10`; }, tenOfMatch = g => { const n = tenOf(.3 + (100 - g) / 55); return `${tenWord(n)} ${n}/10`; };
+// Why a route sits where it does: the part of the ranking where it differs most from the top route (or, for the top route, from the second).
+const miSay = m => (m / 1609.34).toFixed(1) + " mi", rankParts = r => r.parts && r.score != null ? { ...r.parts, drive: r.mins ? Math.max(0, (r.sc ?? r.score) - r.score) : 0 } : null;
+function rankSay(k, r, o, up) {
+  const cf = wayLen(r, 0), co = wayLen(o, 0), m = missOf(r);
+  return { ground: up ? cf > co + 300 ? `more car-free path, ${miSay(cf)}` : 'quieter streets' : cf < co - 300 ? cf > 150 ? `less car-free path, ${miSay(cf)}` : 'no car-free path' : 'busier streets',
+    lights: up ? 'fewer traffic lights' : 'more traffic lights', cross: up ? 'fewer crossings' : 'more crossings', turns: up ? 'fewer turns' : 'more turns',
+    repeat: up ? o.ob && !r.ob ? 'a loop, not out and back' : 'less doubling back' : r.ob && !o.ob ? 'out and back' : r.ob ? 'more of the out and back is off trail' : 'repeats a stretch',
+    detour: up ? 'more direct' : 'wanders more', ask: up ? 'closer to what you asked for' : 'less of what you asked for',
+    dist: up ? 'closer to the distance you asked for' : m ? m.replace(/^([\d.]+)(?= )/, '$1 mi') : 'farther from the distance you asked for', drive: up ? 'no drive' : `${r.mins} min drive` }[k];
 }
+const ranked = () => routes.length > 1 && routes.every((r, i) => !i || (match(routes[i - 1]) ?? 0) >= (match(r) ?? 0));
+function whyRank(i) {
+  if (!ranked()) return ''; const r = routes[i], o = routes[i ? 0 : 1], a = rankParts(r), b = rankParts(o); if (!a || !b) return '';
+  const D = Object.keys(a).map(k => [(i ? a[k] - b[k] : b[k] - a[k]), k]).sort((x, y) => y[0] - x[0]), L = D.filter((d, j) => d[0] >= .03 && (!j || d[0] >= .05 && d[0] >= .6 * D[0][0])).slice(0, 2).map(d => rankSay(d[1], r, o, !i));
+  return i ? L.length ? `Lower than 1: ${L.join(', ')}` : 'Just behind 1' : L.length ? `Ranked first: ${L.join(', ')}` : '';
+}
+// What a route's score lost, in points, for the runner who taps the score.
+let tenOpen = -1;
+function tenWhy(r) {
+  const q = r.parts, n = ten(r), L = q ? [['Path and street quality', (q.ground - .4) * 4.5], [r.ob ? 'Out and back' : 'Repeated stretches', q.repeat * 4.5], ['Turns', q.turns * 4.5], ['Crossings', q.cross * 4.5], ['Traffic lights', q.lights * 4.5], ['Wandering', q.detour * 4.5]].filter(z => z[1] >= .15).sort((x, y) => y[1] - x[1]) : [];
+  return `<div class="s10x"><p><b>${tenSay(r)}.</b> One scale for every place, worked out from the map, not from reviews. ${n >= 9 ? 'Mostly car-free, with almost nothing to stop for.' : n >= 7 ? 'A good run with a few things against it.' : n >= 5 ? 'Runnable, with clear drawbacks.' : 'The map shows little here that is good to run on.'}</p>${L.length ? `<p class="dim">Where it lost points</p><ul>${L.map(z => `<li><span>${z[0]}</span><b>−${z[1].toFixed(1)}</b></li>`).join('')}</ul>` : ''}<p class="dim">Unlit stretches cost more when you run in the dark. Being off the distance you asked for, or a drive, moves a route down the list but doesn’t change its score.</p></div>`;
+}
+function shortTable() {
+  const weak = weakOf(), open = weak.length && !weakShut().length, drv = routes.some(r => r.mins);
+  const row = i => { const r = routes[i], w = watchFor(r), rv = ranTag(r), nm = shortName(r, i), low = weak.includes(i), n = ten(r), why = whyRank(i), g = gist(r);
+    return `<tbody class="${i === sel ? 'on' : ''}${low ? ' low' : ''}"><tr><td data-r="${i}"><div class="rh"><button class="cn" data-ro="${i}" aria-label="Open route ${i + 1}, ${esc(nm)}${n ? ', ' + tenSay(r) : ''}${PICK[r.pick] ? ', recommended by runners' : ''}${w ? ', ' + esc(w) : ''}"><i style="border-color:${i === sel ? 'var(--ink)' : lineCol(i)}">${i + 1}</i><span><b>${esc(nm)}</b>${recIcon(r)}${litBadge(r)}${rv?.[2] === 'ok' ? `<small class="ok">${rv[1]}</small>` : ''}</span></button><span class="rm"><b>${byTime() ? dur(r.miles * S.pace) : r.miles.toFixed(1) + ' mi'}</b>${missTag(r)}${n ? `<button class="s10 t${tenWord(n)}" data-s10="${i}" aria-expanded="${tenOpen === i}" aria-label="${tenSay(r)}. What goes into the score">${tenSay(r)}</button>` : ''}</span></div>
+<p class="rls">${esc(cap(g.head))}.${w ? ` <span class="rlw">${esc(w)}.</span>` : ''}</p><p class="rln">${byTime() ? `<span><b>${r.miles.toFixed(1)} mi</b></span>` : ''}<span>Climb <b>${Math.round(r.climb)} ft</b></span><span>Lights <b>${lightCell(r).toLowerCase()}</b></span>${drv ? `<span>${r.mins ? `<b>${r.mins} min</b> drive` : 'On foot'}</span>` : ''}</p>${why ? `<p class="rly${i ? ' lo' : ''}">${esc(why)}</p>` : ''}${tenOpen === i ? tenWhy(r) : ''}${bar(r)}</td></tr></tbody>`; };
+  const strong = routes.map((_, i) => i).filter(i => !weak.includes(i)), n = weak.length;
+  return `${barKey(routes.filter((_, i) => open || !weak.includes(i)))}<table class="cmp rl">${strong.map(row).join('')}</table>${n ? `<details class="weak" ${open ? 'open' : ''}><summary><span class="shut1">${n} more, ranked lower</span><span class="open1">${n} ranked lower</span></summary><table class="cmp rl">${weak.map(row).join('')}</table></details>` : ''}`;
+}
+view.addEventListener('click', e => { const b = e.target.closest('[data-s10]'); if (!b) return; const i = +b.dataset.s10; tenOpen = tenOpen === i ? -1 : i; const auto = panelAuto(), y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y; if (auto) panelFit(); });
 view.addEventListener('click', e => {
   if (!e.target.closest('.weak>summary')) return; e.preventDefault(); const auto = panelAuto(), w = weakOf(); if (weakShut().length) openSec.add('weak'); else { openSec.delete('weak'); if (w.includes(sel)) sel = routes.findIndex((_, i) => !w.includes(i)); }
   const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y; if (auto) panelFit(); draw();
@@ -1242,7 +1271,7 @@ function farView() {
 // Farther trails that aren't mapped yet, under the routes, with an estimated match.
 function reachBox() {
   if (!S.drive || !REG[S.region].dyn || R()?.wk) return ''; if (far.err) return `<p class="dim">${far.err} <button class="txt" data-w="faragain">${bi('again')}Try again</button></p>`; if (!far.L) return '<p class="dim" id="farwait">Looking for trails farther out…</p>';
-  const F = farList().slice(0, 5); return F.length ? `<div class="box"><b>Trails farther out</b><ul class="list">${F.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${t.g} match, ${t.m} min drive, ${[t.mi + ' mi', groundOf(t) || 'surface not confirmed'].filter(Boolean).join(', ')}${mudChip(t)}</li>`).join('')}</ul><p class="dim">Not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>` : '';
+  const F = farList().slice(0, 5); return F.length ? `<div class="box"><b>Trails farther out</b><ul class="list">${F.map(t => `<li><button class="txt" data-w="farpick" data-i="${t.i}">${esc(t.n)}</button><br>About ${tenOfMatch(t.g)}, ${t.m} min drive, ${[t.mi + ' mi', groundOf(t) || 'surface not confirmed'].filter(Boolean).join(', ')}${mudChip(t)}</li>`).join('')}</ul><p class="dim">Not mapped yet. Tap one to map it and plan ${S.miles} mi there.</p></div>` : '';
 }
 async function mixLoops() {
   if (!await enough()) return; busy = true; msg = ''; render(); litSaid = litTag(); const o = prefs(), tok = ++hintTok; hint = []; o.places = undefined;
@@ -1255,7 +1284,7 @@ async function mixLoops() {
     const A = foot.error ? [] : foot.routes, C = (car.routes || []).filter(q => !A.some(r => r.trail > .5 && trailKey(r.trailName) === trailKey(q.trailOf) && r.score <= q.score + q.mins * COST)), cost = q => q.score + (q.mins || 0) * COST, by = (a, b) => cost(a) - cost(b);
     const must = [...[...A].sort(by).slice(0, 2), ...[...C].sort(by).slice(0, 1)], L = [...must, ...[...A, ...C].sort(by).filter(q => !must.includes(q)).slice(0, 5 - must.length)].sort(by); // always the best two on foot and the best drive
     if (!L.length && !rec.length && !liked.length) { msg = foot.error; go('plan'); return; }
-    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); await rainSoon([...routes, ...rec, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive lowers the match a little.`; sel = 0; undo = []; go('results');
+    routes = L.map(q => take(q, q)); for (const r of routes) r.sc = cost(r); await rainSoon([...routes, ...rec, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(rec); mixRan(liked); lost = [...(car.lost || []), ...(foot.lost || [])].slice(0, 6); searched = `On foot or up to ${S.mins} min drive from ${S.startName}. A drive moves a route down the list, not its score.`; sel = 0; undo = []; go('results');
     if (foot.risky && !routes[0].mins) tip('No clean route on foot from here. It uses roads without sidewalks, so check the flags.', 'OK', () => tip(''), true); requestAnimationFrame(() => fitAll());
   } catch { busy = false; msg = 'Something broke while comparing routes. Try again.'; render(); }
 }

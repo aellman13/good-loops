@@ -167,7 +167,7 @@ patch('app.js', [
   # the plan screen is one list: start, distance, drive, finish. Saving the start is in the start's own list
   ("""  <div class="chips one"><span class="from">From <b>${esc(S.startName)}</b></span>${myPlaces().filter(([, p]) => !same(p)).map(([id, p]) => `<button data-pl="${esc(id)}">${esc(p.n)}</button>`).join('')}${naming ? '' : myPlaces().some(([, p]) => same(p)) ? '<button data-a="unplace">Remove</button>' : '<button data-a="name">Save start</button>'}</div>\n""", ""),
   ("""<p class="dim">${esc(searched)}</p>\n""", """${topLine()}\n"""),
-  ("const col = [['Match', r => match(r) ?? '–'],", "const col = [['Match', r => match(r) ?? '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []),"),
+  ("const col = [['Match', r => match(r) ?? '–'],", "const col = [['Score', r => tenSay(r) || '–'], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : []),"),
   (", ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'None']] : [])], r0", "], r0"),
   # places on the map as layers, in place of the list of tracks
   ("  // your areas\n", "  drawTrailList(C, T, U); drawLayers(C, T, U);\n  // your areas\n"),
