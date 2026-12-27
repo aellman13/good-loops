@@ -604,7 +604,7 @@ function drawGround(r) {
   cx.font = '600 12.5px Barlow,sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'left';
   const sh = r.trail > .3 && short(r.trailName), u = surfaces(r), one = sh && u[0] && u[0][1] / T > .85; // the same name the tag under the chart uses
   for (const [i, [d, , d0, d1]] of [...best].sort((a, b) => (b[0] === 3 || b[0] === 4) - (a[0] === 3 || a[0] === 4) || b[1][1] - a[1][1]).slice(0, 3)) { // the ones that could hurt get first pick of the room
-    const bad = i === 3 || i === 4, t = surfWord(r, i) + (bad ? ', ' + milesAt(d0, d1) : ''), w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
+    const bad = i === 3 || i === 4, t = (unsureLen(r, i, d0, d1) > .5 * (d1 - d0) ? unsureWord(surfName(r, i)) : surfName(r, i)) + (bad ? ', ' + milesAt(d0, d1) : ''), w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
     // try each side of the line, then further along it
     const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25], ...(bad ? [[1, .12], [-1, .12], [1, -.12], [-1, -.12], [1, .4], [-1, .4], [1, -.4], [-1, -.4]] : [])].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
     if (!spot) continue; const [a, b] = spot; pinHits.push([a + w / 2, b + 11, w / 2, null]);
@@ -777,7 +777,10 @@ const SHORT = [
 const short = n => { const g = guide(n || ''); return g && SHORT.find(s => g.m.source.includes(s[0])); };
 const UNAME = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt or rough', 'Road, no sidewalk', 'Street, sidewalk unknown', 'Path, surface unknown'];
 // The word for one kind of ground on one route. A trail's own word ("Stone dust") stands only for the kind that makes up nearly all of the route, never for the rest.
-function surfWord(r, i) { const s = r && r.trail > .3 && short(r.trailName), u = r ? surfaces(r) : [], T = r ? r.cum.at(-1) : 1; return s && s[2] !== 'Mixed surface' && u[0] && u[0][0] === i && u[0][1] / T > .85 && i !== 4 && i !== 5 ? s[2] : i === 2 && r && r.firmDirt > .15 ? r.firmDirt > .85 ? 'Packed dirt' : 'Gravel and packed dirt' : UNAME[i]; }
+const unsureLen = (r, i, a = 0, b = 1e9) => (r?.unsure || []).reduce((t, z) => t + (z[0] === i ? Math.max(0, Math.min(z[2], b) - Math.max(z[1], a)) : 0), 0), unsureWord = w => w === UNAME[0] ? 'Probably paved' : w + ' (not confirmed)';
+// A kind of ground that is mostly a best guess on this route says so.
+function surfWord(r, i) { const w = surfName(r, i), q = unsureLen(r, i); return q > 400 && q > .5 * und(r, i) ? unsureWord(w) : w; }
+function surfName(r, i) { const s = r && r.trail > .3 && short(r.trailName), u = r ? surfaces(r) : [], T = r ? r.cum.at(-1) : 1; return s && s[2] !== 'Mixed surface' && u[0] && u[0][0] === i && u[0][1] / T > .85 && i !== 4 && i !== 5 ? s[2] : i === 2 && r && r.firmDirt > .15 ? r.firmDirt > .85 ? 'Packed dirt' : 'Gravel and packed dirt' : UNAME[i]; }
 const FLAGGED = { 'You marked this to avoid': 'it uses a stretch you marked to avoid', 'Fast road, 45 mph or more, no sidewalk mapped': 'part is on a fast road with no sidewalk', 'No sidewalk mapped': 'part has no sidewalk', Stairs: 'there are stairs', 'Unnamed path, check it’s public': 'check that one unnamed path is public', 'Not lit': 'part isn’t lit', 'Isolated or industrial': 'part is isolated or industrial', 'More street crime reported here': 'part has more reported street crime', 'Path surface not recorded': 'part has no surface recorded', 'Dirt or rough path': 'part is rough dirt', Cobblestones: 'part is cobblestones' };
 // Surfaces from most to least, with any road running always near the front.
 const surfaces = r => UNDER.map((u, i) => [i, und(r, i)]).filter(z => z[1] > 25).sort((a, b) => b[1] - a[1]);
@@ -815,6 +818,7 @@ function tags(r) {
   if (snowSay(r)) o.push([snowSay(r), 1]);
   if (mudSay(r)) o.push([DROP + mudSay(r), 1]); if (u.some(z => z[0] === 4)) o.push([`${box(4)}${mi(und(r, 4))} in the street`, 1]);
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
+  for (const i of [0, 2]) { const q = unsureLen(r, i); if (q > 400 && q <= .5 * und(r, i)) o.push([`${box(i)}${mi(q)} ${unsureWord(surfName(r, i)).toLowerCase()}`]); }
   const c = crowdLen(r); if (c > 250) o.push([`${sq(CROWD)}Likely crowded ${mi(c)}`, 1]); else o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']);
   const w = !s && r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, ''))?.w; if (s ? s[1] !== 'Width unknown' : w) o.push([s ? s[1] : (w[0] === w[1] ? w[0] : w.join(' to ')) + ' ft wide']);
   if (darkTag(r)) o.push([darkTag(r), 1]); return o;
@@ -3288,7 +3292,7 @@ keepAsk().then(() => { const el = document.getElementById('keepsay'); if (el) el
 (async () => {
   try {
     view.innerHTML = '<h1>Plan a loop</h1><p class="dim">Loading streets, parks and sidewalks. This takes a few seconds the first time.</p>';
-    W = new Worker('engine-bd6cfd18.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
+    W = new Worker('engine-bad9d3d1.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
     await boot();
   } catch (err) { console.error(err); G = null; view.innerHTML = '<h1>The map didn’t load</h1><p>Check your connection and reopen this page.</p>'; tip(''); }
 })();

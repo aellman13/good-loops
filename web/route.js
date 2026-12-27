@@ -15,7 +15,10 @@ const SHORT = [
 const short = n => { const g = guide(n || ''); return g && SHORT.find(s => g.m.source.includes(s[0])); };
 const UNAME = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt or rough', 'Road, no sidewalk', 'Street, sidewalk unknown', 'Path, surface unknown'];
 // The word for one kind of ground on one route. A trail's own word ("Stone dust") stands only for the kind that makes up nearly all of the route, never for the rest.
-function surfWord(r, i) { const s = r && r.trail > .3 && short(r.trailName), u = r ? surfaces(r) : [], T = r ? r.cum.at(-1) : 1; return s && s[2] !== 'Mixed surface' && u[0] && u[0][0] === i && u[0][1] / T > .85 && i !== 4 && i !== 5 ? s[2] : i === 2 && r && r.firmDirt > .15 ? r.firmDirt > .85 ? 'Packed dirt' : 'Gravel and packed dirt' : UNAME[i]; }
+const unsureLen = (r, i, a = 0, b = 1e9) => (r?.unsure || []).reduce((t, z) => t + (z[0] === i ? Math.max(0, Math.min(z[2], b) - Math.max(z[1], a)) : 0), 0), unsureWord = w => w === UNAME[0] ? 'Probably paved' : w + ' (not confirmed)';
+// A kind of ground that is mostly a best guess on this route says so.
+function surfWord(r, i) { const w = surfName(r, i), q = unsureLen(r, i); return q > 400 && q > .5 * und(r, i) ? unsureWord(w) : w; }
+function surfName(r, i) { const s = r && r.trail > .3 && short(r.trailName), u = r ? surfaces(r) : [], T = r ? r.cum.at(-1) : 1; return s && s[2] !== 'Mixed surface' && u[0] && u[0][0] === i && u[0][1] / T > .85 && i !== 4 && i !== 5 ? s[2] : i === 2 && r && r.firmDirt > .15 ? r.firmDirt > .85 ? 'Packed dirt' : 'Gravel and packed dirt' : UNAME[i]; }
 const FLAGGED = { 'You marked this to avoid': 'it uses a stretch you marked to avoid', 'Fast road, 45 mph or more, no sidewalk mapped': 'part is on a fast road with no sidewalk', 'No sidewalk mapped': 'part has no sidewalk', Stairs: 'there are stairs', 'Unnamed path, check it’s public': 'check that one unnamed path is public', 'Not lit': 'part isn’t lit', 'Isolated or industrial': 'part is isolated or industrial', 'More street crime reported here': 'part has more reported street crime', 'Path surface not recorded': 'part has no surface recorded', 'Dirt or rough path': 'part is rough dirt', Cobblestones: 'part is cobblestones' };
 // Surfaces from most to least, with any road running always near the front.
 const surfaces = r => UNDER.map((u, i) => [i, und(r, i)]).filter(z => z[1] > 25).sort((a, b) => b[1] - a[1]);
@@ -53,6 +56,7 @@ function tags(r) {
   if (snowSay(r)) o.push([snowSay(r), 1]);
   if (mudSay(r)) o.push([DROP + mudSay(r), 1]); if (u.some(z => z[0] === 4)) o.push([`${box(4)}${mi(und(r, 4))} in the street`, 1]);
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
+  for (const i of [0, 2]) { const q = unsureLen(r, i); if (q > 400 && q <= .5 * und(r, i)) o.push([`${box(i)}${mi(q)} ${unsureWord(surfName(r, i)).toLowerCase()}`]); }
   const c = crowdLen(r); if (c > 250) o.push([`${sq(CROWD)}Likely crowded ${mi(c)}`, 1]); else o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']);
   const w = !s && r.trail > .3 && (M.trails || []).find(z => z.n.replace(/^The /, '') === (r.trailName || '').replace(/^The /, ''))?.w; if (s ? s[1] !== 'Width unknown' : w) o.push([s ? s[1] : (w[0] === w[1] ? w[0] : w.join(' to ')) + ' ft wide']);
   if (darkTag(r)) o.push([darkTag(r), 1]); return o;
