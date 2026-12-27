@@ -17,7 +17,9 @@ async function gotMe(p) {
   if (meFirst) {
     meFirst = false; tip('');
     if (screen !== 'detail') {
-      if (screen === 'plan') await arrive(me.la, me.lo, 'your location', true); else { off = toXY(me.la, me.lo); zoom(Math.max(scale, .15)); }
+      // the location button shows where you are. It doesn't move the start: "Near me" and this offer do.
+      off = toXY(me.la, me.lo); zoom(Math.max(scale, .15));
+      if (screen === 'plan' && !(S.start && Math.hypot(off[0] - S.start[0], off[1] - S.start[1]) < 60)) { const at = { ...me }; tip('This is where you are. The start hasn’t moved.', 'Start here', () => { tip(''); arrive(at.la, at.lo, 'your location', true); }, true); }
       if (!me) return;
     } else { const [x, y] = toXY(me.la, me.lo); off = [x, y]; zoom(Math.max(scale, .3)); $('#sheet').classList.add('min'); }
   }
