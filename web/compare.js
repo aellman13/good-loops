@@ -50,7 +50,15 @@ const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''
 const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street', 3], ['No sidewalk data', 2]].filter(([, i]) => L.some(r => i === 2 ? unk(r) : wayLen(r, i) > 25)).map(([n, i]) => `<span>${sq(i === 2 ? PALE : WAYS[i][1])}${n}</span>`).join('')}</p>`;
 // ---- one score for every place: a word and a number out of 10, from the same parts of the map everywhere.
 // How close a route is to the distance asked for, extras asked for and any drive change its place in the list, not its score.
-const qual = r => r.score == null ? null : r.score - (r.parts ? r.parts.ask + r.parts.dist : 0), tenOf = q => Math.max(1, Math.min(10, Math.round(10 - (q - .4) * 4.5)));
+// ---- the score describes the place and nothing else: the ground underfoot, the cars beside you, and what stops you. It is the same on every
+// screen and every visit. What was asked for, the shape of the run, darkness, mud and other runners move the order of the list, not this.
+// Points lost, each with its reason. Paved path and firm gravel lose nothing.
+function placeParts(r) {
+  if (!r?.under || !r.P) return null; const T = (r.cum ||= cumul(r.P)).at(-1) || 1, sh = i => und(r, i) / T, f = xFacts(r), calm = (r.quiet > .8 ? .8 : 1) * (1 + (r.busy || 0) * 1.5), m = l => (l * T / 1609.34).toFixed(1) + ' mi';
+  return [[sh(4) * 7 * calm, `${m(sh(4))} in the street`], [sh(5) * 4.5 * calm, `${m(sh(5))} of street with no sidewalk data`], [sh(1) * 3 * calm, `${m(sh(1))} on sidewalk beside traffic`], [sh(3) * 1, `${m(sh(3))} of dirt or rough ground`], [sh(6) * 1, `${m(sh(6))} of path with no surface data`], [(r.loud || 0) * 2, 'noise from a highway'],
+    [Math.min(5, f.lightTimes / r.miles * 1.5), f.lightTimes === 1 ? '1 stop at a traffic light' : `${f.lightTimes} stops at traffic lights`], [Math.min(5, f.busyTimes / r.miles * 3), f.busyTimes === 1 ? '1 busy crossing with no light' : `${f.busyTimes} busy crossings with no light`]].filter(z => z[0] > 0).sort((x, y) => y[0] - x[0]);
+}
+const qual = r => { if (r.placeE === r.E && r.placeQ != null) return r.placeQ; const P = placeParts(r); if (!P) return null; r.placeE = r.E; return r.placeQ = Math.min(9, P.reduce((a, z) => a + z[0], 0)); }, tenOf = q => Math.max(1, Math.min(10, Math.round(10 - q)));
 // ---- what runners agree on moves the score. Three or more reports on the trails a route uses, most of them one way, and the app's own
 // score on the other side of them: the score moves one point their way, never more, and the row says so.
 const CON_MIN = 3;
@@ -64,8 +72,8 @@ function conOf(r) {
   const w = (c.why || []).map(k => (typeof CWORD !== 'undefined' && CWORD[k] || '').toLowerCase()).filter(Boolean).slice(0, 2).join(', ');
   return { d: c.up, n: c.crowd, say: `${c.crowd} runners rated this ${c.up > 0 ? 'higher' : 'lower'}${w ? ': ' + w : ''}` };
 }
-const ten = r => { const q = qual(r); return q == null ? null : Math.max(1, Math.min(10, tenOf(q) + (conOf(r)?.d || 0))); }, tenWord = n => n >= 9 ? 'Great' : n >= 7 ? 'Good' : n >= 5 ? 'OK' : 'Rough';
-const tenSay = r => { const n = ten(r); return n == null ? '' : `${tenWord(n)} ${n}/10`; }, tenOfMatch = g => { const n = tenOf(.3 + (100 - g) / 55); return `${tenWord(n)} ${n}/10`; };
+const ten = r => { const q = qual(r); return q == null ? null : Math.max(1, Math.min(10, tenOf(q) + (conOf(r)?.d || 0))); }, tenWord = n => n >= 9 ? 'Great' : n >= 7 ? 'Good' : n >= 5 ? 'OK' : 'Poor';
+const tenSay = r => { const n = ten(r); return n == null ? '' : `${tenWord(n)} ${n}/10`; }, tenOfMatch = g => { const n = tenOf((100 - g) / 55 * 4.5 - .45); return `${tenWord(n)} ${n}/10`; };
 // Why a route sits where it does: the part of the ranking where it differs most from the top route (or, for the top route, from the second).
 const miSay = m => (m / 1609.34).toFixed(1) + " mi", rankParts = r => r.parts && r.score != null ? { ...r.parts, drive: r.mins ? Math.max(0, (r.sc ?? r.score) - r.score) : 0 } : null;
 function rankSay(k, r, o, up) {
@@ -79,8 +87,8 @@ function rankSay(k, r, o, up) {
 const ranked = () => routes.length > 1 && routes.every((r, i) => !i || (match(routes[i - 1]) ?? 0) >= (match(r) ?? 0));
 // The line under each route: where it lost most of its points, then anything that moved it down the list without touching the score.
 const groundWhy = r => { const T = r.cum.at(-1); return und(r, 4) > 150 ? 'running in the street' : und(r, 3) > .25 * T ? 'dirt or rough ground' : wayLen(r, 0) < .25 * T ? 'little car-free path' : und(r, 5) > .25 * T ? 'streets with no sidewalk data' : 'streets between the paths'; };
-const lossOf = r => { const q = r.parts; return q ? [[groundWhy(r), (q.ground - .4) * 4.5], [r.ob ? 'out and back' : r.laps > 1 ? 'laps' : 'repeats a stretch', q.repeat * 4.5], ['turns', q.turns * 4.5], ['crossings', q.cross * 4.5], ['traffic lights', q.lights * 4.5], ['wandering', q.detour * 4.5]].sort((x, y) => y[1] - x[1]) : []; };
-const downSay = (r, i) => { const q = r.parts, m = missOf(r); return !i || !q ? '' : [q.dist >= .03 && m ? byTime() ? m : m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : ''].filter(Boolean).join(', '); };
+const lossOf = r => (placeParts(r) || []).map(z => [z[1], z[0]]);
+const downSay = (r, i) => { const q = r.parts, m = missOf(r); return !i || !q ? '' : [q.dist >= .03 && m ? byTime() ? m : m.replace(/^([\d.]+)(?= )/, '$1 mi') : '', q.ask >= .05 ? 'less of what you asked for' : '', r.mins && r.sc - r.score >= .03 ? `${r.mins} min drive` : '', ...(ten(r) > Math.min(...routes.slice(0, i).map(z => ten(z) ?? 10)) ? [q.repeat >= .07 ? r.ob ? 'out and back' : r.laps > 1 ? 'laps' : 'repeats a stretch' : '', q.turns >= .2 ? 'more turns' : '', q.detour >= .1 ? 'wanders' : '', mudSay(r) ? 'likely muddy' : '', snowOf(r) ? 'snow or ice' : ''] : [])].filter(Boolean).join(', ') || (i && ten(r) > Math.min(...routes.slice(0, i).map(z => ten(z) ?? 10)) ? 'fits what you asked a little less' : ''); };
 function whyRank(i) {
   const r = routes[i], q = r.parts; if (!q || ten(r) == null) return ''; const L = lossOf(r).filter((z, j) => z[1] >= .5 && (!j || z[1] >= .6)).slice(0, 2).map(z => z[0]);
   const base = L.length ? `Marked down for ${L.join(' and ')}` : ten(r) >= 9 ? 'Loses almost nothing' : '', c = conOf(r); return c ? [c.say, base].filter(Boolean).join('. ') : base;
@@ -97,8 +105,8 @@ const stopsSay = r => { const f = xFacts(r), L = [f.lights ? withRep(plur(f.ligh
 // What a route's score lost, in points, for the runner who taps the score.
 let tenOpen = -1;
 function tenWhy(r) {
-  const q = r.parts, n = ten(r), L = q ? [[cap(groundWhy(r)), (q.ground - .4) * 4.5], [r.ob ? 'Out and back' : 'Repeated stretches', q.repeat * 4.5], ['Turns', q.turns * 4.5], ['Crossings', q.cross * 4.5], ['Traffic lights', q.lights * 4.5], ['Wandering', q.detour * 4.5]].filter(z => z[1] >= .15).sort((x, y) => y[1] - x[1]) : [];
-  return `<div class="s10x"><p><b>${tenSay(r)}.</b> One scale for every place, worked out from the map. When three or more runners rate a trail differently, the score moves one point their way. ${n >= 9 ? 'Mostly car-free, with almost nothing to stop for.' : n >= 7 ? 'A good run with a few things against it.' : n >= 5 ? 'Runnable, with clear drawbacks.' : 'The map shows little here that is good to run on.'}</p>${conOf(r) ? `<p class="con">${conOf(r).say}. That moved the score ${conOf(r).d > 0 ? 'up' : 'down'} one point.</p>` : ''}${L.length ? `<p class="dim">Where it lost points</p><ul>${L.map(z => `<li><span>${z[0]}</span><b>−${z[1].toFixed(1)}</b></li>`).join('')}</ul>` : ''}<p class="dim">Unlit stretches cost more when you run in the dark. Being off the distance you asked for, or a drive, moves a route down the list but doesn’t change its score.</p></div>`;
+  const n = ten(r), L = lossOf(r).filter(z => z[1] >= .15).map(z => [cap(z[0]), z[1]]);
+  return `<div class="s10x"><p><b>${tenSay(r)}.</b> One scale for every place, worked out from the map: the ground, the cars beside you, and what stops you. When three or more runners rate a trail differently, the score moves one point their way. ${n >= 9 ? 'Mostly car-free, with almost nothing to stop for.' : n >= 7 ? 'A good run with a few things against it.' : n >= 5 ? 'Runnable, with clear drawbacks.' : 'The map shows little here that is good to run on.'}</p>${conOf(r) ? `<p class="con">${conOf(r).say}. That moved the score ${conOf(r).d > 0 ? 'up' : 'down'} one point.</p>` : ''}${L.length ? `<p class="dim">Where it lost points</p><ul>${L.map(z => `<li><span>${z[0]}</span><b>−${z[1].toFixed(1)}</b></li>`).join('')}</ul>` : ''}<p class="dim">The score is the same every time you look. Being out and back, off the distance you asked for, a drive, darkness and mud move a route down the list but don’t change its score.</p></div>`;
 }
 function shortTable() {
   const weak = weakOf(), open = weak.length && !weakShut().length, drv = routes.some(r => r.mins);
