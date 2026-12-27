@@ -188,6 +188,8 @@ patch('app.js', [
   ("routes = r.routes.map(q => take(q, q)); lost", "routes = r.routes.map(q => take(q, q)); await rainSoon([...routes, ...near, ...liked].map(routeMid)); if (tok !== hintTok) return; mixRecs(near); mixRan(liked); lost"),
   ("hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3);", "hint = (d.routes || []).filter(q => q.mins > 4 && q.score < routes[0].score - .2).slice(0, 3); hint = [...hint.filter(q => !away.some(a => trailKey(PICK[a.pick].n) === trailKey(q.trailOf))), ...away];"),
   ("<li><b>${esc(q.trailOf)}</b>, ${q.mins} min away", "<li>${recIcon(q)}<b>${esc(label(q, 0))}</b>, ${q.mins} min away"),
+  # the drive-to suggestions speak the list's language: the same score, and a button that says what it does
+  (", ${q.mins} min away, ${match({ sc: q.score })} match</li>", ", ${q.mins} min drive${tenSay(q) ? ', ' + tenSay(q) : ''}</li>"), ("<b>Worth the drive</b>", "<b>Better runs a short drive away</b>"), ('style="width:100%">Add to the table</button>', 'style="width:100%">Show these in the list</button>'),
   ("if (old === r) r.sc = r.score;", "r.sc = old !== r && old?.sc != null && old.score != null ? r.score + old.sc - old.score : r.score;"), # an edit keeps the cost of the drive
   ("ask(op, { E: old.E, s: old.s, ...x, o: prefs() })", "ask(op, { E: old.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps', ...x, o: prefs() })"),
   # "Ran it": verdicts live beside the saved routes, and disliked stretches are avoided like marked ones

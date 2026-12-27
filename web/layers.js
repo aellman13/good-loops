@@ -5,7 +5,7 @@ const lay = LS.get('layers', {}), layEl = $('#lay');
 // Trailhead parking shows while planning unless it was switched off. Everything else waits to be asked for.
 // Trails switched on while planning stay off the route screens, where they would bury the route. They can be switched on there too.
 const onRoutes = () => screen === 'results' || screen === 'detail';
-const layOn = k => k === 'trails' && onTrails() ? false : lay[k] === 'plan' ? !onRoutes() : lay[k] ?? (k === 'parking' && screen === 'plan');
+const layOn = k => k === 'trails' && onTrails() ? false : lay[k] === 'plan' ? !onRoutes() : lay[k] ?? (k === 'parking' && screen === 'plan' && !!S.drive); // no drive set, no parking signs
 const layIco = k => `<svg viewBox="0 0 28 22" width="28" height="22" aria-hidden="true">${k === 'trails' ? `<path d="M4 19c0-9 9-4 10-9s4-7 10-7" fill="none" stroke="${UNDER[0][1]}" stroke-width="4" stroke-linecap="round"/>` : k === 'tracks' ? `<rect x="3" y="4" width="22" height="14" rx="7" fill="none" stroke="${LC.tracks}" stroke-width="5"/>` : k === 'hills' ? `<path d="M2 19 11 5l5 8 3-4 7 10z" fill="${STEEP[1]}"/>` : `<${k === 'parking' ? 'rect x="5" y="2" width="18" height="18" rx="4"' : 'circle cx="14" cy="11" r="9"'} fill="${LC[k]}"/><text x="14" y="15.2" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${{ water: 'W', toilets: 'B', parking: 'P' }[k]}</text>`}</svg>`;
 function layPanel() {
   if (layEl.hidden) return;

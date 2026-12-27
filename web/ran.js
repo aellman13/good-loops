@@ -14,10 +14,11 @@ function shapes() {
 function ranOf(r) {
   if (r.ranV === runsV && r.ranE === r.E) return r.ran; r.ranV = runsV; r.ranE = r.E; r.ran = null; if (!runsAll().length) return null;
   const T = (r.cum ||= cumul(r.P)).at(-1), c = cellsOf(Array.from({ length: Math.ceil(T / 25) }, (_, i) => at(r, i * 25))), near = spread(c), part = (a, b) => a.filter(z => b.has(z)).length / Math.max(1, a.length);
-  for (const z of shapes()) if (Math.abs(z.q.miles - r.miles) < Math.max(1, r.miles * .25) && part(c, z.near) > .85 && part(z.c, near) > .85) return r.ran = { id: z.id, ...z.q }; return null; // the newest verdict wins
+  for (const z of shapes()) if (Math.abs(z.q.miles - r.miles) < Math.max(1, r.miles * .25) && part(c, z.near) > .85 && part(z.c, near) > .85) return r.ran = { id: z.id, ...z.q, close: !(Math.abs(z.q.miles - r.miles) < .15 && part(c, z.near) > .97 && part(z.c, near) > .97) }; return null; // the newest verdict wins
 }
-const ranTag = r => { const q = ranOf(r); return q?.up ? [q.up > 0 ? 0 : 9, ...LIKED2(q.up)] : null; };
-const ranLine = r => { const q = ranOf(r); return q ? `<p class="ranl"><button data-sec="ran" class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''} ${LIKED2(q.up)[0]}, ${runDay(q.t)}</button>${whySay(q) || q.note ? `<span class="dim">${[whySay(q), esc(q.note)].filter(Boolean).join('. ')}</span>` : ''}</p>` : ''; };
+const nearSay = (q, t) => q.close ? t.replace('this', 'a run close to this') : t;
+const ranTag = r => { const q = ranOf(r); if (!q?.up) return null; const [t, c] = LIKED2(q.up); return [q.up > 0 ? 0 : 9, nearSay(q, t), c]; };
+const ranLine = r => { const q = ranOf(r); return q ? `<p class="ranl"><button data-sec="ran" class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''} ${nearSay(q, LIKED2(q.up)[0])}, ${runDay(q.t)}</button>${whySay(q) || q.note ? `<span class="dim">${[whySay(q), esc(q.note)].filter(Boolean).join('. ')}</span>` : ''}</p>` : ''; };
 const badPts = () => runsAll().flatMap(([, q]) => (q.bad || []).flatMap(b => b.p.map(p => toXY(...p)))), badCount = () => runsAll().reduce((n, [, q]) => n + (q.bad?.length || 0), 0);
 const forgetBad = () => { for (const [id, q] of runsAll()) if (q.bad?.length) putRun(id, { ...q, bad: [] }); };
 // ---- rating the open route
