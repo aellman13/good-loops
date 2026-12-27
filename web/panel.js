@@ -37,3 +37,11 @@ view.addEventListener('click', e => { if (e.target.closest('[data-row]')) panelG
 view.addEventListener('toggle', e => { if (e.target.open) panelGrow(); }, true);
 // iPhone can leave the page pushed up after the keyboard closes, which hides the bottom of the panel.
 addEventListener('focusout', () => setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && (scrollY || document.documentElement.scrollTop)) scrollTo(0, 0); }, 80));
+// The chart on a route page is never cut in half by the buttons: when the fold lands inside it, the panel grows just enough to show its mile labels.
+function chartWhole() {
+  if (screen !== 'detail' || !phoneLay.matches || sheetEl.classList.contains('min')) return;
+  const c = sheetEl.querySelector('button.chart'), a = sheetEl.querySelector('.row.acts'); if (!c || !a) return;
+  const cb = c.getBoundingClientRect(), ab = a.getBoundingClientRect(), over = cb.bottom + 6 - ab.top;
+  if (over > 0 && cb.top < ab.top && sheetEl.scrollTop < 4) { const h = sheetEl.getBoundingClientRect().height + over; if (h <= panelMax() + 40) { panelSet(h); size(); } }
+}
+{ const ph0 = panelH; panelH = function () { ph0(); requestAnimationFrame(chartWhole); }; }

@@ -87,7 +87,7 @@ function whyRank(i) {
 }
 // ---- the facts on each row of the list: ground in miles, hills as feet a mile and the steepest grade, stops and the longest run between them
 const GROUND1 = ['paved path', 'sidewalk', 'gravel', 'dirt', 'in the street', 'street, sidewalk unknown', 'path, surface unknown'];
-const groundSay = r => surfaces(r).filter(z => z[1] >= 160).slice(0, 3).map(([i, l]) => `${(l / 1609.34).toFixed(1)} mi ${GROUND1[i]}`).join(', ');
+const groundSay = r => surfaces(r).filter(z => z[1] >= 160).slice(0, 3).map(([i, l]) => `${(l / 1609.34).toFixed(1)} mi ${surfWord(r, i).toLowerCase()}`).join(', ');
 const steepest = r => { const P = r.prof, T = r.cum.at(-1), k = Math.max(1, Math.round(160 / (T / (P.length - 1)))); let g = 0; for (let i = k; i < P.length; i++) { const v = (P[i] - P[i - k]) / 3.281 / (k * T / (P.length - 1)); if (Math.abs(v) > Math.abs(g)) g = v; } return [Math.round(Math.abs(g) * 100), g < 0]; };
 const hillsSay = r => { const [g, dn] = steepest(r); return `${Math.round(r.climb)} ft of climb${g >= 2 ? `, steepest ${g}%${r.ob ? '' : dn ? ' downhill' : ' uphill'}` : ''}`; };
 // One line for a route that isn't picked: its main ground, climb, and what there is to stop for.
@@ -116,4 +116,4 @@ view.addEventListener('click', e => {
 
 // ---- "Compare side by side": the few rows runners compare routes on. The rest is on each route's own page.
 const SURF1 = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt', 'Road', 'Street', 'Path'];
-const cmpRows = () => [['Score', r => tenSay(r) || '–'], ...(byTime() ? [['Run time', r => dur(r.miles * S.pace)]] : []), ['Miles', r => r.miles.toFixed(1) + (missOf(r) ? `<br><small class="miss">${missOf(r)}</small>` : '')], ['Climb', r => Math.round(r.climb) + ' ft'], ['Car-free path', r => miSay(wayLen(r, 0))], ['Mostly on', r => { const [i, l] = surfaces(r)[0] || [6, 0]; return `${SURF1[i]}, ${pc(l / r.cum.at(-1))}`; }], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : [])];
+const cmpRows = () => [['Score', r => tenSay(r) || '–'], ...(byTime() ? [['Run time', r => dur(r.miles * S.pace)]] : []), ['Miles', r => r.miles.toFixed(1) + (missOf(r) ? `<br><small class="miss">${missOf(r)}</small>` : '')], ['Climb', r => Math.round(r.climb) + ' ft'], ['Car-free path', r => miSay(wayLen(r, 0))], ['Mostly on', r => { const [i, l] = surfaces(r)[0] || [6, 0]; return `${surfWord(r, i)}, ${pc(l / r.cum.at(-1))}`; }], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : [])];
