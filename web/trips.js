@@ -5,7 +5,7 @@ function tripView() {
   <label for="tq">Where you’re staying</label><div class="row"><input class="in" id="tq" style="flex:1" value="${esc(trip.at ? trip.at.n : trip.q)}" placeholder="Hotel, address or town"><button class="alt" data-w="tfind" style="flex:none">Search</button></div>
   ${trip.hits ? `<ul class="list">${trip.hits.map((x, i) => `<li><button class="txt" data-w="tpick" data-i="${i}">${esc(x.full)}</button></li>`).join('') || '<li class="dim">Nothing found. Try adding the town.</li>'}</ul>` : ''}
   <label for="tn">Trip name</label><input class="in" id="tn" value="${esc(trip.n)}" placeholder="Like Chicago in May">
-  <label>Distances</label><div class="chips">${[3, 5, 8, 10, 13].map(m => `<button data-w="tmi" data-m="${m}" aria-pressed="${trip.mi.includes(m)}">${m} mi</button>`).join('')}</div>
+  <label>Distances to save routes for (pick any)</label><div class="chips">${[3, 5, 8, 10, 13].map(m => `<button data-w="tmi" data-m="${m}" aria-pressed="${trip.mi.includes(m)}">${m} mi</button>`).join('')}</div>
   <button class="go" data-w="tgo" ${trip.at && trip.mi.length ? '' : 'disabled'} style="margin-top:14px">Save this trip</button>`}`;
 }
 const tripKeep = () => { if ($('#tn')) trip.n = $('#tn').value.trim(); if ($('#tq') && !trip.at) trip.q = $('#tq').value.trim(); };

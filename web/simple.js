@@ -47,7 +47,7 @@ const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] 
 { const base = setStart; setStart = function (x, y, n) {
     const lot = lotNext, back = !lot && S.driveBack; lotNext = false; if (back) { S.drive = true; S.mins = back; S.driveBack = null; }
     // a finish picked for one place can't be the finish of a run somewhere else
-    const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && kmApart(ll(x, y), [f.la, f.lo]) > S.miles * 1.609 * 1.1; if (far) S.way = 'loop';
+    const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && !widening && kmApart(ll(x, y), [f.la, f.lo]) > Math.max(S.miles * 1.609 * 1.1, (FIN_MAX - 800) / 1000); if (far) S.way = 'loop';
     base(x, y, n);
     const say = [lot && S.driveBack ? `No drive from here. “Drive up to ${S.driveBack} min” returns when you change the start.` : '', back ? `“Drive up to ${back} min” is back on.` : '', far ? `${f.n} is too far to finish at, so this run ends back at the start.` : ''].filter(Boolean).join(' ');
     if (say) setTimeout(() => tip(say, far ? 'Keep that finish' : '', far ? () => { S.way = 'one'; keep(); tip(''); render(); draw(); } : null, true), 0);

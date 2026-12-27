@@ -1,11 +1,11 @@
 // ---- website only: current location, following a route, map styles, photos
 const metres = m => m * 3.281 < 1000 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi';
 const toXY = (la, lo) => [(lo - M.origin[0]) * M.origin[2], (la - M.origin[1]) * M.origin[3]];
-let me = null, meWatch = null, meFirst = false, lastD = null, offAt = 0, awake = null, track = false;
+let navR = null, me = null, meWatch = null, meFirst = false, lastD = null, offAt = 0, awake = null, track = false;
 const navEl = $('#nav'), navTx = $('#navt'), meBtn = $('#me'), mapBtn = $('#mapsel');
 async function keepAwake(on) { try { if (on && !awake && document.visibilityState === 'visible') { awake = await navigator.wakeLock?.request('screen') || null; awake?.addEventListener('release', () => { awake = null; }); } else if (!on) { await awake?.release(); awake = null; } } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meWatch != null) keepAwake(true); });
-function stopMe() { if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; me = null; lastD = null; navEl.hidden = true; meBtn.setAttribute('aria-pressed', false); keepAwake(false); draw(); }
+function stopMe() { navR = null; if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; me = null; lastD = null; navEl.hidden = true; meBtn.setAttribute('aria-pressed', false); keepAwake(false); draw(); }
 function startMe() {
   if (!navigator.geolocation) return tip('This browser can’t share your location.');
   meFirst = track = true; lastD = null; meBtn.setAttribute('aria-pressed', true); tip('Finding you…', '', null, true); keepAwake(true);
@@ -36,7 +36,8 @@ function progress(r, x, y) {
   return { h: best[0], d: best[1] };
 }
 function follow() {
-  const r = screen === 'detail' && !edit && R(); if (!me || meWatch == null || !r) { navEl.hidden = true; lastD = null; return; }
+  if (navR && (screen !== 'detail' || R() !== navR)) return stopMe(); // following ends when you leave the route it was started on
+  const r = screen === 'detail' && !edit && navR; if (!me || meWatch == null || !r) { navEl.hidden = true; lastD = null; return; }
   const [x, y] = toXY(me.la, me.lo), { h, d } = progress(r, x, y), T = r.cum.at(-1), slack = Math.max(40, Math.min(80, me.acc || 0));
   navEl.hidden = false;
   if (h > slack) { navTx.innerHTML = `<b class="w">${metres(h)} off the route</b><span>Head back to the colored line</span>`; if (Date.now() - offAt > 60000 && lastD != null) { offAt = Date.now(); navigator.vibrate?.([200, 100, 200]); } return; }
@@ -51,6 +52,7 @@ function drawMe() {
   if (me.h != null) { cx.save(); cx.translate(X, Y); cx.rotate(me.h * Math.PI / 180); cx.beginPath(); cx.moveTo(0, -19); cx.lineTo(7, -9); cx.lineTo(-7, -9); cx.closePath(); cx.fillStyle = blue; cx.fill(); cx.restore(); }
   cx.beginPath(); cx.arc(X, Y, 8, 0, 7); cx.fillStyle = blue; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#fff'; cx.stroke();
 }
+$('#navx').onclick = stopMe; view.addEventListener('click', () => { if (navR) setTimeout(() => navR && follow(), 80); });
 meBtn.onclick = () => { if (!G) return; meWatch == null ? startMe() : me && Math.hypot(...toXY(me.la, me.lo).map((v, i) => v - off[i])) * scale > 60 ? (track = true, off = toXY(me.la, me.lo), draw()) : stopMe(); };
 // ---- map styles: the app's own map, live streets, or aerial photos. The app's own map also works offline.
 const STY = {

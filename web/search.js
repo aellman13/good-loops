@@ -16,7 +16,7 @@
   // Arriving somewhere picked from the list.
   function land(la, lo, n, sub) {
     hide(); q.value = ''; q.blur();
-    if (mode === 'place') { const [X, Y] = toXY(la, lo); if (Math.hypot(X - S.start[0], Y - S.start[1]) > reach() * 1.6) return tip('That’s too far for this run.'); return addPlace(X, Y, n); }
+    if (mode === 'place') { const [X, Y] = toXY(la, lo); const far = Math.hypot(X - S.start[0], Y - S.start[1]); if (finPick ? far > FIN_MAX - 800 : far > reach() * 1.6) return tip(finPick ? `That’s ${(far / MI).toFixed(1)} mi away in a straight line. Pick a finish within 5 miles.` : 'That’s too far for this run.'); return addPlace(X, Y, n); }
     keepRecent({ n, sub: sub || '', la, lo }); if (screen !== 'plan') go('plan'); arrive(la, lo, n);
   }
   const onMap = (n, x, y) => ({ k: 'pin', n, sub: townIn(M, x, y, REG[S.region].n), d: gap(...ll(x, y)), run() { const [la, lo] = ll(x, y); hide(); q.value = ''; q.blur(); if (mode === 'place') return addPlace(x, y, n); keepRecent({ n, sub: this.sub, la, lo }); going++; opening = false; S.auto = false; off = [x, y]; scale = Math.max(scale, .15); if (screen !== 'plan') go('plan'); setStart(x, y, n); } });

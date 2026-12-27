@@ -1,4 +1,5 @@
 /* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
+#nav{display:flex;align-items:flex-start;gap:10px}#nav[hidden]{display:none}#navt{flex:1;min-width:0}#navx{flex:none;height:40px;padding:0 14px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:700 15px/1 inherit;font-family:inherit}
 .tops{display:flex;gap:6px}
 /* the opening screen has one search box: the bar on the map shows once Where to? is tapped */
 [data-open] #q:not(:focus):placeholder-shown{opacity:0;pointer-events:none}
