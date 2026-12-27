@@ -6,5 +6,14 @@
   { "k": "river to ridge trail", "at": [41.75, -74.11], "url": "https://scenichudson.org/explore-the-valley/outdoor-adventures/adventure/river-to-ridge-trail/" },
   { "k": "kingston point rail trail", "at": [41.925, -73.98], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/city-kingston" },
   { "k": "hudson valley rail trail", "at": [41.72, -73.99], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/lloyd-new-paltz" },
-  { "k": "tappan zee bridge path", "at": [41.07, -73.89], "n": "Cuomo Bridge path", "url": "https://mariomcuomobridge.ny.gov/explore-bridge-path" }
+  { "k": "tappan zee bridge path", "at": [41.07, -73.89], "n": "Cuomo Bridge path", "url": "https://mariomcuomobridge.ny.gov/explore-bridge-path" },
+  {"k": "devils path", "at": [42.121, -74.086], "s": ["dirt"], "hard": 0.52},
+  {"k": "leonard park to marsh sanctuary trail", "at": [41.181, -73.71], "s": ["dirt"], "hard": 1},
+  {"k": "leanders way", "at": [41.247, -73.863], "s": ["unpaved"], "hard": 1},
+  {"k": "richards way", "at": [41.254, -73.852], "s": ["unpaved"], "hard": 1},
+  {"k": "mosholu pelham greenway", "at": [40.884, -73.887], "s": ["paved"], "hard": 0.13},
+  {"k": "pugsley creek greenway", "at": [40.812, -73.854], "s": ["paved"], "hard": 0.63},
+  {"k": "hutchinson river greenway", "at": [40.829, -73.841], "s": ["paved"], "hard": 0.07},
+  { "k": "prospect park", "at": [40.66, -73.97], "lap": 3.35, "lapn": "Park Drive" },
+  { "k": "central park", "at": [40.78, -73.97], "lap": 6.1, "lapn": "Park Drive" }
 ]
