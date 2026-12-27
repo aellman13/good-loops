@@ -41,11 +41,11 @@ $('#sheet').addEventListener('pointerdown', () => { if (!layEl.hidden) layOpen(f
 
 // ---- nothing changes behind the runner's back
 // A start at a trail lot needs no drive. The drive time the runner set is kept, and comes back when they next choose a start of their own.
-let lotNext = false; const driveOff = () => { if (S.drive) S.driveBack = S.mins; S.drive = false; lotNext = true; };
+let lotNext = false; let lotFrom = null; const driveOff = () => { lotFrom = S.start && (baseNow() || { p: ll(...S.start), n: S.startName }); if (S.drive) S.driveBack = S.mins; S.drive = false; lotNext = true; };
 view.addEventListener('click', e => { if (e.target.closest('[data-dr]')) S.driveBack = null; }, true); // set by hand: nothing to bring back
 const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
 { const base = setStart; setStart = function (x, y, n) {
-    const lot = lotNext, back = !lot && S.driveBack; lotNext = false; if (back) { S.drive = true; S.mins = back; S.driveBack = null; }
+    const lot = lotNext, back = !lot && S.driveBack; lotNext = false; if (lot) { const b = lotFrom || S.base; lotFrom = null; if (b) S.base = { p: b.p, n: b.n, at: ll(x, y) }; } else S.base = null; if (back) { S.drive = true; S.mins = back; S.driveBack = null; }
     // a finish picked for one place can't be the finish of a run somewhere else
     const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && !widening && kmApart(ll(x, y), [f.la, f.lo]) > Math.max(S.miles * 1.609 * 1.1, (FIN_MAX - 800) / 1000); if (far) S.way = 'loop';
     base(x, y, n);

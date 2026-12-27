@@ -63,7 +63,7 @@ async function farPick(t) {
   const need = S.miles * MI / 2000, best = along.lots.map(z => [min(z[1], z[2]), z]).filter(([k, z]) => k <= Math.max(S.mins, m + 3) && z[4] > .4 * need).map(([k, z]) => [k + 12 * (1 - Math.min(1, z[4] / need)) + (z[3] ? 6 : 0) + 2 * Math.hypot(z[1] - t.la, (z[2] - t.lo) * Math.cos(la * Math.PI / 180)) * 111.1, z, k]).sort((a, b) => a[0] - b[0])[0], L = best?.[1];
   driveOff(); if (!await arrive(L ? L[1] : t.la, L ? L[2] : t.lo, L?.[0] || t.n)) return; // then start somewhere a car can reach: a lot beside the trail, or else where a road meets it
   const d = z => Math.hypot(z[1] - S.start[0], z[2] - S.start[1]), T = [...along.keys].flatMap(startsOf), near = T.filter(z => d(z) < (L ? 260 : 6000)).sort((a, b) => (a[3] || 0) - (b[3] || 0) || d(a) - d(b))[0], P = near || (L ? [L[0], ...S.start, L[3], 0, L[5]] : null);
-  if (P) { off = [P[1], P[2]]; setStart(P[1], P[2], P[0]); }
+  if (P) { off = [P[1], P[2]]; lotNext = true; setStart(P[1], P[2], P[0]); }
   await findLoops(); if (screen !== 'results' || !routes.length) return; if (P) tagSpot(P, best?.[2] ?? m, along.from);
   sel = Math.max(0, routes.findIndex(r => along.keys.has(trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P)); // straight to the best route on the trail that was tapped
   if (!P) tip('No road or parking is on the map beside this trail, so check how to reach it before you drive.', 'OK', () => tip(''), true);
