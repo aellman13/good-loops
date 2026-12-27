@@ -392,7 +392,7 @@ view.addEventListener('click', async e => {
     case 'gpx': return send(); case 'rev': return change('reverse', {}); case 'avoid': return avoid(pop.i, pop.j);
     case 'undo': routes[sel] = undo.pop(); render(); return draw();
     case 'edit': edit = !edit; pop = null; render(); $('#sheet').classList.toggle('min', edit); $('#sheet').scrollTop = 0; tip(edit ? 'Drag the red line where you want it.' : '', edit && 'Done', () => { edit = false; $('#sheet').classList.remove('min'); render(); tip(''); draw(); }, true); return draw();
-    case 'save': { const r = R(); r.name = $('#nm').value.trim() || label(r, sel); r.note = $('#nt').value.trim(); r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date }); render(); return tip('Saved.'); }
+    case 'save': { const r = R(); r.name = $('#nm').value.trim() || label(r, sel); r.note = $('#nt').value.trim(); r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, cut: r.cut || 0, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date }); render(); return tip('Saved.'); }
   }
 });
 view.addEventListener('toggle', e => { const d = e.target; if (d.id) d.open ? openSec.add(d.id) : openSec.delete(d.id); }, true);

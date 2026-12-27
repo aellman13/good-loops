@@ -134,9 +134,12 @@ class Engine {
     while (H.length) {
       const [d, u] = pop(); if (done[u] === T) continue; done[u] = T; const l = pl.get(u); if (l > half + tol) continue;
       if (Math.abs(l - half) <= tol) { const k = Math.floor((Math.atan2(y[u] - y[s], x[u] - x[s]) / 2 / Math.PI + 1) * 16) % 16, q = d / l + Math.max(0, 2 * Math.abs(l - half) / MI - .05) * .9; if (!best[k] || q < best[k].q) best[k] = { q, u }; const e = pe[u], n = e >= 0 && this.f[e] >> 12 & 1 && this.names[this.nm[e]]; if (n && (!byTrail[n] || q < byTrail[n].q)) byTrail[n] = { q, u }; }
-      for (let j = off[u]; j < off[u + 1]; j++) { const e = adj[j], v = a[e] === u ? b[e] : a[e]; if (done[v] === T) continue; const nd = d + w[e] * len[e] + (pe[u] >= 0 ? sig[u] * 14 : 0); if (nd < 1e9 && (st[v] !== T || nd < dist[v])) { dist[v] = nd; st[v] = T; pe[v] = e; pl.set(v, l + len[e]); push([nd, v]); } }
+      for (let j = off[u]; j < off[u + 1]; j++) { const e = adj[j], v = a[e] === u ? b[e] : a[e];
+        // a car-free path can be turned on partway along, so a there-and-back stays on the trail and still hits the distance
+        if (e !== pe[u] && this.f[e] >> 12 & 1 && w[e] < 20 && half - l > 25 && l + len[e] - half > 25) { const n = this.names[this.nm[e]] + '~', q = (d + w[e] * (half - l)) / half; if (!byTrail[n] || q < byTrail[n].q) byTrail[n] = { q, u, e, cut: l + len[e] - half }; }
+        if (done[v] === T) continue; const nd = d + w[e] * len[e] + (pe[u] >= 0 ? sig[u] * 14 : 0); if (nd < 1e9 && (st[v] !== T || nd < dist[v])) { dist[v] = nd; st[v] = T; pe[v] = e; pl.set(v, l + len[e]); push([nd, v]); } }
     }
-    const top = best.filter(Boolean).sort((p, q) => p.q - q.q).slice(0, 8), more = Object.values(byTrail).filter(z => !top.some(t => t.u === z.u)).sort((p, q) => p.q - q.q).slice(0, 5); return [...top, ...more].map(({ u }) => { const o = []; let v = u; while (pe[v] >= 0) { const e = pe[v]; o.push(e); v = a[e] === v ? b[e] : a[e]; } return o.reverse(); });
+    const top = best.filter(Boolean).sort((p, q) => p.q - q.q).slice(0, 8), more = Object.values(byTrail).filter(z => z.e != null || !top.some(t => t.u === z.u)).sort((p, q) => p.q - q.q).slice(0, 7); return [...top, ...more].map(({ u, e: last, cut }) => { const o = []; let v = u; while (pe[v] >= 0) { const e = pe[v]; o.push(e); v = a[e] === v ? b[e] : a[e]; } o.reverse(); if (last != null) { o.push(last); o.cut = cut; } return o; });
   }
   trim(E, s, hold) { // drop there-and-back spurs unless they reach a place the runner asked for
     const o = []; let v = s; const at = [s];
@@ -181,7 +184,7 @@ class Engine {
         this.turnCost = hi;
       };
       go(D, 1, o.miles > 13 ? 12 : 16);
-      if (!o.end && !o.area) for (const out of this.turnarounds(S, D / 2, tol * .45)) { const E = [...out, ...[...out].reverse()]; C.push({ E, L: this.L(E), laps: 1, ob: 1 }); }
+      if (!o.end && !o.area) for (const out of this.turnarounds(S, D / 2, tol * .45)) { const E = [...out, ...[...out].reverse()], cut = out.cut || 0; C.push({ E, L: this.L(E) - 2 * cut, laps: 1, ob: 1, cut }); }
       // named circuits, such as laps of a park: run there, lap, run home
       if (!o.end && !o.area && this.circuits?.length) {
         C.push(...this.lapRuns(S, D, tol));
@@ -203,8 +206,8 @@ class Engine {
       if (o.area && !o.end) for (const k of [2, 3, 4]) if (D / k > 1500) go(D / k, k, 10);
     }
     if (!C.length) return { error: shortest ? 'I couldn’t stretch that to your distance. Try a mile or two more.' : 'No good loop at that distance from here. Try a different start, distance or area.' };
-    for (const c of C) if (!c.cir) { const half = c.ob && c.E.slice(0, c.E.length / 2), E = half ? this.tidy(half, S, hold) : this.tidy(c.E, S, hold), F = half ? [...E, ...[...E].reverse()] : E, L = this.L(F); if (F.length && Math.abs(L - D) <= tol + 150) { c.E = F; c.L = L; } }
-    for (const c of C) { c.R = this.describe(c.E, S, o); c.score = this.rank(c, o, D) + (c.extra || 0); }
+    for (const c of C) if (!c.cir && !c.cut) { const half = c.ob && c.E.slice(0, c.E.length / 2), E = half ? this.tidy(half, S, hold) : this.tidy(c.E, S, hold), F = half ? [...E, ...[...E].reverse()] : E, L = this.L(F); if (F.length && Math.abs(L - D) <= tol + 150) { c.E = F; c.L = L; } }
+    for (const c of C) { c.R = this.describe(c.E, S, c.cut ? { ...o, cut: c.cut } : o); c.score = this.rank(c, o, D) + (c.extra || 0); }
     C.sort((p, q) => p.score - q.score); { const seen = new Set(); C.splice(0, C.length, ...C.filter(c => !c.lapName || !seen.has(c.lapName) && seen.add(c.lapName))); }
     // Fewer good routes beat a list padded with bad ones.
     const good = this.spare(C.filter(c => c.R.fast < 100 && c.R.nosw < Math.max(700, c.L * .1) && c.score < C[0].score + .9)), risky = !good.length, bad = risky ? [] : C.filter(c => !good.includes(c) && !c.E.some(e => this.avoidSet.has(e))); if (!risky) C.splice(0, C.length, ...good); else C.length = Math.min(C.length, 1);
@@ -248,10 +251,13 @@ class Engine {
     r.parts = q; return q.ground + q.lights + q.cross + q.turns + q.repeat + q.detour + q.ask + q.dist;
   }
   isOB(E) { const n = E.length; if (n < 2 || n % 2) return false; for (let i = 0; i < n / 2; i++) if (E[i] !== E[n - 1 - i]) return false; return true; }
-  coords(E, s) { const P = [[this.x[s], this.y[s]]], at = [0]; let v = s; for (const e of E) { let q = this.pts(e); if (this.a[e] !== v) q = q.reverse(); for (let i = 1; i < q.length; i++) P.push(q[i]); v = this.a[e] === v ? this.b[e] : this.a[e]; at.push(P.length - 1); } return { P, at }; }
+  coords(E, s, cut) { const P = [[this.x[s], this.y[s]]], at = [0]; let v = s; for (const e of E) { let q = this.pts(e); if (this.a[e] !== v) q = q.reverse(); for (let i = 1; i < q.length; i++) P.push(q[i]); v = this.a[e] === v ? this.b[e] : this.a[e]; at.push(P.length - 1); }
+    // cut: a there-and-back that turns before the end of its last stretch. The line stops that many metres short and comes back.
+    if (cut > 0 && this.isOB(E)) { const h = E.length / 2, m = at[h], sg = i => Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); let i = m, rem = cut; while (i - 1 > at[h - 1] && sg(i) <= rem) { rem -= sg(i); i--; } const g = sg(i), t = Math.min(1, rem / (g || 1)), T = [P[i][0] + (P[i - 1][0] - P[i][0]) * t, P[i][1] + (P[i - 1][1] - P[i][1]) * t], gone = 2 * (m - i); P.splice(i, 2 * (m - i) + 1, T); at[h] = i; for (let j = h + 1; j < at.length; j++) at[j] -= gone; }
+    return { P, at }; }
   describe(E, s, o = {}) {
     if (this.circuits && !this._cs) { const p = this.p; this.cir(); this.setPrefs(p); }
-    const { P, at } = this.coords(E, s), cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const { P, at } = this.coords(E, s, o.cut), cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
     const total = cum[cum.length - 1] || 1, miles = total / MI, nodes = [s]; let v = s; for (const e of E) nodes.push(v = this.a[e] === v ? this.b[e] : this.a[e]);
     let park = 0, water = 0, off = 0, quiet = 0, busy = 0, fun = 0, near = 0, litU = 0, rep = 0, trail = 0, dirt = 0, packed = 0, fast = 0, nosw = 0, loud = 0; const under = [];
     { let lg = 0; for (let i = 0; i < E.length; i++) { let z = this.ground(E[i]); if (z < 0) z = lg; lg = z; const a = cum[at[i]], b = cum[at[i + 1]], p = under[under.length - 1]; if (p && p[0] === z) p[2] = b; else under.push([z, a, b]); } } const tn = {}, ob = this.isOB(E);
@@ -295,7 +301,7 @@ class Engine {
         mileNotes.push({ m: m + 1, len: (b - a) / MI, g: top(g).filter(z => z[1] > 150).slice(0, 3).map(z => +z[0]), on: top(nm).filter(z => z[1] > 200).slice(0, 2).map(z => z[0]), li: evs.filter(z => In(z[0]) && z[1] === 2).length, cr: evs.filter(z => In(z[0]) && z[1] !== 2).length, up: up * 3.281, water: wat / (len || 1), park: pk / (len || 1), x: mid[0], y: mid[1], flags: [...new Set([...flags.filter(f => In(f.d)).map(f => f.why), ...xings.filter(z => In(z.d)).map(z => 'Crosses ' + z.name)])], loud: (() => { let s = 0, n = 0; for (let i = 0; i < E.length; i++) { const o2 = Math.min(cum[at[i + 1]], b) - Math.max(cum[at[i]], a); if (o2 > 0) { n += o2; if (this.loud[E[i]]) s += o2; } } return s / (n || 1) > .5; })(), stops: [...new Set(stops.filter(s => In(s.d) && s.t < 2).map(s => s.t))], turns: turns.filter(q => In(q.d)).length }); } }
     const streets = {}; for (const e of E) { const n = this.names[this.nm[e]]; if (n) streets[n] = (streets[n] || 0) + this.len[e]; }
     const top = Object.entries(streets).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
-    return { E: [...E], s, P: P.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]), at, miles, climb: climb * 3.281, prof: prof.map(z => Math.round(z * 3.281)), park: park / total, water: water / total, off: off / total, quiet: quiet / total, busy: busy / total, fun: fun / total, near: near / total, mileNotes, unlit: litU / total, repeat: Math.min(1, rep / total), lights, crossings, turns, flags, stops, selfCross: ob ? 0 : selfCross, detour, ob, trail: trail / total, trailName: Object.entries(tn).sort((a, b) => b[1] - a[1])[0]?.[0] || '', dirt: dirt / total, packed: packed / total, fast, nosw, under, loud: loud / total, xings, sigs, top, bridge: bump > 0 };
+    return { E: [...E], s, cut: o.cut > 0 && this.isOB(E) ? o.cut : 0, P: P.map(p => [Math.round(p[0] * 10) / 10, Math.round(p[1] * 10) / 10]), at, miles, climb: climb * 3.281, prof: prof.map(z => Math.round(z * 3.281)), park: park / total, water: water / total, off: off / total, quiet: quiet / total, busy: busy / total, fun: fun / total, near: near / total, mileNotes, unlit: litU / total, repeat: Math.min(1, rep / total), lights, crossings, turns, flags, stops, selfCross: ob ? 0 : selfCross, detour, ob, trail: trail / total, trailName: Object.entries(tn).sort((a, b) => b[1] - a[1])[0]?.[0] || '', dirt: dirt / total, packed: packed / total, fast, nosw, under, loud: loud / total, xings, sigs, top, bridge: bump > 0 };
   }
   // The route follows street centre lines, so work out which side of each street the runner is on:
   // the side that crosses the fewest (and quietest) roads, staying where a sidewalk is mapped. Returns, per route node, the roads crossed there.

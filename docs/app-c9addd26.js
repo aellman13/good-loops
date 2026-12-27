@@ -354,7 +354,7 @@ view.addEventListener('click', async e => {
     case 'gpx': return send(); case 'rev': return change('reverse', {}); case 'avoid': return avoid(pop.i, pop.j);
     case 'undo': routes[sel] = undo.pop(); render(); ebarShow(); return draw();
     case 'edit': edit = !edit; pop = null; render(); $('#sheet').classList.toggle('min', edit); $('#sheet').scrollTop = 0; tip(''); ebarShow(); return draw();
-    case 'save': { const r = R(); r.name = ($('#nm') ? $('#nm').value.trim() : r.name) || label(r, sel); r.note = $('#nt') ? $('#nt').value.trim() : r.note || ''; r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date, pick: r.pick, fin: r.fin, ...lineSave(r), ...workSave(r) }); render(); return tip('Saved.'); }
+    case 'save': { const r = R(); r.name = ($('#nm') ? $('#nm').value.trim() : r.name) || label(r, sel); r.note = $('#nt') ? $('#nt').value.trim() : r.note || ''; r.id ||= uid(); store.put('routes', r.id, { name: r.name, note: r.note, miles: r.miles, E: JSON.stringify(r.E), s: r.s, cut: r.cut || 0, laps: r.laps || 1, region: S.region, t: Date.now(), map: M.date, pick: r.pick, fin: r.fin, ...lineSave(r), ...workSave(r) }); render(); return tip('Saved.'); }
   }
 });
 view.addEventListener('toggle', e => { const d = e.target; if (d.id) d.open ? openSec.add(d.id) : openSec.delete(d.id); }, true);
@@ -2918,7 +2918,7 @@ async function mapForLine(L, name, skip) {
 // A saved record ({ E, s, line, region, laps }) as a described route on the map that is loaded now, or null when it doesn't fit.
 async function fitRoute(q) {
   const X = q.line ? dec5(q.line).map(p => toXY(...p)) : null; let E = null, r = null;
-  if ((q.region || 'brooklyn') === S.region) { try { E = JSON.parse(q.E); } catch {} if (E && chainOf(G, M, E, q.s)) r = await ask('describe', { E, s: q.s, laps: q.laps, cir: q.laps > 1, o: prefs() }); if (r && (!X || away(r, X) <= .03)) return r; }
+  if ((q.region || 'brooklyn') === S.region) { try { E = JSON.parse(q.E); } catch {} if (E && chainOf(G, M, E, q.s)) r = await ask('describe', { E, s: q.s, laps: q.laps, cir: q.laps > 1, o: { ...prefs(), cut: q.cut || 0 } }); if (r && (!X || away(r, X) <= .03)) return r; }
   if (!X) return null; r = await ask('match', { P: X, laps: q.laps, cir: q.laps > 1, o: prefs() }); if (!r) return null; const gap = away(r, X); return gap > (BUILT[S.region] ? .12 : .25) ? null : Object.assign(r, { traced: true, gap });
 }
 async function openRoute(q, id) {
@@ -3193,7 +3193,7 @@ keepAsk().then(() => { const el = document.getElementById('keepsay'); if (el) el
 (async () => {
   try {
     view.innerHTML = '<h1>Plan a loop</h1><p class="dim">Loading streets, parks and sidewalks. This takes a few seconds the first time.</p>';
-    W = new Worker('engine-5abbee87.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
+    W = new Worker('engine-189acf0f.js'); W.onmessage = ({ data: m }) => { const j = jobs[m.id]; if (!j) return; if (m.p != null) return j.onp?.(m.p); delete jobs[m.id]; m.err ? j.no(new Error(m.err)) : j.ok(m.r); };
     await boot();
   } catch (err) { console.error(err); G = null; view.innerHTML = '<h1>The map didn’t load</h1><p>Check your connection and reopen this page.</p>'; tip(''); }
 })();
