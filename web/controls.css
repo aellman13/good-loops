@@ -144,7 +144,6 @@ body.editing .top,body.editing #rail,body.editing #tip{display:none!important}
 .rl .rlb{margin-top:3px;font-size:14.5px;color:var(--dim)}
 .tc2 .tn+.tf em{display:block;font-style:normal;font-weight:400;font-size:14.5px;color:var(--dim)}
 
-.s10x .con{font-weight:600;margin:6px 0}
 .whn .wht{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;font-size:16px;color:var(--dim)}.whn .wht input{font:inherit;font-weight:600;color:var(--ink);background:var(--card,#fff);border:0;border-radius:11px;padding:8px 12px;min-height:40px}
 .wrow .rowb b.wnone{font-weight:400;color:var(--dim)}
 /* a workout typed or tapped in: the box, the common ones, and the bars with the one being changed */
