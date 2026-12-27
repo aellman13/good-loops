@@ -18,6 +18,7 @@
   { "k": "central park", "at": [40.78, -73.97], "lap": 6.1, "lapn": "Park Drive" },
   { "k": "ashokan rail trail", "rev": "https://www.traillink.com/trail/ashokan-rail-trail", "at": [41.98, -74.15], "whole": 1, "url": "https://www.ulstercountyny.gov/Our-County/Tourism-Recreation/Ashokan-Rail-Trail" },
   {"k": "wallkill valley rail trail", "at": [41.83, -74.08], "whole": 1, "rev": "https://www.traillink.com/trail/wallkill-valley-rail-trail"},
+  {"k": "o&w connector", "at": [41.935, -74.045], "revn": "O&W Rail Trail", "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
   {"k": "o&w rail trail", "at": [41.9, -74.1], "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
   {"k": "west drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
   {"k": "east drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
