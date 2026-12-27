@@ -45,7 +45,7 @@ function readWorkout(e, easyPace = 8.5) {
   return { timed: !!timed, long: long && kind === 'fast', mix, hard: hardM, id: String(e.id), name, date: e.start_date_local || '', kind, n, rep, rec: n > 1 ? Math.max(0, (span - hardM) / (n - 1)) : 0, span, warm, cool, miles, grade: gr ? [+gr[1], +gr[2]] : g1 ? [g1[1] - 1, +g1[1] + 1] : [4, 8], graded: !!(gr || g1), segs: H.length ? J.slice(a, b + 1).map(s => [Math.round(s.m), +s.hard, +s.x.toFixed(2)]) : null, loc: loc ? loc[1].replace(/[.,;]\s*$/, '').slice(0, 90) : '', lap: /\bloop|\blaps?\b/i.test(loc?.[1] || ''), text: name + '\n' + notes };
 }
 // ---- reading them in
-const icu = { key: LS.get('icu', ''), list: LS.get('icuW', null), at: LS.get('icuT', 0), err: '', busy: false, cur: null, msg: '', form: false };
+const icu = { key: LS.get('icu', ''), list: LS.get('icuW', null), at: LS.get('icuT', 0), err: '', busy: false, cur: null, msg: '', form: false, ty: null, common: false };
 const isoDay = d => d.toLocaleDateString('en-CA');
 async function icuLoad() {
   if (!icu.key || icu.busy) return; const key = icu.key; icu.busy = true; icu.err = ''; if (screen === 'work') workView();
@@ -57,7 +57,7 @@ async function icuLoad() {
   } catch { icu.err = navigator.onLine ? 'Intervals.icu isn’t answering. Try again in a minute.' : 'No signal, so these may be out of date.'; } finally { icu.busy = false; if (screen === 'work') workView(); }
 }
 const miOf = m => m < 320 ? Math.round(m * 3.281 / 50) * 50 + ' ft' : (m / MI).toFixed(m < 1200 ? 2 : 1) + ' mi';
-const partsOf = w => w.mix ? `${miOf(w.hard)} fast in ${w.n} parts` : `${w.n > 1 ? w.n + ' × ' : ''}${miOf(w.rep)} fast`;
+const partsOf = w => w.mix ? `${miOf(w.hard)} fast in ${w.n} parts` : `${w.n > 1 ? w.n + ' × ' : ''}${w.each || miOf(w.rep)} fast`;
 const asks = w => w.kind === 'hilly' ? `Hilly loop, ${w.miles.toFixed(1)} mi` : w.long ? `Long run, ${w.miles.toFixed(1)} mi. ${(w.warm / MI).toFixed(1)} mi easy, then ${partsOf(w)}${w.cool > 300 ? `, then ${(w.cool / MI).toFixed(1)} mi easy` : ' to finish'}` : `${w.kind === 'fast' ? partsOf(w) : `${w.n > 1 ? w.n + ' × ' : ''}${miOf(w.rep)}`}${w.kind === 'hill' ? ' uphill' + (w.graded ? `, ${w.grade.join(' to ')}% grade` : '') : ''}. ${(w.warm / MI).toFixed(1)} mi warmup, ${(w.cool / MI).toFixed(1)} mi cooldown`;
 const dayOf = w => new Date(w.date.slice(0, 10) + 'T12:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 // The workout as bars: width is distance, height is effort, and uphill repeats slope. Same colors as the map. With a route, the route's own distances.
@@ -73,11 +73,17 @@ function wcard(w) {
   return `<li class="wcard"><div class="wtop"><span class="wday" aria-label="${dayOf(w)}">${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}</span><div><b>${esc(w.name)}</b><span class="dim">${w.miles.toFixed(1)} mi${at ? ', ' + at : ''}</span></div></div>${wbar(w)}${wsay(w)}<div class="row"><button class="alt on" data-w="wgo" data-id="${esc(w.id)}" ${busy ? 'disabled' : ''}>${busy && icu.cur?.id === w.id ? 'Looking…' : w.kind === 'hill' ? 'Find a hill' : w.kind === 'hilly' ? 'Find a hilly loop' : w.long ? 'Find a route' : 'Find a flat path'}</button>${w.kind === 'fast' ? `<button class="alt" data-w="wtrack" data-id="${esc(w.id)}" ${busy ? 'disabled' : ''}>${icu.track == null ? 'Use a track' : 'Do it on this track'}</button>` : ''}</div></li>`;
 }
 function workView() {
+  if (icu.form && !icu.key) { view.innerHTML = `<div class="row sp"><h1>Your calendar</h1><button class="txt" data-w="tyclear">Back</button></div>${icu.err ? `<p class="w" role="alert">${icu.err}</p>` : ''}<p>Reads the workouts you plan in <b>intervals.icu</b>, so there’s nothing to type.</p><label for="ik">Your intervals.icu key</label><div class="row"><input class="in" id="ik" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="alt" data-w="wkey" style="flex:none">Connect</button></div><p class="dim">On <a href="https://intervals.icu/settings" target="_blank" rel="noopener" style="color:inherit">intervals.icu settings</a>, near the bottom, under Developer Settings. The key stays on this phone and goes only to intervals.icu. Good Loops only reads planned workouts.</p>`; return; }
+  if (document.activeElement?.id === 'tyq') return tyShow();
+  view.innerHTML = `<div class="row sp"><h1>Workouts</h1><button class="txt" ${icu.ty ? 'data-w="tyclear"' : 'data-a="plan"'}>Back</button></div>${icu.err ? `<p class="w" role="alert">${icu.err}</p>` : ''}${icu.msg ? `<p class="w" role="alert">${esc(icu.msg)}</p>${icu.far ? `<button class="alt" data-w="wthere" style="width:100%">Start at that track</button>` : '<button class="alt" data-w="wfar" style="width:100%">Trails to drive to</button>'}` : ''}
+  <textarea id="tyq" rows="1" maxlength="1200" placeholder="Type or paste a workout" aria-label="Type or paste a workout" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="done">${esc(icu.ty?.text || '')}</textarea>${icu.track != null && M.tracks?.[icu.track] ? `<p>Track: <b>${esc(M.tracks[icu.track][0])}</b> <button class="txt" data-w="anytrack">Clear</button></p>` : ''}
+  ${icu.key && !icu.ty ? `<div class="seg" role="group" aria-label="Which workouts">${[[0, 'My calendar'], [1, 'Common ones']].map(([k, n]) => `<button data-w="tytab" data-tk="${k}" aria-pressed="${!!k === !!icu.common}">${n}</button>`).join('')}</div>` : ''}<div id="tyb"></div>`; tyShow(); tySize($('#tyq'));
+}
+// What's planned in intervals.icu for the next four weeks.
+function workList() {
   const today = isoDay(new Date()), L = (icu.list || []).filter(w => w.date.slice(0, 10) >= today);
-  view.innerHTML = `<div class="row sp"><h1>Workouts</h1><button class="txt" data-a="plan">Back</button></div>${icu.err ? `<p class="w" role="alert">${icu.err}</p>` : ''}${icu.msg ? `<p class="w" role="alert">${esc(icu.msg)}</p>${icu.far ? `<button class="alt" data-w="wthere" style="width:100%">Start at that track</button>` : '<button class="alt" data-w="wfar" style="width:100%">Trails to drive to</button>'}` : ''}
-  ${!icu.key ? `<p><b>For people who plan workouts in intervals.icu.</b> Finds a hill or a flat, car-free path for each one, and for the fast miles in your long runs.</p><label for="ik">Your intervals.icu key</label><div class="row"><input class="in" id="ik" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1"><button class="alt" data-w="wkey" style="flex:none">Connect</button></div><p class="dim">On <a href="https://intervals.icu/settings" target="_blank" rel="noopener" style="color:inherit">intervals.icu settings</a>, near the bottom, under Developer Settings. The key stays on this phone and goes only to intervals.icu. Good Loops only reads planned workouts.</p>`
-  : `<p class="dim">From <b>${esc(S.startName)}</b>. Next four weeks.</p>${icu.track != null && M.tracks?.[icu.track] ? `<p>Track: <b>${esc(M.tracks[icu.track][0])}</b> <button class="txt" data-w="anytrack">Clear</button></p>` : ''}${icu.busy && !L.length ? '<p id="wbusy">Reading your calendar…</p>' : L.length ? `${wtiles()}<ul class="wcards">${L.map(wcard).join('')}</ul>` : icu.list ? '<p>No hill or speed workouts planned.</p>' : ''}
-  <p class="dim">Easy runs aren’t listed, or long runs with no fast miles.</p><button class="txt" data-w="wload" style="margin-inline-end:20px">${icu.busy ? 'Reading…' : 'Refresh'}</button><button class="txt" data-w="wforget">Forget my key</button>`}`;
+  return `<p class="dim">From <b>${esc(S.startName)}</b>. Next four weeks.</p>${icu.busy && !L.length ? '<p id="wbusy">Reading your calendar…</p>' : L.length ? `${wtiles()}<ul class="wcards">${L.map(wcard).join('')}</ul>` : icu.list ? '<p>No hill or speed workouts planned.</p>' : ''}
+  <p class="dim">Easy runs aren’t listed, or long runs with no fast miles.</p><button class="txt" data-w="wload" style="margin-inline-end:20px">${icu.busy ? 'Reading…' : 'Refresh'}</button><button class="txt" data-w="wforget">Forget my key</button>`;
 }
 // Places in the workout's notes that are on this map.
 const favs = w => { const t = norm(w.text); return (M.parkNames || []).filter(p => p[0].length > 5 && t.includes(norm(p[0]))).map(p => [p[1], p[2], Math.max(300, Math.sqrt(p[3] / Math.PI) * 1.5)]).slice(0, 5); };
@@ -130,9 +136,9 @@ function workBox(r) {
 view.addEventListener('click', e => { const b = e.target.closest('button'), d = b?.dataset; if (!d?.w) return;
   if (d.w === 'anytrack') { icu.track = null; icu.msg = ''; workView(); }
   if (d.w === 'wthere' && icu.far) { const { t, i } = icu.far; icu.track = i; S.start = [t[1], t[2]]; S.startName = t[0]; keep(); off = [t[1], t[2]]; workFind(icu.cur, true); }
-  if (d.w === 'work') { if (screen === 'plan') icu.track = null; icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
+  if (d.w === 'work') { if (screen === 'plan') { icu.track = null; icu.ty = null; icu.form = false; } icu.msg = ''; go('work'); if (Date.now() - icu.at > 6e5) icuLoad(); }
   if (d.w === 'wkey') { const k = $('#ik').value.trim(); if (!/^[\x21-\x7e]{8,200}$/.test(k)) return tip('Paste the whole key first.'); icu.key = k; icu.list = null; icuLoad(); }
-  if (d.w === 'wload') icuLoad(); if (d.w === 'wforget') { icu.key = ''; icu.list = null; icu.at = 0; icu.err = ''; for (const k of ['icu', 'icuW', 'icuT']) localStorage.removeItem('gl:' + k); workView(); tip('Key and workouts removed from this phone.'); }
+  if (d.w === 'wload') icuLoad(); if (d.w === 'wforget') { icu.key = ''; icu.list = null; icu.at = 0; icu.err = ''; icu.form = false; for (const k of ['icu', 'icuW', 'icuT']) localStorage.removeItem('gl:' + k); workView(); tip('Key and workouts removed from this phone.'); }
   if (d.w === 'wtrack') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w, true); }
   if (d.w === 'wgo') { const w = icu.list?.find(z => z.id === d.id); if (w) workFind(w); } if (d.w === 'wfar') { icu.msg = ''; farScreen(); }
 });
