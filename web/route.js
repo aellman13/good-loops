@@ -124,9 +124,9 @@ view.addEventListener('click', e => {
 // ---- the main button fits how you follow a run: on a watch or on this phone. Asked once; the other way stays beside it as a small button.
 BI.phone = 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
 const howRun = () => LS.get('how', ''), following = () => meWatch != null;
-const howAsk = () => howRun() ? '' : `<div class="howq"><b>How will you follow your runs?</b><div class="seg"><button data-how="watch">${bi('watch')}On my watch</button><button data-how="phone">${bi('phone')}On this phone</button></div><p class="dim">Asked once. Both stay one tap away.</p></div>`;
-const mainBtns = () => { const ph = howRun() === 'phone', big = (a, ic, t) => `<button class="go" data-a="${a}">${t}</button>`, small = (a, ic, t) => `<button class="alt ico" data-a="${a}" aria-label="${t}" title="${t}">${bi(ic)}</button>`, pt = following() ? 'Stop following' : 'Follow on phone';
-  return ph ? big('phone', 'phone', pt) + small('gpx', 'watch', 'Send to watch') : big('gpx', 'watch', 'Send to watch') + small('phone', 'phone', following() ? 'Stop following on this phone' : 'Follow on this phone'); };
+const howAsk = () => howRun() ? '' : `<div class="howq"><b>How will you follow your runs?</b><div class="seg"><button data-how="watch">${bi('watch')}On my watch</button><button data-how="phone">${bi('phone')}On this phone</button></div><p class="dim">Asked once. The other way stays as a small button beside it.</p></div>`;
+const mainBtns = () => { const ph = howRun() === 'phone', big = (a, ic, t) => `<button class="go" data-a="${a}">${t}</button>`, small = (a, ic, t, w) => `<button class="alt ico" data-a="${a}" aria-label="${t}" title="${t}">${bi(ic)}${w}</button>`, pt = following() ? 'Stop following' : 'Follow on phone';
+  return ph ? big('phone', 'phone', pt) + small('gpx', 'watch', 'Send to watch', 'Watch') : big('gpx', 'watch', 'Send to watch') + small('phone', 'phone', following() ? 'Stop following on this phone' : 'Follow on this phone', following() ? 'Stop' : 'Phone'); };
 view.addEventListener('click', e => {
   const h = e.target.closest('[data-how]'), b = e.target.closest('[data-a="phone"]'); if (!h && !b) return;
   if (h) LS.set('how', h.dataset.how); else if (following()) stopMe(); else { startMe(); $('#sheet').classList.add('min'); }
