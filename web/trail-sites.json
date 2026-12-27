@@ -5,5 +5,6 @@
   { "k": "esopus meadows preserve", "at": [41.87, -73.95], "url": "https://scenichudson.org/parks/esopusmeadows" },
   { "k": "river to ridge trail", "at": [41.75, -74.11], "url": "https://scenichudson.org/explore-the-valley/outdoor-adventures/adventure/river-to-ridge-trail/" },
   { "k": "kingston point rail trail", "at": [41.925, -73.98], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/city-kingston" },
-  { "k": "hudson valley rail trail", "at": [41.72, -73.99], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/lloyd-new-paltz" }
+  { "k": "hudson valley rail trail", "at": [41.72, -73.99], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/lloyd-new-paltz" },
+  { "k": "tappan zee bridge path", "at": [41.07, -73.89], "n": "Cuomo Bridge path", "url": "https://mariomcuomobridge.ny.gov/explore-bridge-path" }
 ]
