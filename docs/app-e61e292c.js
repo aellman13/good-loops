@@ -604,7 +604,7 @@ function drawGround(r) {
   cx.font = '600 12.5px Barlow,sans-serif'; cx.textBaseline = 'middle'; cx.textAlign = 'left';
   const sh = r.trail > .3 && short(r.trailName), u = surfaces(r), one = sh && u[0] && u[0][1] / T > .85; // the same name the tag under the chart uses
   for (const [i, [d, , d0, d1]] of [...best].sort((a, b) => (b[0] === 3 || b[0] === 4) - (a[0] === 3 || a[0] === 4) || b[1][1] - a[1][1]).slice(0, 3)) { // the ones that could hurt get first pick of the room
-    const bad = i === 3 || i === 4, t = (one && sh[2] !== 'Mixed surface' ? sh[2] : UNAME[i]) + (bad ? ', ' + milesAt(d0, d1) : ''), w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
+    const bad = i === 3 || i === 4, t = surfWord(r, i) + (bad ? ', ' + milesAt(d0, d1) : ''), w = cx.measureText(t).width + 30, [x, y] = at(r, d), [x2, y2] = at(r, Math.min(T, d + 30)), X = sx(x), Y = sy(y), n = Math.hypot(x2 - x, y2 - y) || 1, ox = (y2 - y) / n, oy = (x2 - x) / n;
     // try each side of the line, then further along it
     const spot = [[1, 0], [-1, 0], [1, .25], [-1, .25], [1, -.25], [-1, -.25], ...(bad ? [[1, .12], [-1, .12], [1, -.12], [-1, -.12], [1, .4], [-1, .4], [1, -.4], [-1, -.4]] : [])].map(([side, sh]) => { const [px, py] = sh ? at(r, Math.max(0, Math.min(far, d + sh * best.get(i)[1]))) : [x, y], cxp = sx(px) + side * ox * 20 + (side * ox >= 0 ? 0 : -w), cyp = sy(py) + side * oy * 20 - 11; return [cxp, cyp]; }).find(([a, b]) => a > 4 && b > 40 && a + w < vw - 62 && b + 22 < vh - 4 && !pinHits.some(h => h[0] + h[2] > a - 4 && h[0] - h[2] < a + w + 4 && h[1] + h[2] > b - 4 && h[1] - h[2] < b + 26));
     if (!spot) continue; const [a, b] = spot; pinHits.push([a + w / 2, b + 11, w / 2, null]);
@@ -616,7 +616,7 @@ function drawGround(r) {
 // On the route page the key lists only what this route and its map show.
 $('#keyb').addEventListener('click', () => {
   const k = $('#key'), r = screen === 'detail' && R(); if (!r || k.hidden) return; const mark = (t, f = '#fff', c = '#13201b') => `<svg width="40" height="20" aria-hidden="true"><circle cx="20" cy="10" r="8" fill="${f}" stroke="${c}" stroke-width="${t === '!' ? 3 : 2}"/><text x="20" y="14" text-anchor="middle" font-size="11" font-weight="700" fill="${f === '#fff' ? '#13201b' : '#fff'}">${t}</text></svg>`, row = (a, b) => `<div>${a}<span>${b}</span></div>`, has = t => r.stops.some(p => p.t === t && stopOn(p));
-  k.innerHTML = `<b>This route</b>${surfaces(r).map(([i]) => row(swatch(i), UNDER[i][0])).join('')}${r.xings.some(z => !z.light && z.risk === 2) ? row(mark('!', '#fff', '#d22a20'), 'No light, major or fast road') : ''}${r.xings.some(z => !z.light && z.risk === 1) ? row(mark('!', '#fff', '#e09a00'), 'No light, busy street') : ''}${r.xings.some(z => z.light) ? row('<svg width="40" height="22" aria-hidden="true"><rect x="15" y="1" width="10" height="20" rx="4" fill="#13201b"/><circle cx="20" cy="6" r="2" fill="#e2574c"/><circle cx="20" cy="11" r="2" fill="#e9b23a"/><circle cx="20" cy="16" r="2" fill="#4fbf6b"/></svg>', 'Traffic light') : ''}${r.spot ? row(mark('P', '#d22a20', '#fff'), 'Where to park') : ''}${pins.some(p => p.z) ? row(mark('', '#c9cfcc', '#fff'), 'Photo, tap to open') : ''}${pins.some(p => p.sv) ? row(mark('', '#13201b', '#fff'), 'Street View, tap to open') : ''}${[[0, 'W', 'Water fountain'], [1, 'B', 'Bathroom'], [2, 'C', 'Coffee, near the finish'], [3, 'V', 'Viewpoint']].filter(z => has(z[0])).map(z => row(mark(z[1]), z[2])).join('')}`;
+  k.innerHTML = `<b>This route</b>${surfaces(r).map(([i]) => row(swatch(i), surfWord(r, i))).join('')}${r.xings.some(z => !z.light && z.risk === 2) ? row(mark('!', '#fff', '#d22a20'), 'No light, major or fast road') : ''}${r.xings.some(z => !z.light && z.risk === 1) ? row(mark('!', '#fff', '#e09a00'), 'No light, busy street') : ''}${r.xings.some(z => z.light) ? row('<svg width="40" height="22" aria-hidden="true"><rect x="15" y="1" width="10" height="20" rx="4" fill="#13201b"/><circle cx="20" cy="6" r="2" fill="#e2574c"/><circle cx="20" cy="11" r="2" fill="#e9b23a"/><circle cx="20" cy="16" r="2" fill="#4fbf6b"/></svg>', 'Traffic light') : ''}${r.spot ? row(mark('P', '#d22a20', '#fff'), 'Where to park') : ''}${pins.some(p => p.z) ? row(mark('', '#c9cfcc', '#fff'), 'Photo, tap to open') : ''}${pins.some(p => p.sv) ? row(mark('', '#13201b', '#fff'), 'Street View, tap to open') : ''}${[[0, 'W', 'Water fountain'], [1, 'B', 'Bathroom'], [2, 'C', 'Coffee, near the finish'], [3, 'V', 'Viewpoint']].filter(z => has(z[0])).map(z => row(mark(z[1]), z[2])).join('')}`;
 });
 // p is the tapped point on the screen. True when it opened a photo or a Street View spot.
 function pinTap(p) { const h = pinHits.filter(h => h[3]).map(h => [Math.hypot(h[0] - p[0], h[1] - p[1]) - h[2], h[3]]).sort((a, b) => a[0] - b[0])[0]; if (!h || h[0] > 9) return false; h[1].sv ? openSV(+h[1].sv[2], +h[1].sv[3], +h[1].sv[4], `Mile ${(h[1].d / MI).toFixed(1)}: ${h[1].sv[1]}`) : openPic(h[1].pic); return true; }
@@ -775,7 +775,9 @@ const SHORT = [
   ['trailway', 'Width unknown', 'Asphalt', 'Crowds unknown', 'there’s no water or restroom on it']
 ];
 const short = n => { const g = guide(n || ''); return g && SHORT.find(s => g.m.source.includes(s[0])); };
-const UNAME = ['Paved path', 'Sidewalk', 'Gravel or dirt', 'Dirt or grass', 'Road, no sidewalk', 'Sidewalk unknown', 'Surface not confirmed'];
+const UNAME = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt or rough', 'Road, no sidewalk', 'Street, sidewalk unknown', 'Path, surface unknown'];
+// The word for one kind of ground on one route. A trail's own word ("Stone dust") stands only for the kind that makes up nearly all of the route, never for the rest.
+function surfWord(r, i) { const s = r && r.trail > .3 && short(r.trailName), u = r ? surfaces(r) : [], T = r ? r.cum.at(-1) : 1; return s && s[2] !== 'Mixed surface' && u[0] && u[0][0] === i && u[0][1] / T > .85 && i !== 4 && i !== 5 ? s[2] : UNAME[i]; }
 const FLAGGED = { 'You marked this to avoid': 'it uses a stretch you marked to avoid', 'Fast road, 45 mph or more, no sidewalk mapped': 'part is on a fast road with no sidewalk', 'No sidewalk mapped': 'part has no sidewalk', Stairs: 'there are stairs', 'Unnamed path, check it’s public': 'check that one unnamed path is public', 'Not lit': 'part isn’t lit', 'Isolated or industrial': 'part is isolated or industrial', 'More street crime reported here': 'part has more reported street crime', 'Path surface not recorded': 'part has no surface recorded', 'Dirt or rough path': 'part is rough dirt', Cobblestones: 'part is cobblestones' };
 // Surfaces from most to least, with any road running always near the front.
 const surfaces = r => UNDER.map((u, i) => [i, und(r, i)]).filter(z => z[1] > 25).sort((a, b) => b[1] - a[1]);
@@ -809,7 +811,7 @@ function gist(r) {
 const gistLine = (r, link) => { const g = gist(r); return esc(g.head) + (g.but ? `, but ${link && g.t ? `<a href="#" role="button" data-spot="1">${esc(g.but)}</a>` : esc(g.but)}` : '') + '.'; };
 // Path, sidewalk and street with their shares. Surfaces carry the color they have on the map and chart, so the tags double as the key.
 function tags(r) {
-  const T = r.cum.at(-1), s = r.trail > .3 && short(r.trailName), u = surfaces(r), all = u.length === 1, box = i => sq(UNDER[i][1]), one = u[0] && u[0][1] / T > .85, name = i => s && one && i === u[0][0] && s[2] !== 'Mixed surface' ? s[2] : UNAME[i], o = [];
+  const T = r.cum.at(-1), s = r.trail > .3 && short(r.trailName), u = surfaces(r), all = u.length === 1, box = i => sq(UNDER[i][1]), one = u[0] && u[0][1] / T > .85, name = i => surfWord(r, i), o = [];
   if (snowSay(r)) o.push([snowSay(r), 1]);
   if (mudSay(r)) o.push([DROP + mudSay(r), 1]); if (u.some(z => z[0] === 4)) o.push([`${box(4)}${mi(und(r, 4))} in the street`, 1]);
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
@@ -834,12 +836,12 @@ function crossings(r) {
 }
 function mileList(r) {
   const notes = r.ob ? r.mileNotes.slice(0, Math.ceil(r.mileNotes.length / 2)) : r.mileNotes;
-  return `<ol class="list">${notes.map(n => `<li><b>Mile ${n.m}${n.len < .85 ? ` (last ${n.len.toFixed(1)})` : ''}</b><br>${[cap(n.g.map(z => UNDER[z][0].toLowerCase()).join(', then ') || 'path') + (n.on.length ? ', ' + n.on.map(esc).join(' and ') : ''), n.up < 30 ? 'Flat' : `Up ${Math.round(n.up)} ft`, n.li + n.cr ? [n.li ? `${n.li} light${n.li > 1 ? 's' : ''}` : '', n.cr ? `${n.cr} crossing${n.cr > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') : '', n.water > .5 ? 'By water' : '', n.loud ? 'Loud' : '', n.stops.includes(1) ? 'Bathroom' : '', n.stops.includes(0) ? 'Water' : '', ...n.flags.map(f => `<b class="w">${esc(f)}</b>`)].filter(Boolean).join(' · ')}</li>`).join('')}</ol>${r.ob ? '<p class="dim">Then the same in reverse.</p>' : ''}`;
+  return `<ol class="list">${notes.map(n => `<li><b>Mile ${n.m}${n.len < .85 ? ` (last ${n.len.toFixed(1)})` : ''}</b><br>${[cap(n.g.map(z => surfWord(r, z).toLowerCase()).join(', then ') || 'path') + (n.on.length ? ', ' + n.on.map(esc).join(' and ') : ''), n.up < 30 ? 'Flat' : `Up ${Math.round(n.up)} ft`, n.li + n.cr ? [n.li ? `${n.li} light${n.li > 1 ? 's' : ''}` : '', n.cr ? `${n.cr} crossing${n.cr > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') : '', n.water > .5 ? 'By water' : '', n.loud ? 'Loud' : '', n.stops.includes(1) ? 'Bathroom' : '', n.stops.includes(0) ? 'Water' : '', ...n.flags.map(f => `<b class="w">${esc(f)}</b>`)].filter(Boolean).join(' · ')}</li>`).join('')}</ol>${r.ob ? '<p class="dim">Then the same in reverse.</p>' : ''}`;
 }
 const SECS = {
   work: ['Workout', stepView],
   pick: ['Why this route', r => recBox(r)],
-  hills: ['Terrain and hills', r => `${player(`<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg>`)}<ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${UNDER[i][0]}</span><b>${mi(l)}, ${pct(l / r.cum.at(-1))}</b></li>`).join('')}</ul>`],
+  hills: ['Terrain and hills', r => `${player(`<svg id="prof" class="big" style="--f:${relief(r)}" role="img" aria-label="Surface and elevation from start to finish"></svg>`)}<ul class="legend">${surfaces(r).map(([i, l]) => `<li>${swatch(i)}<span>${surfWord(r, i)}</span><b>${mi(l)}, ${pct(l / r.cum.at(-1))}</b></li>`).join('')}</ul>`],
   trail: ['On the ground', ground],
   photos: ['Photos', r => `${r.trail > .5 ? '<div id="webpics"></div>' : ''}${lookBox(r) || `<ul class="list">${spots(r).map(([d, w]) => `<li><b>Mile ${(d / MI).toFixed(1)}: ${esc(w)}</b><br>${pics(r, d)}</li>`).join('')}</ul>`}${r.trail > .5 ? '' : '<div id="webpics"></div>'}`],
   cross: ['Crossings', crossings],
@@ -1200,7 +1202,7 @@ function whyRank(i) {
 }
 // ---- the facts on each row of the list: ground in miles, hills as feet a mile and the steepest grade, stops and the longest run between them
 const GROUND1 = ['paved path', 'sidewalk', 'gravel', 'dirt', 'in the street', 'street, sidewalk unknown', 'path, surface unknown'];
-const groundSay = r => surfaces(r).filter(z => z[1] >= 160).slice(0, 3).map(([i, l]) => `${(l / 1609.34).toFixed(1)} mi ${GROUND1[i]}`).join(', ');
+const groundSay = r => surfaces(r).filter(z => z[1] >= 160).slice(0, 3).map(([i, l]) => `${(l / 1609.34).toFixed(1)} mi ${surfWord(r, i).toLowerCase()}`).join(', ');
 const steepest = r => { const P = r.prof, T = r.cum.at(-1), k = Math.max(1, Math.round(160 / (T / (P.length - 1)))); let g = 0; for (let i = k; i < P.length; i++) { const v = (P[i] - P[i - k]) / 3.281 / (k * T / (P.length - 1)); if (Math.abs(v) > Math.abs(g)) g = v; } return [Math.round(Math.abs(g) * 100), g < 0]; };
 const hillsSay = r => { const [g, dn] = steepest(r); return `${Math.round(r.climb)} ft of climb${g >= 2 ? `, steepest ${g}%${r.ob ? '' : dn ? ' downhill' : ' uphill'}` : ''}`; };
 // One line for a route that isn't picked: its main ground, climb, and what there is to stop for.
@@ -1229,7 +1231,7 @@ view.addEventListener('click', e => {
 
 // ---- "Compare side by side": the few rows runners compare routes on. The rest is on each route's own page.
 const SURF1 = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt', 'Road', 'Street', 'Path'];
-const cmpRows = () => [['Score', r => tenSay(r) || '–'], ...(byTime() ? [['Run time', r => dur(r.miles * S.pace)]] : []), ['Miles', r => r.miles.toFixed(1) + (missOf(r) ? `<br><small class="miss">${missOf(r)}</small>` : '')], ['Climb', r => Math.round(r.climb) + ' ft'], ['Car-free path', r => miSay(wayLen(r, 0))], ['Mostly on', r => { const [i, l] = surfaces(r)[0] || [6, 0]; return `${SURF1[i]}, ${pc(l / r.cum.at(-1))}`; }], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : [])];
+const cmpRows = () => [['Score', r => tenSay(r) || '–'], ...(byTime() ? [['Run time', r => dur(r.miles * S.pace)]] : []), ['Miles', r => r.miles.toFixed(1) + (missOf(r) ? `<br><small class="miss">${missOf(r)}</small>` : '')], ['Climb', r => Math.round(r.climb) + ' ft'], ['Car-free path', r => miSay(wayLen(r, 0))], ['Mostly on', r => { const [i, l] = surfaces(r)[0] || [6, 0]; return `${surfWord(r, i)}, ${pc(l / r.cum.at(-1))}`; }], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : [])];
 // ---- website only: names that say where a route goes and what shape it is, and never the same name twice in one list.
 // What the route runs through, longest first: parks, then named trails outside them, then neighborhoods.
 function areasOf(r) {
@@ -2471,6 +2473,14 @@ view.addEventListener('click', e => { if (e.target.closest('[data-row]')) panelG
 view.addEventListener('toggle', e => { if (e.target.open) panelGrow(); }, true);
 // iPhone can leave the page pushed up after the keyboard closes, which hides the bottom of the panel.
 addEventListener('focusout', () => setTimeout(() => { if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName) && (scrollY || document.documentElement.scrollTop)) scrollTo(0, 0); }, 80));
+// The chart on a route page is never cut in half by the buttons: when the fold lands inside it, the panel grows just enough to show its mile labels.
+function chartWhole() {
+  if (screen !== 'detail' || !phoneLay.matches || sheetEl.classList.contains('min')) return;
+  const c = sheetEl.querySelector('button.chart'), a = sheetEl.querySelector('.row.acts'); if (!c || !a) return;
+  const cb = c.getBoundingClientRect(), ab = a.getBoundingClientRect(), over = cb.bottom + 6 - ab.top;
+  if (over > 0 && cb.top < ab.top && sheetEl.scrollTop < 4) { const h = sheetEl.getBoundingClientRect().height + over; if (h <= panelMax() + 40) { panelSet(h); size(); } }
+}
+{ const ph0 = panelH; panelH = function () { ph0(); requestAnimationFrame(chartWhole); }; }
 // ---- website only: fewer controls on each screen. One button for changing where routes go, the key inside the layers button, darkness worked out by the app, and the pace in one place.
 // The key opens from the layers panel and closes on its own × or a tap on the map.
 const keyShut = () => { $('#key').hidden = true; $('#keyb').setAttribute('aria-pressed', false); };
