@@ -142,3 +142,4 @@ body.editing .top,body.editing #rail,body.editing #tip{display:none!important}
 .row.acts{flex-wrap:wrap}.row.acts .howq{flex:0 0 100%;box-sizing:border-box;background:var(--soft);border-radius:14px;padding:10px 12px}.howq b{font-size:15px}.howq .seg{margin-top:8px}.howq p{margin:6px 0 0;font-size:13px}.howq .seg button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .row.acts .go{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1 1 0;min-width:0;padding:0 6px;white-space:nowrap}.row.acts .alt.ico{flex-direction:column;gap:1px;flex:0 0 54px;font-size:11.5px;font-weight:600;line-height:1}.row.acts .alt.ico .bi{width:18px;height:18px}.row.acts .alt.ico.on .bi{fill:currentColor}.row.acts .alt{flex:0 0 auto}.row.acts .alt.ico{flex:0 0 50px;padding:0}
 .rl .rlb{margin-top:3px;font-size:14.5px;color:var(--dim)}
+.tc2 .tn+.tf em{display:block;font-style:normal;font-weight:400;font-size:14.5px;color:var(--dim)}
