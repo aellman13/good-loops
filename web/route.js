@@ -31,7 +31,7 @@ function xFacts(r) {
   return { busy: busy.length, busyTimes: bt, busyRep: xRep(busy.length, bt), lights: lit.length, lightTimes: lt, lightRep: xRep(lit.length, lt), quiet: Math.max(0, r.crossings - bt) };
 }
 const withRep = (t, rep) => rep ? `${t}, ${rep}` : t, plur = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const busyCell = r => { const f = xFacts(r); return f.busy ? withRep(f.busy + ' busy', f.busyRep) : 'None busy'; }; // under the word Crossings
+const busyCell = r => { const f = xFacts(r); return f.busy ? withRep(f.busy + ' busy', f.busyRep) : f.lights ? 'All at lights' : 'None busy'; }; // under the word Crossings
 const busySay = r => { const f = xFacts(r); return f.busy ? withRep(plur(f.busy, 'busy crossing'), f.busyRep) : ''; }; // standing alone
 const lightCell = r => { const f = xFacts(r); return f.lights ? withRep(String(f.lights), f.lightRep) : 'None'; };
 const stopsPer = r => { const f = xFacts(r); return (f.lightTimes + f.busyTimes) / r.miles; }; // waits for a light or for traffic; quiet corners aren't stops
@@ -39,7 +39,7 @@ const noLight = r => xFacts(r).busy;
 // The whole verdict in one sentence, with the spot on the map it warns about.
 function gist(r) {
   const Q = Object.fromEntries(rate(r)), up = r.climb / r.miles, T = r.cum.at(-1), [i, l] = surfaces(r)[0] || [6, 0], per = Math.round(stopsPer(r)), s = r.trail > .5 && short(r.trailName), n = noLight(r), x = r.xings.find(z => !z.light), f = r.flags[0], low = Object.entries(Q).sort((a, b) => a[1] - b[1])[0];
-  const head = `${up < 35 ? 'Flat' : up < 90 ? 'Rolling' : 'Hilly'}${!n && stopsPer(r) < 1 ? ', uninterrupted' : ''} ${l / T > .6 ? ['paved path ', 'sidewalk ', 'gravel ', 'dirt ', 'road ', '', ''][i] : ''}miles${r.water >= .3 ? ' by the water' : r.park >= .5 ? ' through parks' : ''}`;
+  const head = `${up < 35 ? 'Flat' : up < 90 ? 'Rolling' : 'Hilly'}${!n && stopsPer(r) === 0 ? ', uninterrupted' : ''} ${l / T > .6 ? ['paved path ', 'sidewalk ', 'gravel ', 'dirt ', 'road ', '', ''][i] : ''}miles${r.water >= .3 ? ' by the water' : r.park >= .5 ? ' through parks' : ''}`;
   const but = shutDark(r) ? 'the trail closes at sunset' : x ? n > 1 ? `${n} busy crossings have no light` : `crossing ${x.name} has no light` : f ? FLAGGED[f.why] || f.why.toLowerCase() : r.loud > .3 ? 'it’s loud beside a highway' : crowdLen(r) > .1 * T ? `${mi(crowdLen(r))} is likely crowded` : winter() && r.packed + r.dirt > .3 ? 'icy after snow' : s ? s[4] : per >= 5 ? `about ${per} stops a mile` : low[1] < 5 ? { 'Away from cars': 'close to traffic', 'Good footing': 'the footing is uneven', Scenery: 'not much scenery', 'Easy to follow': `${r.turns.length} turns to follow` }[low[0]] || '' : '';
   const c = !x && !f && /crowded$/.test(but) && crowds(r).reduce((a, z) => z[1] - z[0] > a[1] - a[0] ? z : a), p = c && at(r, (c[0] + c[1]) / 2);
   return { head, but, t: shutDark(r) ? null : x || f || (p ? { x: p[0], y: p[1], d: c[0], why: 'Likely crowded, with shops or cafés close by' } : null) };

@@ -44,7 +44,7 @@ const litShort = r => !litOn(r) || !litKnown(r) ? '' : litOf(r).dark.length ? `L
 const litBadge = r => { const t = litShort(r); return t ? `<small class="litb${litOf(r).un / r.cum.at(-1) > .25 ? ' miss' : ''}">${t}</small>` : ''; };
 // Where nothing is recorded: streets with houses are probably lit, paths and trails probably not. Said in words, never as a share.
 const LITGUESS = true;
-function litGuess(r) { const T = r.cum.at(-1), path = (wayLen(r, 0)) / T; return `${path > .85 ? 'Probably dark: it’s nearly all path' : path < .15 ? 'Streets are probably lit' : 'Streets probably lit, the path probably dark'}. Lighting isn’t on the map here.`; }
+function litGuess(r) { const T = r.cum.at(-1), path = (wayLen(r, 0)) / T; return `${path > .85 ? 'Probably dark: it’s nearly all path' : path < .15 ? 'Streets are probably lit' : 'Streets probably lit, the path probably dark'}. ${litOf(r).known >= .25 ? 'Lighting is on the map for only part of this route' : 'Lighting isn’t on the map here'}.`; }
 // When lit streets were asked for and no route is mostly lit, say so above the list.
 function litNone() { if (!night() || !routes.length || routes.some(r => r.wk)) return ''; const K = routes.filter(litKnown); if (!K.length) return ''; const b = Math.max(...K.map(r => 1 - litOf(r).un / r.cum.at(-1))); return b < .6 ? `No well-lit route of this length from here. The best is lit ${pc(b)}.` : ''; }
 // On the map: unlit stretches of the open route are dotted dark over the line, with a moon tag on the longest.

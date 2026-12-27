@@ -786,7 +786,7 @@ function xFacts(r) {
   return { busy: busy.length, busyTimes: bt, busyRep: xRep(busy.length, bt), lights: lit.length, lightTimes: lt, lightRep: xRep(lit.length, lt), quiet: Math.max(0, r.crossings - bt) };
 }
 const withRep = (t, rep) => rep ? `${t}, ${rep}` : t, plur = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const busyCell = r => { const f = xFacts(r); return f.busy ? withRep(f.busy + ' busy', f.busyRep) : 'None busy'; }; // under the word Crossings
+const busyCell = r => { const f = xFacts(r); return f.busy ? withRep(f.busy + ' busy', f.busyRep) : f.lights ? 'All at lights' : 'None busy'; }; // under the word Crossings
 const busySay = r => { const f = xFacts(r); return f.busy ? withRep(plur(f.busy, 'busy crossing'), f.busyRep) : ''; }; // standing alone
 const lightCell = r => { const f = xFacts(r); return f.lights ? withRep(String(f.lights), f.lightRep) : 'None'; };
 const stopsPer = r => { const f = xFacts(r); return (f.lightTimes + f.busyTimes) / r.miles; }; // waits for a light or for traffic; quiet corners aren't stops
@@ -794,7 +794,7 @@ const noLight = r => xFacts(r).busy;
 // The whole verdict in one sentence, with the spot on the map it warns about.
 function gist(r) {
   const Q = Object.fromEntries(rate(r)), up = r.climb / r.miles, T = r.cum.at(-1), [i, l] = surfaces(r)[0] || [6, 0], per = Math.round(stopsPer(r)), s = r.trail > .5 && short(r.trailName), n = noLight(r), x = r.xings.find(z => !z.light), f = r.flags[0], low = Object.entries(Q).sort((a, b) => a[1] - b[1])[0];
-  const head = `${up < 35 ? 'Flat' : up < 90 ? 'Rolling' : 'Hilly'}${!n && stopsPer(r) < 1 ? ', uninterrupted' : ''} ${l / T > .6 ? ['paved path ', 'sidewalk ', 'gravel ', 'dirt ', 'road ', '', ''][i] : ''}miles${r.water >= .3 ? ' by the water' : r.park >= .5 ? ' through parks' : ''}`;
+  const head = `${up < 35 ? 'Flat' : up < 90 ? 'Rolling' : 'Hilly'}${!n && stopsPer(r) === 0 ? ', uninterrupted' : ''} ${l / T > .6 ? ['paved path ', 'sidewalk ', 'gravel ', 'dirt ', 'road ', '', ''][i] : ''}miles${r.water >= .3 ? ' by the water' : r.park >= .5 ? ' through parks' : ''}`;
   const but = shutDark(r) ? 'the trail closes at sunset' : x ? n > 1 ? `${n} busy crossings have no light` : `crossing ${x.name} has no light` : f ? FLAGGED[f.why] || f.why.toLowerCase() : r.loud > .3 ? 'it’s loud beside a highway' : crowdLen(r) > .1 * T ? `${mi(crowdLen(r))} is likely crowded` : winter() && r.packed + r.dirt > .3 ? 'icy after snow' : s ? s[4] : per >= 5 ? `about ${per} stops a mile` : low[1] < 5 ? { 'Away from cars': 'close to traffic', 'Good footing': 'the footing is uneven', Scenery: 'not much scenery', 'Easy to follow': `${r.turns.length} turns to follow` }[low[0]] || '' : '';
   const c = !x && !f && /crowded$/.test(but) && crowds(r).reduce((a, z) => z[1] - z[0] > a[1] - a[0] ? z : a), p = c && at(r, (c[0] + c[1]) / 2);
   return { head, but, t: shutDark(r) ? null : x || f || (p ? { x: p[0], y: p[1], d: c[0], why: 'Likely crowded, with shops or cafés close by' } : null) };
@@ -2888,7 +2888,7 @@ const litShort = r => !litOn(r) || !litKnown(r) ? '' : litOf(r).dark.length ? `L
 const litBadge = r => { const t = litShort(r); return t ? `<small class="litb${litOf(r).un / r.cum.at(-1) > .25 ? ' miss' : ''}">${t}</small>` : ''; };
 // Where nothing is recorded: streets with houses are probably lit, paths and trails probably not. Said in words, never as a share.
 const LITGUESS = true;
-function litGuess(r) { const T = r.cum.at(-1), path = (wayLen(r, 0)) / T; return `${path > .85 ? 'Probably dark: it’s nearly all path' : path < .15 ? 'Streets are probably lit' : 'Streets probably lit, the path probably dark'}. Lighting isn’t on the map here.`; }
+function litGuess(r) { const T = r.cum.at(-1), path = (wayLen(r, 0)) / T; return `${path > .85 ? 'Probably dark: it’s nearly all path' : path < .15 ? 'Streets are probably lit' : 'Streets probably lit, the path probably dark'}. ${litOf(r).known >= .25 ? 'Lighting is on the map for only part of this route' : 'Lighting isn’t on the map here'}.`; }
 // When lit streets were asked for and no route is mostly lit, say so above the list.
 function litNone() { if (!night() || !routes.length || routes.some(r => r.wk)) return ''; const K = routes.filter(litKnown); if (!K.length) return ''; const b = Math.max(...K.map(r => 1 - litOf(r).un / r.cum.at(-1))); return b < .6 ? `No well-lit route of this length from here. The best is lit ${pc(b)}.` : ''; }
 // On the map: unlit stretches of the open route are dotted dark over the line, with a moon tag on the longest.
