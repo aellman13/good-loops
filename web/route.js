@@ -150,8 +150,7 @@ function addOn(r) {
 view.addEventListener('click', async e => {
   if (e.target.closest('button')?.dataset.w !== 'addon') return; const old = R(), a = addOn(old); if (!a) return;
   tip('Adding to it…', '', null, true);
-  try { const r = await ask('describe', { E: a.E, s: old.s, o: prefs() }); if (!r) return tip('Couldn’t add to this one.');
-    // laps keep the score they were found with: the engine reads a reopened lap route as plain repeats
-    if (old.parts && r.parts && old.laps > 1) { const rep = old.parts.repeat + .03; r.score -= r.parts.repeat - rep; r.parts.repeat = rep; } undo.push(old); routes[sel] = take(r, old); routes[sel].want = old.want; routes[sel].nick = old.nick; render(); draw();
+  try { const r = await ask('describe', { E: a.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps' || !!old.id && old.laps > 1, o: prefs() }); if (!r) return tip('Couldn’t add to this one.');
+    undo.push(old); routes[sel] = take(r, old); routes[sel].want = old.want; routes[sel].nick = old.nick; render(); draw();
     const was = tenSay(old), now = tenSay(routes[sel]); tip(`Now ${r.miles.toFixed(1)} mi${was !== now ? `, ${now} (was ${was})` : ''}. ${a.at != null ? `At mile ${(a.at / MI).toFixed(1)}, double back ${mi(a.out)}, then turn and carry on.` : `After the finish, carry on ${mi(a.out)} the way you started and turn back.`}`, 'Undo', () => { tip(''); routes[sel] = undo.pop(); render(); draw(); }, true); } catch { tip('Couldn’t add to this one.'); }
 });

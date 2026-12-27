@@ -30,8 +30,8 @@ async function mapForLine(L, name, skip) {
 // A saved record ({ E, s, line, region, laps }) as a described route on the map that is loaded now, or null when it doesn't fit.
 async function fitRoute(q) {
   const X = q.line ? dec5(q.line).map(p => toXY(...p)) : null; let E = null, r = null;
-  if ((q.region || 'brooklyn') === S.region) { try { E = JSON.parse(q.E); } catch {} if (E && chainOf(G, M, E, q.s)) r = await ask('describe', { E, s: q.s, laps: q.laps, o: prefs() }); if (r && (!X || away(r, X) <= .03)) return r; }
-  if (!X) return null; r = await ask('match', { P: X, laps: q.laps, o: prefs() }); if (!r) return null; const gap = away(r, X); return gap > (BUILT[S.region] ? .12 : .25) ? null : Object.assign(r, { traced: true, gap });
+  if ((q.region || 'brooklyn') === S.region) { try { E = JSON.parse(q.E); } catch {} if (E && chainOf(G, M, E, q.s)) r = await ask('describe', { E, s: q.s, laps: q.laps, cir: q.laps > 1, o: prefs() }); if (r && (!X || away(r, X) <= .03)) return r; }
+  if (!X) return null; r = await ask('match', { P: X, laps: q.laps, cir: q.laps > 1, o: prefs() }); if (!r) return null; const gap = away(r, X); return gap > (BUILT[S.region] ? .12 : .25) ? null : Object.assign(r, { traced: true, gap });
 }
 async function openRoute(q, id) {
   const tok = ++going; placeWait();
