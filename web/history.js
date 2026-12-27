@@ -37,28 +37,42 @@ async function placeShow(s) {
   } finally { pathMove = false; }
 }
 // What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.
-const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts', 'ran', 'ranE', 'ranV']);
+const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts', 'ran', 'ranE', 'ranV', 'waysNo']);
 function placeKeep() { clearTimeout(placeT); placeT = setTimeout(placeWrite, 400); }
 function placeWrite() {
   clearTimeout(placeT); placeT = 0; if (!path.length) return; const c = path[pathAt]; if (c.k === 'wait') return;
   if ((screen !== 'results' && screen !== 'detail') || !R()) { try { localStorage.removeItem('gl:place'); } catch {} return; }
   const light = path.slice(0, pathAt + 1).map(({ k, s }) => ({ k, s: { screen: s.screen, sec: s.sec, sel: s.sel, opening: s.opening, own: s.routes === routes } }));
-  try { localStorage.setItem('gl:place', JSON.stringify({ t: Date.now(), tok: pathTok, region: S.region, n: G.edges.a.length, sel, routes, lost, searched, hint: hint || [], path: light }, (k, v) => PLACE_SKIP.has(k) ? undefined : v)); } catch {}
+  try { localStorage.setItem('gl:place', JSON.stringify({ t: Date.now(), v: myCode, tok: pathTok, region: S.region, n: G.edges.a.length, sel, routes, lost, searched, hint: hint || [], path: light }, (k, v) => PLACE_SKIP.has(k) ? undefined : v)); } catch {}
 }
 addEventListener('pagehide', placeWrite); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') placeWrite(); });
 // Called once, when the first map is ready. True when it put a route back on the screen.
 function placeBack() {
-  if (path.length) return false; history.scrollRestoration = 'manual'; const p = placeOld; placeOld = null;
+  if (path.length) return false; history.scrollRestoration = 'manual'; const p = placeOld; placeOld = null; placeStale = false;
   const fresh = () => { path = [{ k: 'open', s: placeSnap() }]; pathAt = 0; history.replaceState(placeState(0), ''); return false; };
   if (!p || p.region !== S.region || p.n !== G.edges.a.length || !(Date.now() - p.t < PLACE_FOR)) return fresh();
   try {
-    routes = p.routes; for (const r of routes) r.cum = cumul(r.P); lost = p.lost; searched = p.searched; hint = p.hint; undo = []; sel = p.sel; const last = p.path.at(-1), same = history.state?.tok === p.tok && history.state.i < p.path.length;
+    routes = p.routes; placeStale = p.v !== myCode; for (const r of routes) { r.cum = cumul(r.P); if (!r.ways?.L) r.ways = undefined; } lost = p.lost; searched = p.searched; hint = p.hint; undo = []; sel = p.sel; const last = p.path.at(-1), same = history.state?.tok === p.tok && history.state.i < p.path.length;
     // Same tab reloaded: its history is still there, so entries keep their numbers. Otherwise the way back is laid again.
     const L = p.path.map(({ k, s }) => ({ k: k.replace(/\|(photo|pop|edit)/g, ''), s: { ...placeSnap(), ...s, ...(s.own || !/^(results|detail)$/.test(s.screen) ? {} : { screen: 'plan', opening: true }) } })).filter((z, i, a) => same || !i || z.k !== 'wait' && z.k !== a[i - 1].k);
     path = L; pathAt = L.length - 1; if (same) { pathTok = p.tok; const d = pathAt - history.state.i; if (d > 0) { path.splice(history.state.i, d); pathAt = history.state.i; } } else { history.replaceState(placeState(0), ''); pathOwed = pathAt; }
     screen = last.s.screen; opening = false; sec = screen === 'detail' && SECS[last.s.sec] ? last.s.sec : ''; render(); if (sec === 'work') stepShow(); requestAnimationFrame(() => { size(); fit(screen === 'detail' ? R().P : routes.flatMap(q => q.P)); }); return true;
-  } catch { path = []; routes = []; sel = -1; sec = ''; screen = 'plan'; opening = true; pathOwed = 0; return fresh(); }
+  } catch { placeStale = false; path = []; routes = []; sel = -1; sec = ''; screen = 'plan'; opening = true; pathOwed = 0; return fresh(); }
 }
+// Routes that an older copy of the app planned are planned again once the map is ready, and the one on screen is found among the new ones.
+// A route that is saved, named, edited, or made for a workout is left as it is.
+let placeStale = false;
+async function placeFresh() {
+  if (!placeStale || busy) return; placeStale = false; const r = R(), on = screen; if (!r || on !== 'results' && on !== 'detail' || r.id || r.name || r.note || r.wk || !(r.want || r.pick) || !!r.fin !== oneWay()) return;
+  const keepR = { routes, sel, lost, searched, hint }, miles = S.miles, i = r.ways?.i || 0, car = i ? r.ways.L[0] : r, was = sec; if (car.want) S.miles = car.want; sec = ''; let ok = false;
+  try { await findLoops(); ok = screen === 'results' && routes.length > 0; } catch { } S.miles = miles; keep();
+  if (!ok) { busy = false; ({ routes, sel, lost, searched, hint } = keepR); msg = ''; go(on); sec = was; render(); requestAnimationFrame(() => fit(on === 'detail' ? R().P : routes.flatMap(q => q.P))); return tip('This route was planned by an older version of the app. Find routes again for a fresh one.'); }
+  if (car.mins && car.spot) for (const q of routes) if (!q.mins && hyp2(...q.P[0], ...car.P[0]) < 250) Object.assign(q, { mins: car.mins, spot: car.spot, spotSoft: car.spotSoft, spotInfo: car.spotInfo, from: car.from, fromN: car.fromN, ways: undefined }); // planned from the lot: still a drive
+  const same = q => (trailKey(q.trailOf || q.trailName) === trailKey(car.trailOf || car.trailName) ? 2 : 0) + (!q.mins === !car.mins ? 1 : 0) + (q.pick === car.pick ? .5 : 0) + (hyp2(...q.P[0], ...car.P[0]) < 250 ? 1 : 0) - Math.abs(q.miles - car.miles) / 10, L = routes.map((q, j) => [same(q), j]).sort((a, b) => b[0] - a[0]);
+  if (on === 'detail' && L[0][0] >= 2.5) { sel = L[0][1]; go('detail'); if (i) { await waysAsk(); const w = R().ways; if (w?.L) wayTo(Math.min(i, w.L.length - 1)); } requestAnimationFrame(() => fit(R().P)); }
+  tip('The app was updated, so this was planned again.');
+}
+function mapReady(id) { if (id !== S.region) return; placeFresh(); waysAsk(); }
 // The route screen's own Back: to the list it came from.
 function placeFrom(r) { const L = path.slice(0, pathAt + 1).map(p => p.k), a = L.lastIndexOf('saved'), b = L.lastIndexOf('results'); return a > b || b < 0 && r.id ? 'saved' : b >= 0 ? 'results' : 'plan'; }
 addEventListener('click', placeOwed, true);

@@ -210,7 +210,7 @@ patch('app.js', [
   ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "<div class=\"grp\">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${whenRow()}${workRow()}</div>"),
   ("if (d.rg) return d.rg !== S.region && load(d.rg);", "if (d.rg) { going++; opening = false; S.auto = false; keep(); return d.rg !== S.region ? load(d.rg) : render(); }"),
   ("have[id] ||= await Promise.all([r.g, r.m]", "have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m]"),
-  ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);"),
+  ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); r.ready = 1; } mapReady(id); if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);"),
   ("    await load(S.region);\n", "    await boot();\n"),
   ("zoom(Math.max(scale, s)); $('#sheet').classList.add('min'); draw();", "zoom(Math.max(scale, s)); draw();"),
   ("function render() { if (!G) return;", "function render() { if (!G || making) return; document.body.dataset.s = screen; panelH(); railH(); if (screen !== 'detail') $('#app').classList.remove('sec'); if (screen === 'results' || screen === 'detail') opening = false; if (opening && screen === 'plan') return openView();"),
@@ -288,6 +288,10 @@ def stamp(names, users):
         assert any(new in (out / u).read_text() for u in users), f'nothing uses {n}'
 stamp(['engine.js', 'builder.js'], ['app.js'])
 stamp(['shim.js', 'app.js'], ['index.html'])
+# when this copy was built, shown in Settings beside the code's name; in the page only, so the code keeps its name when nothing in it changed
+import datetime
+ix = (out / 'index.html').read_text(); assert ix.count('<meta name="theme-color"') == 1
+(out / 'index.html').write_text(ix.replace('<meta name="theme-color"', f'<meta name="built" content="{datetime.datetime.now(datetime.timezone.utc):%Y-%m-%dT%H:%MZ}"><meta name="theme-color"'))
 files = sorted(p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file() and p.name != '.nojekyll')
 h = hashlib.sha256()
 for f in files: h.update(f.encode() + (out / f).read_bytes())

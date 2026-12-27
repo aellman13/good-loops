@@ -373,7 +373,7 @@ async function loadMap(id) {
   if (S.region !== id) { const p = S.per[id] || {}; S.start = p.start || null; S.startName = p.startName || ''; S.include = p.include || []; S.area = p.area || null; }
   S.region = id; [G, M] = have[id]; cells.clear(); streets = null; open = ''; routes = []; sel = -1; undo = []; msg = ''; screen = 'plan'; pop = null; edit = false; addTracks(id); prep();
   if (!S.start) { S.start = [(r.at[1] - M.origin[0]) * M.origin[2], (r.at[0] - M.origin[1]) * M.origin[3]]; S.startName = r.sn; }
-  keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); if (!placeBack()) render(); draw(); lineFill(id); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);
+  keep(); off = [...S.start]; scale = id === 'kingston' ? .035 : .06; size(); tip(''); if (!placeBack()) render(); draw(); lineFill(id); if (!r.up) { r.up = 1; await ask('init', { graph: G, places: M.places, circuits: M.circuits }); r.ready = 1; } mapReady(id); if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);
 }
 window.__set = (x, y, s) => { off = [x, y]; scale = s; draw(); };
 // ---- website only: small shared pieces for the look in controls.css
@@ -1405,18 +1405,20 @@ function waysTag() {
   let hit = false; for (const r of routes) { if (r.mins || r.fin || r.wk || r.ways !== undefined || r.want && !baseNow()) continue; const h = homeOf(r); if (!h) continue; const m = minsFrom(h.p, ...ll(...r.P[0])); if (m > 45) continue; const z = startBy(r); Object.assign(r, { mins: m, from: h.p, fromN: h.n }, z ? { spot: z[0], spotSoft: z[3] || 0, spotInfo: z[5] || '' } : {}); hit = true; }
   return hit;
 }
-let waysBusy = false;
-async function waysAsk() {
-  if (waysBusy || busy || !G || screen !== 'results' && screen !== 'detail') return; const m = G; waysBusy = true;
+let waysJob = null;
+// Asked once the engine has the map. A failure is said on the page and can be tried again; it never leaves the place empty.
+function waysAsk() { return waysJob ||= waysWork().finally(() => waysJob = null); }
+async function waysWork() {
+  if (busy || !G || !REG[S.region]?.ready || screen !== 'results' && screen !== 'detail') return; const m = G; let r;
   try {
-    for (let r; m === G && !busy && (r = [R(), ...routes].find(q => q?.mins && q.ways === undefined && q.E && !q.wk && !q.fin));) {
-      const home = homeOf(r), park = r.laps > 1 || !r.trailOf && !r.ob, nm = nameOf(r).replace(/, \d+ laps?\b.*$/, ''); r.ways = null; if (home) r.fromN = home.n; // laps of a park keep to the route's own paths, since no one trail is the point of it
+    for (; m === G && !busy && (r = [R(), ...routes].find(q => q?.mins && q.ways === undefined && q.E && !q.wk && !q.fin));) {
+      const home = homeOf(r), park = r.laps > 1 || !r.trailOf && !r.ob, nm = nameOf(r).replace(/, \d+ laps?\b.*$/, ''); if (home) r.fromN = home.n; // laps of a park keep to the route's own paths, since no one trail is the point of it
       if (!home) { r.ways = { why: 'home' }; waysShow(); continue; }
       const q = await ask('runto', { o: { ...prefs(), start: toXY(...home.p), include: [], area: null, miles: r.want || S.miles, E: r.E, s: r.s, keep: r.miles, names: park ? [] : [...new Set([...namesOf(r.trailOf || r.trailName || ''), r.trailName, r.trailOf])].filter(Boolean) } });
       if (m !== G) break; if (!q.routes) r.ways = q.near ? q : { ...q, near: kmApart(home.p, ll(...r.P[0])) * 1000, least: 1 }; else r.ways = { i: 0, L: [null, ...q.routes.map(f => { const w = f.want, z = take(f, f); return Object.assign(z, { want: w, trailOf: nm, whole: park || f.whole ? 1 : 0, sc: r.sc }); })] };
       waysShow();
     }
-  } catch { } finally { waysBusy = false; }
+  } catch (e) { console.error(e); if (r) { r.ways = { why: 'err' }; waysShow(); } }
 }
 const wayMi = m => (m / MI).toFixed(1), wayAt = (r, i) => i === r.ways.i ? r : r.ways.L[i];
 // What running there costs next to driving: the points the way there loses, and why no shorter run is offered.
@@ -1435,15 +1437,19 @@ const waySpot = i => `<span class="wayl" data-wi="${i}">${wayLink(routes[i])}</s
 function waysShow() { const r = R(), a = $('#ways'); if (a && r && screen === 'detail') a.innerHTML = waysRow(r); if (screen === 'results') view.querySelectorAll('.wayl').forEach(b => { const q = routes[+b.dataset.wi]; if (q) b.innerHTML = wayLink(q); }); }
 // Why there is no run to this trail, where the choice would have been.
 function whyNoRun(r) {
-  const w = r.ways; if (!r.mins || !w?.why) return ''; const from = r.fromN ? ` from ${esc(r.fromN)}` : '', want = r.want || S.miles, set = byTime() ? 'the time you set' : `a ${+want.toFixed(1)} mi run`;
+  const w = r.ways; if (!r.mins || r.wk || r.fin) return ''; if (!w) return '<p class="dim wayt">Checking the run there…</p>'; if (!w.why) return ''; if (w.why === 'err') return `<p class="dim wayt">The run there couldn’t be worked out. <button class="txt" data-w="wayagain">${bi('again')}Try again</button></p>`; const from = r.fromN ? ` from ${esc(r.fromN)}` : '', want = r.want || S.miles, set = byTime() ? 'the time you set' : `a ${+want.toFixed(1)} mi run`;
   if (w.why === 'home') return '<p class="dim wayt">Run there instead? The app doesn’t know where you’d set out from. Choose your own start, then plan this trail again. <button class="txt" data-a="plan">Choose a start</button></p>';
   return `<p class="dim wayt"><b>No run there${from}:</b> ${{ road: `the way there has ${mi(w.m || 0)} on ${w.fast ? 'a fast road' : 'roads'} with no sidewalk.`, short: `the trail is too short for ${set}.` }[w.why] || `${w.least ? 'at least' : 'about'} ${wayMi(w.near)} mi each way, too far for ${set}.`}</p>`;
 }
 view.addEventListener('click', e => {
-  const b = e.target.closest('[data-way]'); if (!b) return; const wi = b.closest('[data-wi]'); if (wi) sel = +wi.dataset.wi; const r = R(), i = +b.dataset.way, w = r?.ways; if (!w?.L || i === w.i && screen === 'detail') return;
+  if (e.target.closest('[data-w=wayagain]')) { const r = R(); r.ways = undefined; waysShow(); return waysAsk(); }
+  const b = e.target.closest('[data-way]'); if (!b) return; const wi = b.closest('[data-wi]'); if (wi) sel = +wi.dataset.wi; wayTo(+b.dataset.way);
+});
+function wayTo(i) {
+  const r = R(), w = r?.ways; if (!w?.L || i === w.i && screen === 'detail') return;
   const q = w.L[i], L = [...w.L]; if (!q) return; r.ways = undefined; L[w.i] = r; L[i] = null; q.cum ||= cumul(q.P); q.ways = { i, L }; q.lit_ = undefined; routes[sel] = q; undo = []; if (xsel) xcard(null);
   const y = screen === 'detail' ? sheetEl.scrollTop : 0; if (screen === 'detail') { render(); draw(); } else go('detail'); sheetEl.scrollTop = y; requestAnimationFrame(() => fit(q.P));
-});
+}
 { const base = render; render = function () { const o = base.apply(this, arguments); if ((screen === 'results' || screen === 'detail') && !busy && G && waysTag()) base.apply(this, arguments); waysAsk(); return o; }; }
 // On the map: where the run joins the trail.
 function joinMark(r) {
@@ -1451,6 +1457,8 @@ function joinMark(r) {
   cx.beginPath(); cx.arc(X, Y, 7, 0, 7); cx.fillStyle = '#2e9b46'; cx.fill(); cx.lineWidth = 2.5; cx.strokeStyle = '#fff'; cx.stroke(); pinHits.push([X, Y, 9, null]);
   const s = [[X + 14, Y - 11], [X - w - 14, Y - 11], [X - w / 2, Y - 36], [X - w / 2, Y + 14]].find(([a, b]) => freeAt(a, b, w)); if (s) { pill(t, s[0], s[1], w, '#fff', '#13201b', '#2e9b46'); hitPill(s[0], s[1], w); }
 }
+// The code this phone is running and when it was built, for Settings.
+const verSay = () => { const t = new Date(document.querySelector('meta[name=built]')?.content || NaN); return `Version ${/app-(\w+)/.exec(myCode || '')?.[1] || 'unknown'}${isNaN(t) ? '' : `, updated ${t.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`}`; };
 // ---- an app left open keeps running last week's code. Coming back to it, look for an update and load it; the place on screen is kept.
 let awayAt = 0; const myCode = document.querySelector('script[src*="app-"]')?.getAttribute('src');
 document.addEventListener('visibilitychange', async () => {
@@ -2044,7 +2052,7 @@ function settingsView() {
   const P = spotsKept(), row = (k, word) => { const z = pinOf(k); return pickRow(word, z ? esc(z[1].addr || z[1].n) : 'Not set', 'pin' + k, word, [...(z ? [['p:' + z[0], z[1].n, true]] : [['', 'Not set', true]]), ...P.filter(([id]) => id !== z?.[0]).map(([id, p]) => ['p:' + id, p.n]), ['new', 'Search for an address…'], ...(z ? [['none', 'Remove']] : [])]); };
   view.innerHTML = `<div class="row sp"><h1>Settings</h1><button class="bk" data-a="plan" aria-label="Back">${bi('back')}</button></div>
   <div class="grp setg">${row('home', 'Home')}${row('two', 'Second place')}</div><p class="dim">One tap from the opening screen. Home is also beside Near me.</p>
-  ${paceRow()}${wptRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim" id="keepsay">${keepSay()}</p>`;
+  ${paceRow()}${wptRow()}${mapList()}<h2>Move to another phone</h2><div class="one"><button class="alt" data-w="backup">${bi('copy')}Copy to another device</button><button class="alt" data-w="restore">${bi('file')}Add from a file</button></div><p class="dim" id="keepsay">${keepSay()}</p><p class="dim">${verSay()}</p>`;
 }
 // Workouts on the plan screen, for everyone. With intervals.icu connected, the calendar is read ahead so the list is ready.
 function workRow() {
@@ -3067,28 +3075,42 @@ async function placeShow(s) {
   } finally { pathMove = false; }
 }
 // What is kept: the routes on show and the screens behind them. Only a list of routes or an open route counts as a place.
-const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts', 'ran', 'ranE', 'ranV']);
+const PLACE_SKIP = new Set(['sx', 'cum', 'badge', 'gm', 'pts', 'parts', 'ran', 'ranE', 'ranV', 'waysNo']);
 function placeKeep() { clearTimeout(placeT); placeT = setTimeout(placeWrite, 400); }
 function placeWrite() {
   clearTimeout(placeT); placeT = 0; if (!path.length) return; const c = path[pathAt]; if (c.k === 'wait') return;
   if ((screen !== 'results' && screen !== 'detail') || !R()) { try { localStorage.removeItem('gl:place'); } catch {} return; }
   const light = path.slice(0, pathAt + 1).map(({ k, s }) => ({ k, s: { screen: s.screen, sec: s.sec, sel: s.sel, opening: s.opening, own: s.routes === routes } }));
-  try { localStorage.setItem('gl:place', JSON.stringify({ t: Date.now(), tok: pathTok, region: S.region, n: G.edges.a.length, sel, routes, lost, searched, hint: hint || [], path: light }, (k, v) => PLACE_SKIP.has(k) ? undefined : v)); } catch {}
+  try { localStorage.setItem('gl:place', JSON.stringify({ t: Date.now(), v: myCode, tok: pathTok, region: S.region, n: G.edges.a.length, sel, routes, lost, searched, hint: hint || [], path: light }, (k, v) => PLACE_SKIP.has(k) ? undefined : v)); } catch {}
 }
 addEventListener('pagehide', placeWrite); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') placeWrite(); });
 // Called once, when the first map is ready. True when it put a route back on the screen.
 function placeBack() {
-  if (path.length) return false; history.scrollRestoration = 'manual'; const p = placeOld; placeOld = null;
+  if (path.length) return false; history.scrollRestoration = 'manual'; const p = placeOld; placeOld = null; placeStale = false;
   const fresh = () => { path = [{ k: 'open', s: placeSnap() }]; pathAt = 0; history.replaceState(placeState(0), ''); return false; };
   if (!p || p.region !== S.region || p.n !== G.edges.a.length || !(Date.now() - p.t < PLACE_FOR)) return fresh();
   try {
-    routes = p.routes; for (const r of routes) r.cum = cumul(r.P); lost = p.lost; searched = p.searched; hint = p.hint; undo = []; sel = p.sel; const last = p.path.at(-1), same = history.state?.tok === p.tok && history.state.i < p.path.length;
+    routes = p.routes; placeStale = p.v !== myCode; for (const r of routes) { r.cum = cumul(r.P); if (!r.ways?.L) r.ways = undefined; } lost = p.lost; searched = p.searched; hint = p.hint; undo = []; sel = p.sel; const last = p.path.at(-1), same = history.state?.tok === p.tok && history.state.i < p.path.length;
     // Same tab reloaded: its history is still there, so entries keep their numbers. Otherwise the way back is laid again.
     const L = p.path.map(({ k, s }) => ({ k: k.replace(/\|(photo|pop|edit)/g, ''), s: { ...placeSnap(), ...s, ...(s.own || !/^(results|detail)$/.test(s.screen) ? {} : { screen: 'plan', opening: true }) } })).filter((z, i, a) => same || !i || z.k !== 'wait' && z.k !== a[i - 1].k);
     path = L; pathAt = L.length - 1; if (same) { pathTok = p.tok; const d = pathAt - history.state.i; if (d > 0) { path.splice(history.state.i, d); pathAt = history.state.i; } } else { history.replaceState(placeState(0), ''); pathOwed = pathAt; }
     screen = last.s.screen; opening = false; sec = screen === 'detail' && SECS[last.s.sec] ? last.s.sec : ''; render(); if (sec === 'work') stepShow(); requestAnimationFrame(() => { size(); fit(screen === 'detail' ? R().P : routes.flatMap(q => q.P)); }); return true;
-  } catch { path = []; routes = []; sel = -1; sec = ''; screen = 'plan'; opening = true; pathOwed = 0; return fresh(); }
+  } catch { placeStale = false; path = []; routes = []; sel = -1; sec = ''; screen = 'plan'; opening = true; pathOwed = 0; return fresh(); }
 }
+// Routes that an older copy of the app planned are planned again once the map is ready, and the one on screen is found among the new ones.
+// A route that is saved, named, edited, or made for a workout is left as it is.
+let placeStale = false;
+async function placeFresh() {
+  if (!placeStale || busy) return; placeStale = false; const r = R(), on = screen; if (!r || on !== 'results' && on !== 'detail' || r.id || r.name || r.note || r.wk || !(r.want || r.pick) || !!r.fin !== oneWay()) return;
+  const keepR = { routes, sel, lost, searched, hint }, miles = S.miles, i = r.ways?.i || 0, car = i ? r.ways.L[0] : r, was = sec; if (car.want) S.miles = car.want; sec = ''; let ok = false;
+  try { await findLoops(); ok = screen === 'results' && routes.length > 0; } catch { } S.miles = miles; keep();
+  if (!ok) { busy = false; ({ routes, sel, lost, searched, hint } = keepR); msg = ''; go(on); sec = was; render(); requestAnimationFrame(() => fit(on === 'detail' ? R().P : routes.flatMap(q => q.P))); return tip('This route was planned by an older version of the app. Find routes again for a fresh one.'); }
+  if (car.mins && car.spot) for (const q of routes) if (!q.mins && hyp2(...q.P[0], ...car.P[0]) < 250) Object.assign(q, { mins: car.mins, spot: car.spot, spotSoft: car.spotSoft, spotInfo: car.spotInfo, from: car.from, fromN: car.fromN, ways: undefined }); // planned from the lot: still a drive
+  const same = q => (trailKey(q.trailOf || q.trailName) === trailKey(car.trailOf || car.trailName) ? 2 : 0) + (!q.mins === !car.mins ? 1 : 0) + (q.pick === car.pick ? .5 : 0) + (hyp2(...q.P[0], ...car.P[0]) < 250 ? 1 : 0) - Math.abs(q.miles - car.miles) / 10, L = routes.map((q, j) => [same(q), j]).sort((a, b) => b[0] - a[0]);
+  if (on === 'detail' && L[0][0] >= 2.5) { sel = L[0][1]; go('detail'); if (i) { await waysAsk(); const w = R().ways; if (w?.L) wayTo(Math.min(i, w.L.length - 1)); } requestAnimationFrame(() => fit(R().P)); }
+  tip('The app was updated, so this was planned again.');
+}
+function mapReady(id) { if (id !== S.region) return; placeFresh(); waysAsk(); }
 // The route screen's own Back: to the list it came from.
 function placeFrom(r) { const L = path.slice(0, pathAt + 1).map(p => p.k), a = L.lastIndexOf('saved'), b = L.lastIndexOf('results'); return a > b || b < 0 && r.id ? 'saved' : b >= 0 ? 'results' : 'plan'; }
 addEventListener('click', placeOwed, true);
