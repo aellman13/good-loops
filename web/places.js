@@ -1,7 +1,7 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
 const LOTS = __LOTS__; // lots and no-parking roads looked up by hand, from parking.json
-const MV = 9; // raise when new maps hold more than old ones; unused old maps are then made again
+const MV = 10; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -49,9 +49,9 @@ function makeMap(la, lo, name, least = 0, more = false) {
 // and avoided stretches still fit; saved routes check their line and trace it again if the streets changed (fitRoute). The new map is used from the next opening: the engine already holds this one.
 const freshened = new Set();
 function freshen(id) {
-  const m = maps.find(z => z.id === id); if (!m || m.temp || freshened.has(id) || !navigator.onLine || ((m.v || 1) >= MV && !m.sv)) return; freshened.add(id);
+  const m = maps.find(z => z.id === id); if (!m || m.temp || freshened.has(id) || !navigator.onLine || ((m.v || 1) >= MV && (!m.sv || Date.now() - (m.tr || 0) < 864e5))) return; freshened.add(id); // a survey that didn't answer is asked again once a day
   const w = new Worker('builder.js'), end = () => { clearTimeout(t); w.terminate(); }, t = setTimeout(end, 300000); w.onerror = end;
-  w.onmessage = async ({ data: q }) => { if (q.p != null) return; end(); if (q.err || !maps.some(z => z.id === id)) return; try { await lineAll(); await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(q.r))); maps = maps.map(z => z.id === id ? { ...z, v: MV, sv: q.r.map.sv, cars: q.r.map.cars, d: q.r.map.date } : z); LS.set('maps', maps); } catch {} };
+  w.onmessage = async ({ data: q }) => { if (q.p != null) return; end(); if (q.err || !maps.some(z => z.id === id)) return; try { await lineAll(); await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(q.r))); maps = maps.map(z => z.id === id ? { ...z, v: MV, sv: q.r.map.sv, tr: Date.now(), cars: q.r.map.cars, d: q.r.map.date } : z); LS.set('maps', maps); } catch {} };
   w.postMessage({ center: m.at, half: m.half, known: LOTS });
 }
 { const base = load; load = async function (id) { await base(id); if (REG[id]?.dyn) setTimeout(() => freshen(id), 8000); }; }

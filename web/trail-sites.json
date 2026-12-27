@@ -18,11 +18,14 @@
   { "k": "central park", "at": [40.78, -73.97], "lap": 6.1, "lapn": "Park Drive" },
   { "k": "ashokan rail trail", "rev": "https://www.traillink.com/trail/ashokan-rail-trail", "at": [41.98, -74.15], "whole": 1, "url": "https://www.ulstercountyny.gov/Our-County/Tourism-Recreation/Ashokan-Rail-Trail" },
   {"k": "wallkill valley rail trail", "at": [41.83, -74.08], "whole": 1, "rev": "https://www.traillink.com/trail/wallkill-valley-rail-trail"},
-  {"k": "o&w connector", "at": [41.935, -74.045], "revn": "O&W Rail Trail", "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
-  {"k": "o&w rail trail", "at": [41.9, -74.1], "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
+  {"k": "o&w connector", "at": [41.935, -74.045], "s": ["paved"], "revn": "O&W Rail Trail", "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
+  {"k": "o&w rail trail", "at": [41.9, -74.1], "q": "packed gravel", "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
   {"k": "west drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
   {"k": "east drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
   {"k": "center drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
 {"k": "rockland lake jogging and bike path", "at": [41.139, -73.922], "s": ["paved"], "url": "https://parks.ny.gov/visit/state-parks/rockland-lake-state-park"},
-{"k": "sing sing kill greenway", "at": [41.162, -73.864], "s": ["paved"], "url": "https://www.inossining.com/parks/sing-sing-kill-greenway"}
+{"k": "sing sing kill greenway", "at": [41.162, -73.864], "s": ["paved"], "url": "https://www.inossining.com/parks/sing-sing-kill-greenway"},
+{"k": "old croton aqueduct trail", "at": [41.07, -73.86], "fd": 1},
+{"k": "joseph b. clarke rail trail", "at": [41.04, -73.94], "s": ["paved"]},
+{"k": "rockland lake state park", "at": [41.123, -73.913], "s": ["paved"], "url": "https://parks.ny.gov/visit/state-parks/rockland-lake-state-park"}
 ]

@@ -120,7 +120,7 @@ const fracs = (k, lo = 0, hi = 1) => Array.from({ length: k }, (_, q) => lo + (h
 // ---- recorded trail details, and long trails within a drive
 const feet = w => { const m = /^(\d+(?:\.\d+)?)\s*(.*)$/.exec(w || ''); if (!m) return 0; const f = /^('|ft|feet)/.test(m[2]) ? +m[1] : /^(m|)$/.test(m[2]) ? m[1] * 3.281 : 0; return f >= 2 && f <= 40 ? Math.round(f) : 0; };
 const LOOSE = /^(red|blue|yellow|white|green|orange|purple|pink|black|brown|gray|grey|nature|loop|main|connector|access|service|unnamed)?\s*(trail|path|loop|road|connector)?$/i;
-const newKind = () => ({ L: 0, paved: 0, 'packed gravel': 0, dirt: 0, grass: 0, unpaved: 0, lit: 0, dark: 0, rough: 0, w: [] });
+const newKind = () => ({ L: 0, paved: 0, 'packed gravel': 0, dirt: 0, grass: 0, unpaved: 0, lit: 0, dark: 0, rough: 0, guess: 0, firm: 0, w: [] });
 function addKind(o, t, L, h) { // tally one stretch of trail
   o.L += L; const s = t.surface || ''; if (PAVED.has(s)) o.paved += L; else if (PACK.has(s)) o['packed gravel'] += L; else if (s === 'unpaved') o.unpaved += L; /* could be anything from gravel to mown grass */ else if (/^grass/.test(s)) o.grass += L; else if (s) o.dirt += L;
   if (t.lit === 'yes') o.lit += L; if (t.lit === 'no') o.dark += L; if (/bad|horrible|impassable/.test(t.smoothness || '')) o.rough += L; const f = feet(t.width); if (f) o.w.push([f, L]);
@@ -130,16 +130,24 @@ function kindOf(o) { // what is recorded, leaving out what isn't
   if (o.lit + o.dark > .5 * o.L) r.lit = Math.round(o.lit / (o.lit + o.dark) * 100) / 100; if (o.rough > .15 * o.L) r.rough = 1; return r;
 }
 const surfOf = o => ['paved', 'packed gravel', 'dirt', 'grass', 'unpaved'].filter(k => o[k] > .15 * o.L).sort((a, b) => o[b] - o[a]).slice(0, 2);
+// How sure that is: q = paved is mostly a guess, u = the share with nothing recorded, fd = the dirt is mostly packed
+const sureOf = o => { const u = 1 - (o.paved + o['packed gravel'] + o.dirt + o.grass + o.unpaved) / o.L; return { ...(o.guess > .5 * o.paved ? { q: 1 } : {}), ...(u > .15 ? { u: Math.round(u * 100) / 100 } : {}), ...(o.firm > .5 * o.dirt ? { fd: 1 } : {}) }; };
 async function wide([LA, LO], km, opt) {
   const d = km / 111.1, e = d / Math.cos(LA * Math.PI / 180), box = boxStr([LA - d, LO - e, LA + d, LO + e]), keys = ['name', 'highway', 'surface', 'width', 'lit', 'smoothness'];
-  const q = `[out:json][timeout:60][bbox:${box}];way[highway~"^(path|cycleway|footway|track|bridleway)$"][name][footway!~"."][!sac_scale][access!~"^(private|no)$"][foot!~"^(no|private)$"]->.t;.t convert way ::geom=center(geom()),${keys.map(k => `${k}=t["${k}"]`).join(',')},len=length();out center;`;
-  let L = []; for (const hosts of opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { L = await overpass(q, { ...opt, hosts }); if (L.length) break; }
+  const q = `[out:json][timeout:60][bbox:${box}];way[highway~"^(path|cycleway|footway|track|bridleway)$"][name][footway!~"."][!sac_scale][access!~"^(private|no)$"][foot!~"^(no|private)$"]->.t;.t convert way ::id=id(),::geom=center(geom()),${keys.map(k => `${k}=t["${k}"]`).join(',')},len=length();out center;`;
+  let L = [], used; for (const hosts of opt.hosts ? [opt.hosts] : landsFor(LA, LO)) { L = await overpass(q, { ...opt, hosts: used = hosts }); if (L.length) break; }
   const m = new Map(); for (const x of L) {
     const t = x.tags, h = t.highway, n = t.name.replace(/ \(.*\)$/, ''), [lo, la] = x.geometry.coordinates; if (LOOSE.test(n) || /horrible|impassable|very_bad/.test(t.smoothness) || (h === 'track' && !NAME.test(n) && !/trail/i.test(n))) continue;
-    const k = n.toLowerCase().replace(/^the /, ''); let o = m.get(k); if (!o) m.set(k, o = Object.assign(newKind(), { n, near: 1e9 })); addKind(o, t, +t.len, h); const g = hyp((la - LA) * 111.1, (lo - LO) * 111.1 * Math.cos(LA * Math.PI / 180)); if (g < o.near) Object.assign(o, { near: g, la, lo });
+    const k = n.toLowerCase().replace(/^the /, ''); let o = m.get(k); if (!o) m.set(k, o = Object.assign(newKind(), { n, near: 1e9 })); (o.X ||= []).push([x.id, t, +t.len]); const g = hyp((la - LA) * 111.1, (lo - LO) * 111.1 * Math.cos(LA * Math.PI / 180)); if (g < o.near) Object.assign(o, { near: g, la, lo });
   }
+  for (const o of m.values()) o.L = o.X.reduce((a, x) => a + x[2], 0); const big = [...m.values()].filter(o => o.L > 2400 && o.near < km), un = big.flatMap(o => o.X.filter(x => !x[1].surface || x[1].surface === 'unpaved')).sort((a, b) => b[2] - a[2]).slice(0, 600);
+  if (un.length) try { // the shapes of the ones with no surface recorded, to hold against the surveys
+    const [sv, G] = await Promise.all([surveyed([LA - d, LO - e, LA + d, LO + e], opt), overpass(`[out:json][timeout:25];way(id:${un.map(x => x[0]).join(',')});out skel geom qt;`, { ...opt, hosts: used, tries: 1 })]), kx = 111132 * Math.cos(LA * Math.PI / 180), P = p => [(p.lon - LO) * kx, (p.lat - LA) * 111132], S_ = surveyLines(sv.L, P), by = new Map(G.map(x => [x.id, (x.geometry || []).filter(Boolean).map(P)]));
+    for (const x of un) { const g = by.get(x[0]), own = g?.length > 1 && fillBy(S_, x[1], g, plen(g)); if (own) x[1] = { ...x[1], surface: SVTAG[own] }; }
+  } catch {}
+  const K = pathKinds(big.flatMap(o => o.X.map(x => [x[1], x[2]]))); for (const o of big) { o.L = 0; for (const [, t, l] of o.X) { const g = !t.surface && likely(K, t); addKind(o, g ? { ...t, surface: 'asphalt' } : t, l, t.highway); if (g) o.guess += l; } }
   const good = o => Math.min(1, o.L / 9000) * (.35 + (o.paved + 1.15 * o['packed gravel'] + .3 * (o.dirt + o.grass) + .7 * o.unpaved + .35 * (o.L - o.paved - o['packed gravel'] - o.dirt - o.grass - o.unpaved)) / o.L) - o.near / 60;
-  return [...m.values()].filter(o => o.L > 2400 && o.near < km && o.dirt + o.grass < .6 * o.L).sort((a, b) => good(b) - good(a)).slice(0, 40).map(o => ({ n: o.n, mi: Math.round(o.L / 160.9344) / 10, km: Math.round(o.near * 10) / 10, la: o.la, lo: o.lo, s: surfOf(o), ...kindOf(o) }));
+  return big.filter(o => o.dirt + o.grass < .6 * o.L).sort((a, b) => good(b) - good(a)).slice(0, 40).map(o => ({ n: o.n, mi: Math.round(o.L / 160.9344) / 10, km: Math.round(o.near * 10) / 10, la: o.la, lo: o.lo, s: surfOf(o), ...kindOf(o), ...sureOf(o) }));
 }
 
 // ---- every trail and park with trails within a drive, for the Trails list
@@ -152,7 +160,7 @@ const plainName = n => n.replace(/ \(.*?\)/g, '').replace(/ [-–] (hiking|walki
 const nameKey = n => plainName(n).toLowerCase().replace(/^the /, '').replace(/[-–]/g, ' ').replace(/[’']/g, '');
 async function around([LA, LO], km, opt) {
   const d = km / 111.1, e = d / Math.cos(LA * Math.PI / 180), box = boxStr([LA - d, LO - e, LA + d, LO + e]), K = 111132, kx = K * Math.cos(LA * Math.PI / 180), P = p => [(p.lon - LO) * kx, (p.lat - LA) * K], LL = ([x, y]) => [Math.round((y / K + LA) * 1e5) / 1e5, Math.round((x / kx + LO) * 1e5) / 1e5];
-  const open = '[access!~"^(private|no)$"][foot!~"^(no|private)$"]', head = `[out:json][timeout:90][bbox:${box}];`;
+  const open = '[access!~"^(private|no)$"][foot!~"^(no|private)$"]', survey = surveyed([LA - d, LO - e, LA + d, LO + e], opt), head = `[out:json][timeout:90][bbox:${box}];`;
   const get = async hosts => { const o = { ...opt, hosts }, named = await overpass(`${head}way[highway~"^(path|cycleway|footway|track|bridleway)$"][name][footway!~"."]${open};out tags geom qt;`, o); return named.length && [named, ...await Promise.all([overpass(`${head}way[highway~"^(path|track|bridleway)$"][!name]${open};out tags geom qt;`, o), overpass(`${head}(wr[leisure~"^(park|nature_reserve)$"][name];);out geom qt;rel[route~"^(running|foot|walking|hiking|bicycle)$"][name][website];out tags;`, o)])]; };
   let R, used; for (const hosts of opt.hosts ? [opt.hosts] : landsFor(LA, LO)) if (R = await get(used = hosts)) break; if (!R) return [];
   opt.progress?.(.5, 'Sorting them into parks');
@@ -171,6 +179,8 @@ async function around([LA, LO], km, opt) {
     for (const q of along(g, L, fracs(Math.min(9, 1 + Math.round(L / 300))))) { const p = parkAt(q); v.set(p, (v.get(p) || 0) + 1); } w.p = [...v].sort((a, b) => b[1] - a[1])[0][0]; w.far = Math.min(hyp(...g[0]), hyp(...g[g.length - 1])); W.push(w);
     if (!w.loose) { let o = by.get(w.k); if (!o) by.set(w.k, o = { L: 0, in: new Map() }); o.L += L; o.in.set(w.p?.id, (o.in.get(w.p?.id) || 0) + L); }
   }
+  // the same checks as a mapped place: a survey fills in what the map leaves out, and a good guess is marked as one
+  const sv = await survey, svS = surveyLines(sv.L, P), kindP = pathKinds(W.map(w => [w.t, w.L])), check = w => { const own = fillBy(svS, w.t, w.g, w.L); if (own) { w.t = { ...w.t, surface: SVTAG[own] }; w.firm = own === 'dirt' && SOFT.test(w.n); } else if (!w.t.surface && likely(kindP, w.t)) { w.t = { ...w.t, surface: 'asphalt' }; w.guess = 1; } }; W.forEach(check);
   const items = new Map(), add = (key, base, w) => { let o = items.get(key); if (!o) items.set(key, o = { ...base, W: [] }); o.W.push(w); };
   for (const w of W) {
     const o = by.get(w.k), [pid, l] = o ? [...o.in].sort((a, b) => b[1] - a[1])[0] : [], at = pid != null && parks.find(q => q.id === pid)?.b, off = at && (w.g[0][0] < at[0] - 2000 || w.g[0][1] < at[1] - 2000 || w.g[0][0] > at[2] + 2000 || w.g[0][1] > at[3] + 2000), own = o && (LINEAR.test(w.n) || pid == null || l < .6 * o.L || off); // off: another place's trail with the same name
@@ -187,7 +197,7 @@ async function around([LA, LO], km, opt) {
     const have = new Set(R[0].map(x => x.id)), ask = cutOff.flatMap(([, o]) => { const out = o.W.flatMap(w => w.g).filter(p => Math.abs(p[0]) > X || Math.abs(p[1]) > X), far = out.filter((p, i) => out.findIndex(q => hyp(p[0] - q[0], p[1] - q[1]) < 8000) === i).slice(0, 2), names = [...new Set(o.W.map(w => w.t.name))].slice(0, 2); return far.flatMap(p => { const [la, lo] = LL(p); return names.map(n => `way[highway~"^(path|cycleway|footway|track|bridleway)$"][name="${n.replace(/["\\]/g, '\\$&')}"]${open}(${boxStr([la - .2, lo - .25, la + .2, lo + .25])});`); }); });
     const more = (await overpass(`[out:json][timeout:25];(${ask.slice(0, 10).join('')});out tags geom qt;`, { ...opt, hosts: used, tries: 1 })).filter(x => !have.has(x.id));
     const by2 = new Map(cutOff.map(([k, o]) => [k.slice(1), o])); let left = more.map(x => ({ t: x.tags, g: (x.geometry || []).filter(Boolean).map(P), n: plainName(x.tags.name), k: nameKey(plainName(x.tags.name)) })).filter(w => w.g.length > 1 && by2.has(w.k));
-    for (let grew = true; grew && left.length;) { grew = false; const rest = []; for (const w of left) { const o = by2.get(w.k), ends = [w.g[0], w.g[w.g.length - 1]]; if (o.W.some(v => v.g.some(p => ends.some(q => hyp(p[0] - q[0], p[1] - q[1]) < 900)))) { w.L = plen(w.g); w.far = Math.min(hyp(...ends[0]), hyp(...ends[1])); o.W.push(w); grew = true; } else rest.push(w); } left = rest; } // only pieces that carry on from it, not a namesake elsewhere
+    for (let grew = true; grew && left.length;) { grew = false; const rest = []; for (const w of left) { const o = by2.get(w.k), ends = [w.g[0], w.g[w.g.length - 1]]; if (o.W.some(v => v.g.some(p => ends.some(q => hyp(p[0] - q[0], p[1] - q[1]) < 900)))) { w.L = plen(w.g); w.far = Math.min(hyp(...ends[0]), hyp(...ends[1])); check(w); o.W.push(w); grew = true; } else rest.push(w); } left = rest; } // only pieces that carry on from it, not a namesake elsewhere
   } catch {}
   // hills, from the same tiles the maps use, one step coarser
   const Z = 12, N2 = 2 ** Z, px = ([la, lo]) => [(lo + 180) / 360 * N2 * 256, (1 - Math.asinh(Math.tan(la * Math.PI / 180)) / Math.PI) / 2 * N2 * 256], need = new Map(); let L = [...items.values()].map(o => ({ ...o, L: o.W.reduce((a, w) => a + w.L, 0), far: Math.min(...o.W.map(w => w.far)) })).filter(o => o.L > 1450 && o.far < km * 1000);
@@ -197,12 +207,12 @@ async function around([LA, LO], km, opt) {
   const rise = w => { const h = w.s.map(ele); if (h.some(v => v == null)) return null; if (w.t.bridge) return 0; const rail = /rail[ -]?trail/i.test(w.n), k = rail ? 10 : 1, m = h.map((_, i) => { const z = h.slice(Math.max(0, i - k), i + k + 1); return z.reduce((p, q) => p + q, 0) / z.length; }); let s = 0, a = m[0]; for (const v of m) if (Math.abs(v - a) > (rail ? 6 : 3)) // a railway's cuttings and banks fool the height tiles
      { s += Math.abs(v - a); a = v; } const end = Math.abs(m[m.length - 1] - a); return (s + (!rail && end > 1.5 ? end : 0)) / 2; };
   const rough = w => BADWALK.test(w.t.sac_scale || '') || /bad|horrible|impassable/.test(w.t.smoothness || '') || ROCKY.has(w.t.surface) || /^(bad|horrible|no)$/.test(w.t.trail_visibility || '') || /herd path/i.test(w.n) || (w.up != null && !PAVED.has(w.t.surface) && !PACK.has(w.t.surface) && w.up / w.L > .075 && w.L > 300);
-  const pack = (n, G) => { const seen = new Map(), key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1), g = []; for (const w of G) w.g.forEach((p, i) => seen.set(key(p), (seen.get(key(p)) || 0) + (i && i < w.g.length - 1 ? 1 : 2))); for (const w of G) { let a = 0; w.g.forEach((p, i) => { if (i && (i === w.g.length - 1 || seen.get(key(p)) > 1)) { g.push(simplify(w.g.slice(a, i + 1), 6).flatMap(LL)); a = i; } }); } const k = newKind(); let up = 0, hard = 0, known = 1; for (const w of G) { addKind(k, w.t, w.L, w.t.highway); if (w.up == null) known = 0; else up += w.up; if (w.hard) hard += w.L; } const kk = kindOf(k); delete kk.rough; return { n, mi: Math.round(k.L / 160.9344) / 10, s: surfOf(k), ...kk, ...(known ? { ft: Math.round(up * 3.281 / (k.L / 1609.344)) } : {}), hard: Math.round(hard / k.L * 100) / 100, g }; };
-  return L.map(o => {
+  const pack = (n, G) => { const seen = new Map(), key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1), g = []; for (const w of G) w.g.forEach((p, i) => seen.set(key(p), (seen.get(key(p)) || 0) + (i && i < w.g.length - 1 ? 1 : 2))); for (const w of G) { let a = 0; w.g.forEach((p, i) => { if (i && (i === w.g.length - 1 || seen.get(key(p)) > 1)) { g.push(simplify(w.g.slice(a, i + 1), 6).flatMap(LL)); a = i; } }); } const k = newKind(); let up = 0, hard = 0, known = 1; for (const w of G) { addKind(k, w.t, w.L, w.t.highway); if (w.up == null) known = 0; else up += w.up; if (w.hard) hard += w.L; if (w.guess) k.guess += w.L; if (w.firm) k.firm += w.L; } const kk = { ...kindOf(k), ...sureOf(k) }; delete kk.rough; return { n, mi: Math.round(k.L / 160.9344) / 10, s: surfOf(k), ...kk, ...(known ? { ft: Math.round(up * 3.281 / (k.L / 1609.344)) } : {}), hard: Math.round(hard / k.L * 100) / 100, g }; };
+  return Object.assign(L.map(o => {
     for (const w of o.W) { w.up = rise(w); w.hard = rough(w); } const r = pack(o.n, o.W), near = o.W.reduce((a, w) => w.far < a.far ? w : a), [la, lo] = LL(hyp(...near.g[0]) < hyp(...near.g[near.g.length - 1]) ? near.g[0] : near.g[near.g.length - 1]); Object.assign(r, { la, lo, km: Math.round(o.far / 100) / 10 });
     if (o.park) { info(r, o.park.t); r.park = 1; const m = new Map(); for (const w of o.W) if (w.n) { const l = m.get(w.k); l ? l.push(w) : m.set(w.k, [w]); } r.named = [...m.values()].reduce((a, G) => a + G.reduce((b, w) => b + w.L, 0), 0) / (r.mi * 1609 || 1) > .2 ? 1 : 0; r.subs = [...m.values()].filter(G => G.reduce((a, w) => a + w.L, 0) > 400).map(G => pack(G[0].n, G)).sort((a, b) => b.mi - a.mi); }
     r.url ||= sites.get(nameKey(o.n)); if (!r.url) delete r.url; return r;
-  }).sort((a, b) => a.km - b.km);
+  }).sort((a, b) => a.km - b.km), { sv: sv.miss });
 }
 
 // Lots and trailheads beside one trail or park, given its lines: [name, lat, lon, 0 or .5 for a trailhead with no lot listed, km of trail within a mile and a half, info]
@@ -283,16 +293,45 @@ function stopMarks(R, stops, ones) {
   return [...out];
 }
 // ---- what official trail surveys say a path is made of. Free, no key, and open to any website. They fill blanks in OpenStreetMap and never replace a surface it records.
-const madeOf = s => { s = (s || '').trim().toLowerCase(); return !s || /unk|u\/n|^(na|road|mixed|unpaved)$/.test(s) ? '' : /asphalt|paved|concrete|brick|boardwalk|wood \(/.test(s) ? 'paved' : /gravel|crushed|stone dust|compacted/.test(s) ? 'gravel' : /grass/.test(s) ? 'grass' : /dirt|soil|natural|sand|chips|mud|rock|stone/.test(s) ? 'dirt' : ''; };
+const madeOf = s => { // a survey's word for the ground, or '' when it says nothing exact: bare "unpaved" could be gravel or mown grass, and "aggregate" and "unpaved improved" were dirt on the map as often as gravel
+  s = (s || '').trim().toLowerCase(); if (/[;/]/.test(s) && s !== 'u/n') { const k = new Set(s.split(/[;/]/).map(madeOf)); return k.size === 1 ? [...k][0] : ''; }
+  return !s || /unk|u\/n|^(na|road|mixed)$|^unpaved(?! native)/.test(s) ? '' : /asphalt|(?<!un)paved|concrete|brick|paver|bitum|boardwalk|decking|stone and oil|plank|plastic|^wood$|wood \(/.test(s) ? 'paved' : /gravel|gavel|crushed|limestone|stone dust|compacted/.test(s) ? 'gravel' : /grass|vegetated/.test(s) ? 'grass' : /dirt|soil|natural|native|sand|chips|mud|rock|stone|shale/.test(s) ? 'dirt' : '';
+};
 const boxWkt = ([s, w, n, e]) => `'POLYGON((${[[w, s], [e, s], [e, n], [w, n], [w, s]].map(p => p.map(v => v.toFixed(3)).join(' ')).join(',')}))'`, socrata = (u, g) => b => `${u}?` + new URLSearchParams({ $select: `surface,${g}`, $where: `intersects(${g},${boxWkt(b)})`, $limit: 20000 }), rowsOf = g => j => j.map(r => [r.surface, r[g]]);
+// A state's or county's own map server, a page of trails at a time.
+const arc = (u, k, max, where = '', words) => [([s, w, n, e], at = 0) => `${u}/query?` + new URLSearchParams({ where: where || '1=1', geometry: [w, s, e, n].map(v => v.toFixed(3)).join(','), geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, outFields: k, geometryPrecision: 5, maxAllowableOffset: .00002, resultOffset: at, resultRecordCount: max, f: 'geojson' }), j => j.features.map(f => [words ? words[f.properties[k]] : f.properties[k], f.geometry]), max];
 const SURVEYS = [
   [[40.47, -79.8, 45.05, -71.8], socrata('https://data.ny.gov/resource/7gkb-pzs9.json', 'the_geom'), rowsOf('the_geom')], // NY State Parks
   [[40.49, -74.27, 40.93, -73.69], socrata('https://data.cityofnewyork.us/resource/vjbm-hsyr.json', 'shape'), rowsOf('shape')], // NYC Parks, natural areas
-  [[40.87, -74, 41.38, -73.47], ([s, w, n, e]) => 'https://services.arcgis.com/XKEHpOulfycN9cGC/ArcGIS/rest/services/WC_Trail_System/FeatureServer/0/query?' + new URLSearchParams({ where: "TYPE='offroad' AND TYPE2 IN ('Paved Path','Unpaved Trail')", geometry: [w, s, e, n].map(v => v.toFixed(3)).join(','), geometryType: 'esriGeometryEnvelope', inSR: 4326, outSR: 4326, outFields: 'SURFACE_TY', geometryPrecision: 5, f: 'geojson' }), j => j.features.map(f => [f.properties.SURFACE_TY, f.geometry])] // Westchester County
+  [[40.87, -74, 41.38, -73.47], ...arc('https://services.arcgis.com/XKEHpOulfycN9cGC/ArcGIS/rest/services/WC_Trail_System/FeatureServer/0', 'SURFACE_TY', 2000, "TYPE='offroad' AND TYPE2 IN ('Paved Path','Unpaved Trail')")], // Westchester County
+  [[38.9, -75.6, 41.36, -73.88], ...arc('https://mapsdep.nj.gov/arcgis/rest/services/Features/Land_lu/MapServer/121', 'SURFACE', 2000)], // New Jersey, all trails; says only paved or unpaved
+  [[39.6, -76.2, 40.7, -74.3], ...arc('https://arcgis.dvrpc.org/portal/rest/services/transportation/All_Trails/FeatureServer/0', 'surface', 2000, '', { P: 'paved', CSG: 'gravel' })], // around Philadelphia and Trenton; its "dirt" and "stone dust" were wrong too often
+  [[39.7, -80.55, 42.3, -74.68], ...arc('https://www.gis.dcnr.state.pa.us/agsprod/rest/services/Parks/StateParkTrailsMASTER/MapServer/0', 'Surface', 10000)], // Pennsylvania state parks
+  [[41.2, -73.55, 42.9, -69.9], ...arc('https://services1.arcgis.com/7iJyYTjCtKsZS1LR/arcgis/rest/services/DCR_Roads_and_Trails/FeatureServer/0', 'SURFACE', 1000)], // Massachusetts state parks and reservations
+  [[40.95, -73.75, 42.06, -71.78], ...arc('https://services1.arcgis.com/FjPcSmEFuDYlIdKC/arcgis/rest/services/DEEP_Trails_Set/FeatureServer/3', 'TRAILSURF', 1000)], // Connecticut state land
+  [[41.69, -90.5, 48.3, -82.1], ...arc('https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer/2', 'SurfaceType', 2000)], // Michigan, hiking
+  [[41.69, -90.5, 48.3, -82.1], ...arc('https://gisagoegle.state.mi.us/arcgis/rest/services/DNR/DNRTrailsOPENDATA/FeatureServer/3', 'SurfaceType', 2000)], // Michigan, biking
+  [[37.77, -88.1, 41.77, -84.78], ...arc('https://gisdata.in.gov/server/rest/services/Hosted/Trails_AGOL_RO/FeatureServer/0', 'surface', 1000)], // Indiana
+  [[43.49, -97.24, 49.39, -89.48], ...arc('https://enterprise.gisdata.mn.gov/aghost/rest/services/us_mn_state_dnr/trans_state_trails_minnesota/MapServer/0', 'surfacetyp', 2000)], // Minnesota state trails
+  [[36.99, -109.06, 41.01, -102.04], ...arc('https://gis.colorado.gov/public/rest/services/OIT/Colorado_State_Basemap/MapServer/40', 'surface', 2000)], // Colorado, all trails (COTREX)
+  [[36.99, -114.06, 42.01, -109.04], ...arc('https://services1.arcgis.com/99lidPhWCzftIe9K/ArcGIS/rest/services/TrailsAndPathways/FeatureServer/0', 'SurfaceType', 2000)], // Utah, all trails; says only paved or unpaved
+  [[18, -180, 72, -64], ...arc('https://carto.nationalmap.gov/arcgis/rest/services/transportation/MapServer/37', 'trailsurface', 2000, "trailsurface IN ('Paved','Unpaved Native','Unpaved Improved')")] // the whole country: national parks and forests, and the states that send theirs in
 ];
+const surveyLines = (L, P) => { const S_ = new Segs(40); for (const [m, l] of L) S_.line(l.map(p => P({ lon: p[0], lat: p[1] })), m); return S_; }, SVTAG = { paved: 'asphalt', gravel: 'gravel', dirt: 'dirt', grass: 'grass' };
+// What a survey says of one path: only where the map has no surface, or a bare "unpaved" that the survey can narrow down, and only if one kind follows most of it.
+function fillBy(S_, t, g, L) {
+  if (t.surface && t.surface !== 'unpaved') return ''; const n = Math.max(1, Math.floor(L / 20)), c = {}, s = S_.s;
+  for (const [x, y, a] of along(g, L, fracs(n))) { let b = 14, m = null; S_.each(x, y, 14, id => { const d = S_.d(id, x, y); if (d < b && Math.abs(Math.cos(Math.atan2(s[id * 4 + 3] - s[id * 4 + 1], s[id * 4 + 2] - s[id * 4]) - a)) > .88) { b = d; m = S_.o[id]; } }); if (m) c[m] = (c[m] || 0) + 1; }
+  const o = Object.entries(c).sort((p, q) => q[1] - p[1])[0]; return o && o[1] >= .7 * n && !(t.surface && o[0] === 'paved') ? o[0] : '';
+}
+// Bike paths and footways here, and how much of what is recorded is paved: a path with nothing recorded is "probably paved" only where nearly all of its kind are.
+const pathKind = t => t.highway === 'cycleway' ? 'c' : t.highway === 'footway' || t.highway === 'pedestrian' ? 'f' : '';
+const pathKinds = L => { const K = {}; for (const [t, l] of L) { const q = t.surface && pathKind(t); if (!q) continue; const z = K[q] ||= [0, 0, 0]; z[0]++; z[1] += l; if (PAVED.has(t.surface)) z[2] += l; } return K; };
+const likely = (K, t) => { const z = K[pathKind(t)]; return !!z && z[0] >= 30 && z[2] > .9 * z[1] && !/\btrail\b/i.test(t.name || ''); };
 async function surveyed(box, opt) { // { L: [surface, line of [lon, lat]], miss: how many surveys didn't answer }
   const L = [], stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000); let miss = 0;
-  await Promise.all(SURVEYS.filter(([[s, w, n, e]]) => box[2] > s && box[0] < n && box[3] > w && box[1] < e).map(async ([, url, rows]) => { try { const r = await opt.fetch(url(box), { signal: stop.signal }); if (!r.ok) throw 0; for (const [s, g] of rows(await r.json())) { const m = madeOf(s); if (g) for (const l of g.type === 'MultiLineString' ? g.coordinates : [g.coordinates]) L.push([m, l]); } } catch { miss++; } }));
+  const page = async (url, rows) => { const r = await opt.fetch(url, { signal: stop.signal }); if (!r.ok) throw 0; const R = rows(await r.json()); for (const [s, g] of R) { const m = madeOf(s); if (g) for (const l of g.type === 'MultiLineString' ? g.coordinates : [g.coordinates]) L.push([m, l]); } return R.length; };
+  await Promise.all(SURVEYS.filter(([[s, w, n, e]]) => box[2] > s && box[0] < n && box[3] > w && box[1] < e).map(async ([, url, rows, max]) => { try { let full = await page(url(box), rows) === max; for (let at = max; full && at < 16 * max; at += 3 * max) full = (await Promise.all([0, 1, 2].map(i => page(url(box, at + i * max), rows))))[2] === max; } catch { miss++; } }));
   clearTimeout(t); return { L, miss };
 }
 async function build(center, half, opt) {
@@ -415,17 +454,13 @@ async function build(center, half, opt) {
     for (const [x, y, a] of along(e.g, e.L, F)) { let b = 22, o = -1; carS.each(x, y, 22, id => { const d = carS.d(id, x, y), h = Math.atan2(q[id * 4 + 3] - q[id * 4 + 1], q[id * 4 + 2] - q[id * 4]); if (d < b && Math.abs(Math.sin(h - a)) < .42) { b = d; o = carS.o[id]; } }); if (o >= 0) got.set(cl[o][0], [(got.get(cl[o][0])?.[0] || 0) + 1, cl[o][1]]); }
     let n = 0, m = null; for (const [v, [c, sh]] of got) { n += c; if (!m || c > m[2]) m = [v, sh, c]; } return n >= 3 && m[0] <= [0, 8e3, 0, 25e3, 45e3, 7e4, 9e4][k] ? [m[0], m[1]] : [0, 0]; }; // a side street showing highway numbers is a mismatch
   // A path with no surface recorded takes the survey's, if one follows it. If none does, it is probably paved only where nearly all paths of its kind on this map are, and the route says it's a guess.
-  const sv = await survey, svS = new Segs(40), kindP = {}; sv.L.forEach(([m, l]) => svS.line(l.map(p => P({ lon: p[0], lat: p[1] })), m));
-  const pathKind = t => t.highway === 'cycleway' ? 'c' : t.highway === 'footway' || t.highway === 'pedestrian' ? 'f' : '';
-  for (const e of E) { const { t, k } = W[e.w], q = k === 0 && t.surface && pathKind(t); if (q) { const z = kindP[q] ||= [0, 0, 0]; z[0]++; z[1] += e.L; if (PAVED.has(t.surface)) z[2] += e.L; } }
-  const likely = t => { const z = kindP[pathKind(t)]; return !!z && z[0] >= 30 && z[2] > .9 * z[1] && !/\btrail\b/i.test(t.name || ''); };
-  const madeBy = e => { const n = Math.max(1, Math.floor(e.L / 20)), c = {}; for (const [x, y, a] of along(e.g, e.L, fracs(n))) { let b = 14, m = null; svS.each(x, y, 14, id => { const s = svS.s, d = svS.d(id, x, y); if (d < b && Math.abs(Math.cos(Math.atan2(s[id * 4 + 3] - s[id * 4 + 1], s[id * 4 + 2] - s[id * 4]) - a)) > .88) { b = d; m = svS.o[id]; } }); if (m) c[m] = (c[m] || 0) + 1; } const o = Object.entries(c).sort((p, q) => q[1] - p[1])[0]; return o && o[1] >= .7 * n ? o[0] : ''; };
+  const sv = await survey, svS = surveyLines(sv.L, P), kindP = pathKinds(E.filter(e => W[e.w].k === 0).map(e => [W[e.w].t, e.L]));
   for (const e of E) {
     const { t, k, tr: T, uns, s } = W[e.w], P2 = simplify(e.g, 1.5).map(p => [Math.round(p[0] * 2), Math.round(p[1] * 2)]), d = []; for (let i = 1; i < P2.length - 1; i++) d.push(P2[i][0] - P2[i - 1][0], P2[i][1] - P2[i - 1][1]);
     C.a.push(idn.get(e.c[0])); C.b.push(idn.get(e.c.at(-1))); C.g.push(d.length ? d : 0); C.l.push(Math.round(e.L * 10) / 10); C.k.push(k); C.n.push(nm(t.name || ''));
     const h = [0, 1].map(z => e.h[z * 2] >= .6 * e.L ? 1 : e.h[z * 2 + 1] >= .6 * e.L ? 2 : 0).map((v, z) => v !== 1 && e.h2[z] >= .5 ? 1 : v), sws = t.sidewalk || t['sidewalk:both'] || '', road = k === 1 || (k >= 3 && k <= 6);
     const sd = !(k >= 1 && k <= 6) ? 0 : /^(both|left|right|yes|separate)$/.test(sws) || e.side >= .4 || (road && h.includes(1)) ? 0 : k === 2 ? 1 : k === 1 && s < 40 && !(h[0] === 2 && h[1] === 2) ? 1 : 2;
-    const own = t.surface || k !== 0 ? '' : madeBy(e), guess = !t.surface && k === 0 && !own && likely(t), sf_ = t.surface || { paved: 'asphalt', gravel: 'gravel', dirt: 'dirt', grass: 'grass' }[own] || (guess ? 'asphalt' : undefined), sf = /^(dirt|grass)$/.test(own) ? T && own === 'dirt' && SOFT.test(t.name || '') ? 3 : 2 : [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : /^(sett|cobblestone|unhewn_cobblestone)/.test(sf_ || '') ? 1 : PACK.has(sf_) || (T && sf_ !== 'unpaved' && (sf_ || t.highway === 'cycleway')) ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
+    const own = k === 0 ? fillBy(svS, t, e.g, e.L) : '', guess = !t.surface && k === 0 && !own && likely(kindP, t), sf_ = SVTAG[own] || t.surface || (guess ? 'asphalt' : undefined), sf = /^(dirt|grass)$/.test(own) ? T && own === 'dirt' && SOFT.test(t.name || '') ? 3 : 2 : [1, 3, 4, 5, 8].includes(k) && !/^(gravel|dirt|unpaved|compacted)$/.test(sf_ || '') ? 0 : PAVED.has(sf_) ? 0 : /^(sett|cobblestone|unhewn_cobblestone)/.test(sf_ || '') ? 1 : PACK.has(sf_) || (T && sf_ !== 'unpaved' && (sf_ || t.highway === 'cycleway')) ? 3 : k === 0 || sf_ ? 2 : 0, lit = { yes: 1, no: 2 }[t.lit] || 0;
     C.f.push(sd | lit << 2 | sf << 4 | (k !== 8 && e.inf > .5 && !T) << 8 | uns << 9 | T << 10 | !!t.bridge << 11 | T << 12 | (s >= 45 && k >= 1) << 13 | +((sf === 2 || sf === 3) && (!sf_ || sf_ === 'unpaved')) << 14 /* no surface, or "unpaved" alone, says nothing about the footing: unknown, never a guess */ | +(sf === 3 && /^(dirt|ground)$/.test(sf_ || '')) << 15 /* firm dirt on an old aqueduct or rail line: "Packed dirt", not gravel */ | +guess << 16);
     const m = along(e.g, e.L, [.5])[0], nf = funN(m[0], m[1]); C.q.push(Math.round(Math.max(e.pin, e.pnr * (k ? .8 : 1)) * 9) * 40 + Math.round(e.wf * 9) * 4 + Math.min(3, (nf >= 2) + (nf >= 5) + (nf >= 10)));
     const [vd, sh] = traffic(e, k); C.v.push(Math.round(vd / 100)); C.w.push(sh); C.z.push(+(k !== 8 && e.loud > .5)); C.h.push(road ? h[0] | h[1] << 2 : 0);
