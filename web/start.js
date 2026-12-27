@@ -33,15 +33,15 @@ function otherStarts(r) {
 const kindOfStart = z => z[3] === .5 ? 'An official trailhead. The lists don’t describe its parking, so look at the satellite view first.' : z[3] ? z[5] || 'Where the trail meets this road. Parking isn’t confirmed, so look at the satellite view first.' : `${z[4] ? 'A lot away from this trail' : 'A lot beside the trail'}${z[5] ? ': ' + esc(z[5]) : ', with no details listed'}.`;
 function startView(r) {
   const [x, y] = r.P[0], L = otherStarts(r);
-  return `<ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] === 1 ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
+  return `${whyNoRun(r)}<ul class="list">${L.map((z, i) => { const d = hyp2(z[1], z[2], x, y), here = d < 200; return `<li><b>${esc(z[3] === 1 ? 'By ' + z[0] : z[0])}</b>${here ? ' <span class="dim">(this route)</span>' : `, ${mi(d)} away`}<br>${kindOfStart(z)}<br>${here ? '' : `<button class="txt" data-st="${i}">Start here</button>`}<button class="txt" data-sat="${z[1]},${z[2]}" data-nm="${esc(z[0])}">Satellite</button>${lk(gdir(z[1], z[2]), 'Directions')}</li>`; }).join('') || '<li class="dim">No other starts are on the map for this route.</li>'}</ul>`;
 }
 // Plan again from another start, and open the route that stays on the same trail.
 async function startAt(z, r0) {
   const n = trailFor(r0), [la, lo] = ll(z[1], z[2]), m = r0.mins && along.from && along.keys.has(trailKey(n)) ? minsFrom(along.from, la, lo) : r0.mins; S.drive = false; sec = '';
   if (z[6]) { if (!await arrive(la, lo, z[0])) return; z = [z[0], ...S.start, z[3], 0, z[5]]; } else { off = [z[1], z[2]]; setStart(z[1], z[2], z[0]); } await findLoops(); if (screen !== 'results' || !routes.length) return;
-  tagSpot(z, m); sel = Math.max(0, routes.findIndex(r => n && namesOf(n).some(k => trailKey(k) === trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P));
+  tagSpot(z, m, r0.from || (r0.mins ? along.from : null)); sel = Math.max(0, routes.findIndex(r => n && namesOf(n).some(k => trailKey(k) === trailKey(r.trailName)))); go('detail'); requestAnimationFrame(() => fit(R().P));
 }
-const tagSpot = (z, m) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m, spotSoft: z[3] || 0, spotInfo: z[5] || '' }); };
+const tagSpot = (z, m, from) => { for (const r of routes) if (hyp2(z[1], z[2], ...r.P[0]) < 250) Object.assign(r, { spot: z[0], mins: m, spotSoft: z[3] || 0, spotInfo: z[5] || '', from }); };
 // The road a car arrives on: the nearest one open to cars, named if there is one close, drawn for half a mile each way.
 const roadIns = new WeakMap();
 function roadIn(r) {
@@ -100,7 +100,7 @@ function startMarks(r) {
     cx.font = '600 12.5px Barlow,sans-serif'; const w2 = cx.measureText(rd.name).width + 18, c = rd.lines.flat().map(p => [Math.abs(hyp2(p[0], p[1], x, y) * scale - 70), p]).filter(z => z[0] < 200).sort((p, q) => p[0] - q[0]).filter((_, i) => i % 3 === 0).slice(0, 14).map(z => z[1]);
     for (const p of c) { const s = [[sx(p[0]) + 8, sy(p[1]) - 26], [sx(p[0]) - w2 - 8, sy(p[1]) + 6], [sx(p[0]) + 8, sy(p[1]) + 6], [sx(p[0]) - w2 - 8, sy(p[1]) - 26], [sx(p[0]) - w2 / 2, sy(p[1]) + 10], [sx(p[0]) - w2 / 2, sy(p[1]) - 32]].find(([a2, b2]) => a2 > 4 && b2 > 8 && freeAt(a2, Math.max(41, b2), w2)); if (!s) continue; pill(rd.name, s[0], s[1], w2, '#f5c84c', '#13201b'); hitPill(s[0], s[1], w2); break; }
   }
-  cx.font = '700 11px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  joinMark(r); cx.font = '700 11px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
   for (let m = 1; m * MI < far - 120; m++) { const [px, py] = at(r, m * MI), A = sx(px), B = sy(py); if (pinHits.some(h => Math.hypot(h[0] - A, h[1] - B) < h[2] + 11)) continue; pinHits.push([A, B, 9, null]); cx.beginPath(); cx.arc(A, B, 9, 0, 7); cx.fillStyle = '#fff'; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = '#13201b'; cx.stroke(); cx.fillStyle = '#13201b'; cx.fillText(String(m), A, B + .5); }
 }
 // A red-edged note on the longest steep and rough stretch.

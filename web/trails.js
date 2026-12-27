@@ -231,7 +231,7 @@ async function trailArrive(t, la, lo, name) {
 async function trailPlan(t) {
   if (busy) return; const from = ll(...S.start), z = trailLot(t), m = Math.round(minsFrom(from, ...(z ? [z[1], z[2]] : [t.la, t.lo]))), near = kmTo(...(z ? [z[1], z[2]] : [t.la, t.lo])) < 1.2;
   if (!z && !t.park && !near) return farPick({ n: t.osm || t.n, la: t.la, lo: t.lo, m }); along = { n: t.n, from, keys: new Set(trailNames(t).map(trailKey)), lots: t.more?.lots || [] };
-  driveOff(); const hadFin = S.way === 'one'; if (hadFin) S.way = 'loop'; const name = z?.[0] || t.n; if (!await trailArrive(t, z ? z[1] : t.la, z ? z[2] : t.lo, name)) return; const P = [name, ...S.start, z ? z[3] : 1, 0, z?.[5] || '']; await findLoops(); if (screen !== 'results' || !routes.length) return; if (!near) tagSpot(P, m);
+  driveOff(); const hadFin = S.way === 'one'; if (hadFin) S.way = 'loop'; const name = z?.[0] || t.n; if (!await trailArrive(t, z ? z[1] : t.la, z ? z[2] : t.lo, name)) return; const P = [name, ...S.start, z ? z[3] : 1, 0, z?.[5] || '']; await findLoops(); if (screen !== 'results' || !routes.length) return; if (!near) tagSpot(P, m, from);
   const i = routes.findIndex(r => along.keys.has(trailKey(r.trailName))); if (i >= 0) { sel = i; go('detail'); requestAnimationFrame(() => fit(R().P)); if (hadFin) tip('Planned as a run back to the start, to stay on this trail.'); } else tip('These start at the trail, but none stays on it for the whole distance.');
 }
 async function trailWhole(t, n = 1) {
