@@ -789,7 +789,8 @@ Object.assign(Engine.prototype, {
   runto(o) {
     this.setPrefs(o); const S = this.nearNode(o.start[0], o.start[1], 400), D = o.miles * MI, MAX = Math.min(20 * MI, D * 2 + .25 * MI); if (S < 0) return { why: 'off' };
     const free = e => this.f[e] >> 12 & 1, isT = new Set((o.names || []).map(n => n.toLowerCase().replace(/^the /, ''))), on = new Set(), ok = e => this.w[e] < 1e6 && !this.avoidSet.has(e);
-    const has = this.names.map(n => isT.has((n || '').toLowerCase().replace(/^the /, ''))); for (let e = 0; e < this.M; e++) if (free(e) && has[this.nm[e]]) on.add(e); for (const e of o.E) if (free(e)) on.add(e);
+    const base = [...isT].map(n => n.replace(/ (rail )?(trail|path)$/, '')); // a trail's own connector or extension is part of it: "O&W Connector" leads to "The O&W Rail Trail"
+    const has = this.names.map(n => { n = (n || '').toLowerCase().replace(/^the /, ''); return isT.has(n) || base.some(b => b.length > 2 && n.startsWith(b + ' ') && /^(rail )?(trail )?(connector|extension|spur|link)( trail)?$/.test(n.slice(b.length + 1))); }); for (let e = 0; e < this.M; e++) if (free(e) && has[this.nm[e]]) on.add(e); for (const e of o.E) if (free(e)) on.add(e);
     if (!on.size) return { why: 'none' };
     // places to join the trail, the easiest to reach first, spread out along it
     const at = this.reachAll(S, MAX / 2), J = [], ends = new Set(); for (const e of on) { ends.add(this.a[e]); ends.add(this.b[e]); }
