@@ -7,12 +7,17 @@ const rainCell = (la, lo) => (Math.round(la * 10) / 10).toFixed(1) + ',' + (Math
 // Hours of rain and drying up to now: the ground takes the rain in, drains, and dries as fast as the sun and wind allow, so mud lasts longer in winter.
 function soak(h, off, now = Date.now()) {
   let w = 0, last = 0; const day = new Map(); h.time.forEach((t, i) => { if (t * 1e3 > now) return; const p = h.precipitation[i] || 0; w = Math.max(0, Math.min(30, w + p) * DRAIN - (h.et0_fao_evapotranspiration[i] || 0)); const k = Math.floor((t - 1 + off) / 86400), s = (day.get(k) || 0) + p; day.set(k, s); if (s >= 2.5) last = Math.max(last, t); });
-  return { w: Math.round(w * 10) / 10, d: last * 1e3 };
+  // snow lying now, and ice: the ground was wet or snowy and it has been below freezing since
+  const T = h.temperature_2m, D = h.snow_depth; let sn = 0, tn = null, lo = 99, p3 = 0;
+  if (T || D) h.time.forEach((t, i) => { if (t * 1e3 > now) return; if (D?.[i] != null) sn = D[i] * 100; if (T?.[i] != null) { tn = T[i]; if (now - t * 1e3 < 36 * 36e5) lo = Math.min(lo, T[i]); } if (now - t * 1e3 < 72 * 36e5) p3 += h.precipitation[i] || 0; });
+  return { w: Math.round(w * 10) / 10, d: last * 1e3, sn: Math.round(sn), ice: tn != null && tn < 2 && lo < -.5 && (p3 > 1 || sn > 0 || w >= MUD / 2) ? 1 : 0 };
 }
+// Snow or ice here, in a few words, or ''. Under an inch of snow is left alone.
+function snowAt(la, lo) { const z = rain[rainCell(la, lo)]; if (!z || Date.now() - z.t > 216e5) return ''; return z.sn >= 3 ? `Snow on the ground, about ${Math.max(1, Math.round(z.sn / 2.54))} in` : z.ice ? 'Icy patches likely: wet ground, below freezing' : ''; }
 async function rainAsk(pts) { // fills in the cells that are missing or over an hour old
   const need = [...new Set(pts.map(p => rainCell(...p)))].filter(rainOld).slice(0, 100); if (!need.length || !navigator.onLine || Date.now() < rainNo) return false; const c = need.map(k => k.split(','));
   try {
-    const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 8000), r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.map(z => z[0])}&longitude=${c.map(z => z[1])}&hourly=precipitation,et0_fao_evapotranspiration&past_days=7&forecast_days=1&timezone=auto&timeformat=unixtime`, { signal: stop.signal }).finally(() => clearTimeout(tm)); if (!r.ok) throw 0;
+    const stop = new AbortController(), tm = setTimeout(() => stop.abort(), 8000), r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.map(z => z[0])}&longitude=${c.map(z => z[1])}&hourly=precipitation,et0_fao_evapotranspiration,snow_depth,temperature_2m&past_days=7&forecast_days=1&timezone=auto&timeformat=unixtime`, { signal: stop.signal }).finally(() => clearTimeout(tm)); if (!r.ok) throw 0;
     const L = [await r.json()].flat(); L.forEach((j, i) => { rain[need[i]] = { t: Date.now(), ...soak(j.hourly, j.utc_offset_seconds || 0) }; }); for (const [k, z] of Object.entries(rain)) if (Date.now() - z.t > 864e5) delete rain[k]; LS.set('rain', rain); return true;
   } catch { rainNo = Date.now() + 6e5; return false; }
 }
@@ -76,7 +81,7 @@ const trailSaid = t => saidOf([t.n, t.osm, t.within], [t.la, t.lo]), trailWet = 
 function softOf(t) { t = seen(t); const m = saidMud(trailSaid(t)); if (m != null) return m; if (OFTENWET.test(t.n)) return 1; const s = t.s || [], firm = k => k === 'paved' || k === 'packed gravel'; return !s.length ? 1 : firm(s[0]) ? s.length > 1 && !firm(s[1]) ? .3 : 0 : s.length > 1 && firm(s[1]) ? .7 : 1; }
 const OFTENWET = /croton aqueduct/i; // packed dirt that counts as good footing when it's dry
 const trailMud = t => { const w = trailWet(t), s = w && softOf(t); return s ? { all: s > .5, say: `${s > .5 ? 'Likely muddy' : 'Muddy in places'}, ${w}` } : null; };
-const mudChip = t => { const m = trailMud(t); return m ? `<span class="mud">${DROP}${m.say}</span>` : ''; };
+const mudChip = t => { const m = trailMud(t), sn = snowAt(t.la, t.lo); return (sn ? `<span class="mud">${esc(sn)}</span>` : '') + (m ? `<span class="mud">${DROP}${m.say}</span>` : ''); };
 const DROP = '<svg class="bi drop" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.6 6 11a6 6 0 0 1-12 0c0-4.4 6-11 6-11z"/></svg>';
 const wetHead = L => { const w = [...new Set(L.map(trailWet))]; return `Likely muddy today${w.length === 1 ? ', ' + w[0] : ''}`; };
 const saidShort = z => { if (!z) return ''; const [t, c] = LIKED2(z.up, z.crowd, z.all), w = whySay(z).toLowerCase(); return `<span class="tf ${c}">${t}${w ? ': ' + w : ''}</span>`; };
@@ -91,9 +96,12 @@ const routeSaid = r => G && (said().length || crowdN) ? saidOf(routeNames(r), ll
 function routeMud(r) { // metres of the route that are likely muddy
   if (!wetOf(r)) return 0; const T = r.cum.at(-1), share = pathsOf(r).share, m = saidMud(routeSaid(r)), soft = und(r, 3) + und(r, 6); return m === 1 || OFTENWET.test(r.trailName || '') ? Math.max(soft, share * T) : m === 0 ? Math.max(0, soft - share * T) : soft;
 }
+const snowOf = r => { wetOf(r); return snowAt(...routeMid(r)); }, snowDeep = r => /^Snow/.test(snowOf(r));
+// Streets get ploughed and paths mostly don't, so snow counts against a route by how much of it is path or trail.
+const snowSay = r => { const t = snowOf(r); return !t ? '' : snowDeep(r) ? `${t}${r.trail > .15 ? '. Paths and trails are probably not cleared' : ''}` : t; }, snowCost = r => snowDeep(r) ? .1 + .5 * (r.trail || 0) : snowOf(r) ? .12 : 0;
 const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetOf(r)}`; };
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
-function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid); }
+function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid) + snowCost(r); }
 
 // ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
 const guessWet = (w, soft, p) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : rain[rainCell(...p)] ? 'dry' : '';

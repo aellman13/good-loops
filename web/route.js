@@ -48,6 +48,7 @@ const gistLine = (r, link) => { const g = gist(r); return esc(g.head) + (g.but ?
 // Path, sidewalk and street with their shares. Surfaces carry the color they have on the map and chart, so the tags double as the key.
 function tags(r) {
   const T = r.cum.at(-1), s = r.trail > .3 && short(r.trailName), u = surfaces(r), all = u.length === 1, box = i => sq(UNDER[i][1]), one = u[0] && u[0][1] / T > .85, name = i => s && one && i === u[0][0] && s[2] !== 'Mixed surface' ? s[2] : UNAME[i], o = [];
+  if (snowSay(r)) o.push([snowSay(r), 1]);
   if (mudSay(r)) o.push([DROP + mudSay(r), 1]); if (u.some(z => z[0] === 4)) o.push([`${box(4)}${mi(und(r, 4))} in the street`, 1]);
   for (const [i, l] of u.filter(z => z[0] !== 4 && z[1] / T >= .02).slice(0, 3)) o.push([box(i) + name(i) + (all ? '' : ' ' + pct(l / T))]);
   const c = crowdLen(r); if (c > 250) o.push([`${sq(CROWD)}Likely crowded ${mi(c)}`, 1]); else o.push([s ? s[3] : r.near > .5 ? 'Likely foot traffic' : r.park > .5 ? 'Likely busy weekends' : 'Crowds unknown']);
