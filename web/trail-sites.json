@@ -22,5 +22,7 @@
   {"k": "o&w rail trail", "at": [41.9, -74.1], "rev": "https://www.traillink.com/trail/ow-rail-trail/"},
   {"k": "west drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
   {"k": "east drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
-  {"k": "center drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"}
+  {"k": "center drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"},
+{"k": "rockland lake jogging and bike path", "at": [41.139, -73.922], "s": ["paved"], "url": "https://parks.ny.gov/visit/state-parks/rockland-lake-state-park"},
+{"k": "sing sing kill greenway", "at": [41.162, -73.864], "s": ["paved"], "url": "https://www.inossining.com/parks/sing-sing-kill-greenway"}
 ]

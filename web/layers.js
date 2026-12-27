@@ -59,13 +59,13 @@ function climb(i) {
   const n = G.nodes; return { L, rise: el(hi) - el(lo), n: G.names[e.n[i]] || '', foot: [n.x[lo] / 2, n.y[lo] / 2], E };
 }
 // ---- trails: every named trail on this map as a line in the color of its surface, and marked routes in blue
-const TC = { 0: ['Paved', UNDER[0][1]], 2: ['Gravel', UNDER[2][1]], 3: ['Dirt', UNDER[3][1]], 6: ['Not recorded', UNDER[6][1]], 9: ['Marked route', UNDER[1][1]] };
+const TC = { 0: ['Paved', UNDER[0][1]], 2: ['Gravel', UNDER[2][1]], 3: ['Dirt', UNDER[3][1]], 6: ['Not recorded', UNDER[6][1]], 7: ['Packed dirt', UNDER[2][1]], 9: ['Marked route', UNDER[1][1]] };
 // In the Brooklyn map some places go by another name than the path through them.
 const ALSO = { 'east drive': 'Prospect Park loop', 'west drive': 'Prospect Park loop', 'riegelmann boardwalk': 'Coney Island Boardwalk', 'ocean parkway bike path': 'Ocean Parkway path' };
 function trailSet() {
   if (layC.M !== M) layC = { M }; if (layC.trails) return layC.trails;
   const e = G.edges, n = G.nodes, N = G.trk ?? e.a.length, by = new Map(), T = [], flat = P => { const o = []; for (let i = 0; i < P.length; i += 2) o.push([P[i], P[i + 1]]); return o; };
-  for (let i = 0; i < N; i++) { if (!(e.f[i] >> 12 & 1) || e.k[i] === 8) continue; const nm = G.names[e.n[i]]; if (!nm || /\b(avenue|street)$/i.test(nm)) continue; const name = S.region === 'brooklyn' && ALSO[nm.toLowerCase()] || nm, k = trailKey(name), z = e.k[i] ? 0 : e.f[i] >> 14 & 1 ? 6 : [0, 3, 3, 2][e.f[i] >> 4 & 3]; let t = by.get(k); if (!t) by.set(k, t = { n: name, L: 0, z: {}, P: [] }); t.L += e.l[i]; t.z[z] = (t.z[z] || 0) + e.l[i]; t.P.push([z, edgeLine(i)]); }
+  for (let i = 0; i < N; i++) { if (!(e.f[i] >> 12 & 1) || e.k[i] === 8) continue; const nm = G.names[e.n[i]]; if (!nm || /\b(avenue|street)$/i.test(nm)) continue; const name = S.region === 'brooklyn' && ALSO[nm.toLowerCase()] || nm, k = trailKey(name), z = e.k[i] ? 0 : e.f[i] >> 14 & 1 ? 6 : e.f[i] >> 15 & 1 ? 7 : [0, 3, 3, 2][e.f[i] >> 4 & 3]; let t = by.get(k); if (!t) by.set(k, t = { n: name, L: 0, z: {}, P: [] }); t.L += e.l[i]; t.z[z] = (t.z[z] || 0) + e.l[i]; t.P.push([z, edgeLine(i)]); }
   for (const [k, t] of by) if (t.L > 1300) T.push(Object.assign(t, { t: (M.trails || []).find(q => trailKey(q.n) === k) }));
   for (const q of M.runs || []) { if (by.get(trailKey(q.n.replace(/ [-–] (hiking|walking|foot)$/i, '')))?.L > 1300) continue; T.push({ n: q.n, L: q.mi * MI, z: { 9: 1 }, run: 1, mark: q.run ? 'Marked running route' : 'Marked walking route', at: [q.x, q.y], P: (q.g || []).map(g => [9, flat(g)]) }); }
   T.sort((a, b) => b.L - a.L); const path = {};

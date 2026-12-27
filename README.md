@@ -28,3 +28,5 @@ Wet ground and trail opinions are in `web/ground.js`. The last week of rain come
 Map data © OpenStreetMap contributors (ODbL).
 
 Map data for new places comes from free public Overpass servers (ovp.dresel.systems, overpass.private.coffee), address search from Nominatim, hills from the AWS terrain tiles, official US trailheads from the USGS National Map (carto.nationalmap.gov, public domain), and US traffic counts from the Federal Highway Administration (geo.dot.gov, HPMS 2025; `COUNTS` in builder.js sets the year).
+
+What a path is made of: an edge's flags hold the surface (bits 4 and 5: 0 paved, 1 cobbles, 2 dirt, 3 firm), bit 14 when nothing says what it is, and bit 15 for firm dirt. Never guess a surface for a named trail: with no surface in OpenStreetMap, or only "unpaved", it is unknown. The three stored maps were checked on 2026-12-27 against the trail surveys of NY State Parks (data.ny.gov 7gkb-pzs9), Westchester County (WC_Trail_System) and NYC Parks (data.cityofnewyork.us vjbm-hsyr), and against the trails' official pages. A survey fills a blank; it does not override a specific OpenStreetMap surface.
