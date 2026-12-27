@@ -58,6 +58,13 @@ function rateScore(t0) {
 const rateTen = t => rateScore(t).n;
 // For a route on a named trail: the rocks and grass the route's own map data can't see, from trail-sites.json, which is always loaded.
 // Returns points and words like rateScore's; the caller scales them by how much of the route is on that trail.
+// One tap to what real people say about the trail or park a route is on: a page that holds reviews (rev in trail-sites.json), else the place on Google Maps.
+// Only for a route that is mostly on a named trail or park: a street loop has no reviews, so it gets no link.
+function revLink(r) {
+  if (typeof G === 'undefined' || !G || !r?.P) return ''; const [la, lo] = ll(...r.P[r.P.length >> 1]), N = [r.trailOf, r.trail > .15 && r.trailName, ...pathsOf(r).names].filter(Boolean);
+  for (const n of N) { const q = SITES.find(z => z.rev && z.k === siteKey(n) && Math.hypot(z.at[0] - la, z.at[1] - lo) < .25); if (q) { const h = host(q.rev); return `<p class="revl">${lk(esc(q.rev), `Reviews on ${h.includes('google') ? 'Google Maps' : h.includes('traillink') ? 'TrailLink' : esc(h)}`)}</p>`; } }
+  const n = r.trailOf || r.trail > .3 && r.trailName; return n && !COLORY.test(n) ? `<p class="revl">${lk(`https://www.google.com/maps/search/${encodeURIComponent(n)}/@${la},${lo},14z`, `Reviews on Google Maps`)}</p>` : '';
+}
 function footOf(name, la, lo) { const q = SITES.find(z => z.k === siteKey(name || '') && Math.hypot(z.at[0] - la, z.at[1] - lo) < .25), s = q?.s || [], o = []; if (!q) return o;
   if (s[0] === 'grass') o.push([3, 'mostly grass']); else if (s.includes('grass')) o.push([2, 'some grass']); if (q.hard > .5) o.push([6, 'mostly rocky']); else if (q.hard > .2) o.push([3, 'rocky stretches']); else if (q.hard > .05) o.push([1, 'a little rocky']); return o; }
 // A short trail, or one the map shows in separate stretches, is said beside the score but costs no points: the score is about the place, the same as for a route on it.
