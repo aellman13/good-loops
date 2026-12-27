@@ -1845,7 +1845,7 @@ function settingsView() {
 function workRow() {
   if (!icu.key) return ''; if (Date.now() - icu.at > 36e5 && !icu.busy && navigator.onLine) { icu.at = Date.now(); icuLoad().then(() => { if (screen === 'plan' && !opening && !busy && !rowOpen) plan(); }); }
   const today = isoDay(new Date()), w = (icu.list || []).find(z => z.date.slice(0, 10) >= today), d = w && new Date(w.date), day = !w ? '' : w.date.slice(0, 10) === today ? 'Today' : d.toLocaleDateString('en-US', { weekday: 'short' });
-  return `<div class="wrow"><button class="rowb" data-w="work" aria-label="Workouts${w ? `. Next: ${esc(w.name)}` : ''}"><span>Workout</span><b>${w ? `${day}: ${esc(w.name)}` : 'None planned'}</b>${bi('next')}</button></div>`;
+  return `<div class="wrow"><button class="rowb" data-w="work" aria-label="Workouts${w ? `. Next: ${esc(w.name)}` : ''}"><span>Workout</span><b class="wnone">${w ? 'Pick one' : 'None planned'}</b>${bi('next')}</button></div>`;
 }
 view.addEventListener('click', e => { if (e.target.closest('[data-w=settings]')) go('settings'); });
 view.addEventListener('change', e => { const m = /^pin(home|two)$/.exec(e.target.id); if (!m) return; const k = m[1], v = e.target.value; if (v === 'new') { pinSet(k, null); return pinGo(k); } pinSet(k, v.startsWith('p:') ? v.slice(2) : null); settingsView(); });
