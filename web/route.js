@@ -152,6 +152,7 @@ view.addEventListener('click', async e => {
   if (e.target.closest('button')?.dataset.w !== 'addon') return; const old = R(), a = addOn(old); if (!a) return;
   tip('Adding to it…', '', null, true);
   try { const r = await ask('describe', { E: a.E, s: old.s, laps: old.laps, cir: !!old.lapName || PICK[old.pick]?.kind === 'laps' || !!old.id && old.laps > 1, o: prefs() }); if (!r) return tip('Couldn’t add to this one.');
+    if (old.parts && r.parts) { r.score -= r.parts.repeat - old.parts.repeat + r.parts.turns - old.parts.turns + r.parts.detour - old.parts.detour; Object.assign(r.parts, { repeat: old.parts.repeat, turns: old.parts.turns, detour: old.parts.detour }); }
     undo.push(old); routes[sel] = take(r, old); routes[sel].want = old.want; routes[sel].nick = old.nick; render(); draw();
     const was = tenSay(old), now = tenSay(routes[sel]); tip(`Now ${r.miles.toFixed(1)} mi${was !== now ? `, ${now} (was ${was})` : ''}. ${a.at != null ? `At mile ${(a.at / MI).toFixed(1)}, double back ${mi(a.out)}, then turn and carry on.` : `After the finish, carry on ${mi(a.out)} the way you started and turn back.`}`, 'Undo', () => { tip(''); routes[sel] = undo.pop(); render(); draw(); }, true); } catch { tip('Couldn’t add to this one.'); }
 });

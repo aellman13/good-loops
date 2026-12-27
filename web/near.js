@@ -25,7 +25,7 @@ async function ghostAsk() {
 cv.addEventListener('pointermove', () => { if (edit && dragPt) { ghostNext = [dragPt[0], dragPt[1], dragD]; ghostAsk(); } });
 for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, () => { ghostTok++; ghostNext = null; if (ghost) { ghost = null; ebarShow(); } }, true);
 // ---- asked for hills where there are none: say so, with the most climbing found.
-function hillSay() { if (S.hills !== 'hilly' || !routes.length || routes.some(r => r.wk)) return ''; const b = routes.reduce((a, r) => r.climb / r.miles > a.climb / a.miles ? r : a); return b.climb / b.miles < 35 ? `No real hills within reach. The hilliest route here climbs ${Math.round(b.climb)} ft in ${b.miles.toFixed(1)} miles.` : ''; }
+function hillSay() { if (S.hills !== 'hilly' || !routes.length || routes.some(r => r.wk)) return ''; const b = routes.reduce((a, r) => r.climb / r.miles > a.climb / a.miles ? r : a); return b.climb / b.miles < 60 ? `No real hills within reach. The hilliest route here climbs ${Math.round(b.climb)} ft in ${b.miles.toFixed(1)} miles.` : ''; }
 // ---- how lit a route is. Each street carries lit, not lit, or nothing recorded. Where most of a route has nothing recorded, no share is given.
 // Shown when the run would be in the dark, or lit streets are switched on.
 function litOf(r) {

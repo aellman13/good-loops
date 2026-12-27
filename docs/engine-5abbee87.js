@@ -243,7 +243,7 @@ class Engine {
     const q = { ground: cost / c.L, lights: r.lights / mi * .13, cross: r.crossings / mi * .012 + r.xings.filter(z => !z.light).length / mi * .25, turns: r.turns.length / mi * (.015 + (o.easy ?? 60) / 100 * .085) + r.selfCross * .02 * ((o.easy ?? 60) / 60), repeat: r.repeat * (r.ob ? (r.trail > .9 ? .03 : r.trail > .6 ? .1 : .2) : c.cir ? .08 : c.laps > 1 ? .26 : .45), detour: r.detour * .9, ask: 0, dist: 0 };
     if (o.water && mi > 3) q.ask += r.stops.some(p => p.t === 0) ? 0 : .25;
     if (o.toilet) q.ask += r.stops.some(p => p.t === 1) ? 0 : .25;
-    const g = r.climb / mi; if (o.hills === 'flat') q.ask += g / 250; if (o.hills === 'hilly') q.ask -= Math.min(.35, g / 250);
+    const g = r.climb / mi; if (o.hills === 'flat') q.ask += g / 60; if (o.hills === 'hilly') q.ask -= Math.min(1.6, g / 60);
     if (D) { const m = (c.L - D) / MI; q.dist = Math.max(0, Math.abs(m) - .05) * (m < 0 ? 1.1 : .8); } // off the distance asked for: free within a twentieth of a mile, and short costs more than long
     r.parts = q; return q.ground + q.lights + q.cross + q.turns + q.repeat + q.detour + q.ask + q.dist;
   }
