@@ -1160,7 +1160,11 @@ const qual = r => r.score == null ? null : r.score - (r.parts ? r.parts.ask + r.
 const CON_MIN = 3;
 function conOf(r) {
   if (!r?.P || typeof G === 'undefined' || !G || r.score == null) return null; let c = null; try { c = crowd(routeNames(r).map(tKey), ll(...r.P[r.P.length >> 1])); } catch { return null; }
-  if (!c || c.crowd < CON_MIN || !c.up) return null; const base = tenOf(qual(r)); if (c.up > 0 ? base > 8 : base < 5) return null; // they already agree with the app
+  if (!c?.L) return null;
+  // lasting opinion only: nothing older than a year, and a complaint about mud or slipping is weather, which the rain check already covers
+  const today = Math.floor(Date.now() / 864e5), L = c.L.filter(z => today - z.day < 365 && !(z.up < 0 && saidMud(z) === 1)), avg = L.reduce((a, z) => a + z.up, 0) / (L.length || 1);
+  c = { crowd: L.length, up: avg > .33 ? 1 : avg < -.33 ? -1 : 0, why: c.why };
+  if (c.crowd < CON_MIN || !c.up) return null; const base = tenOf(qual(r)); if (c.up > 0 ? base > 8 : base < 5) return null; // they already agree with the app
   const w = (c.why || []).map(k => (typeof CWORD !== 'undefined' && CWORD[k] || '').toLowerCase()).filter(Boolean).slice(0, 2).join(', ');
   return { d: c.up, n: c.crowd, say: `${c.crowd} runners rated this ${c.up > 0 ? 'higher' : 'lower'}${w ? ': ' + w : ''}` };
 }
