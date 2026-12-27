@@ -95,7 +95,7 @@ function detail() {
   else {
     const k = r.wk, tg = tags(r);
     view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel) + wayTag(r)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel) + wayTag(r))}</h1><button class="alt rate1" data-w="rran">${ranOf(r) || routeSaid(r) && !routeSaid(r).crowd ? 'Rated' : 'Rate it'}</button><button class="txt" data-a="${placeFrom(r)}">Back</button></div>
-  <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${tenSay(r) ? ` · <b class="ten1">${tenSay(r)}</b>` : ''}${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
+  <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''}${addOn(r) ? ` <button class="txt addon" data-w="addon">Make it ${addOn(r).to}</button>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${tenSay(r) ? ` · <b class="ten1">${tenSay(r)}</b>` : ''}${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">On the map</button></div>` : ''}
   ${facts(r)}
   ${ranLine(r) || saidLine(routeSaid(r))}${G ? crowdLine(routeNames(r), ll(...r.P[Math.floor(r.P.length / 2)])) : ''}
@@ -125,10 +125,33 @@ view.addEventListener('click', e => {
 BI.phone = 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
 const howRun = () => LS.get('how', ''), following = () => meWatch != null;
 const howAsk = () => howRun() ? '' : `<div class="howq"><b>How will you follow your runs?</b><div class="seg"><button data-how="watch">${bi('watch')}On my watch</button><button data-how="phone">${bi('phone')}On this phone</button></div><p class="dim">Asked once. The other way stays as a small button beside it.</p></div>`;
-const mainBtns = () => { const ph = howRun() === 'phone', big = (a, ic, t) => `<button class="go" data-a="${a}">${t}</button>`, small = (a, ic, t, w) => `<button class="alt ico" data-a="${a}" aria-label="${t}" title="${t}">${bi(ic)}${w}</button>`, pt = following() ? 'Stop following' : 'Follow on phone';
+const mainBtns = () => { const ph = howRun() === 'phone', big = (a, ic, t) => `<button class="go" data-a="${a}">${t}</button>`, small = (a, ic, t, w) => undo.length ? '' : `<button class="alt ico" data-a="${a}" aria-label="${t}" title="${t}">${bi(ic)}${w}</button>`, pt = following() ? 'Stop following' : 'Follow on phone';
   return ph ? big('phone', 'phone', pt) + small('gpx', 'watch', 'Send to watch', 'Watch') : big('gpx', 'watch', 'Send to watch') + small('phone', 'phone', following() ? 'Stop following on this phone' : 'Follow on this phone', following() ? 'Stop' : 'Phone'); };
 view.addEventListener('click', e => {
   const h = e.target.closest('[data-how]'), b = e.target.closest('[data-a="phone"]'); if (!h && !b) return;
   if (h) LS.set('how', h.dataset.how); else if (following()) stopMe(); else { startMe(); $('#sheet').classList.add('min'); }
   const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y;
+});
+
+// ---- a route that comes up short of what was asked can be topped up: after the finish, carry on along its first streets and turn back.
+// Whole streets only, so it lands near the distance, not always on it. Offered only when that gets within a tenth of a mile.
+function addOn(r) {
+  if (!r || edit || r.wk || !r.want || byTime() || !r.E?.length) return null; const need = (r.want - r.miles) * MI; if (need < .15 * MI) return null;
+  if (r.addE === r.E) return r.add_; r.addE = r.E; r.add_ = null;
+  const E = r.E, n = E.length, f = G.edges.f, len = i => r.cum[r.at[i + 1]] - r.cum[r.at[i]], made = sum => ((r.miles * MI + 2 * sum) / MI).toFixed(1);
+  // best: double back along a car-free stretch of the route itself, as late in the run as one is found
+  for (const tol of [.04, .1]) for (let j = n; j > 1; j--) { let sum = 0, i = j; while (i > 0 && f[E[i - 1]] >> 12 & 1 && 2 * sum < need - tol * MI) sum += len(--i); if (i < j && Math.abs(need - 2 * sum) <= tol * MI) { const w = E.slice(i, j); return r.add_ = { E: [...E.slice(0, j), ...w.slice().reverse(), ...w, ...E.slice(j)], to: made(sum), out: sum, at: r.cum[r.at[j]] }; } }
+  // otherwise: after the finish, carry on along the first streets and turn back
+  const N = [r.s]; let v = r.s; for (const e of E) N.push(v = G.edges.a[e] === v ? G.edges.b[e] : G.edges.a[e]); if (v !== r.s) return null;
+  let best = null, sum = 0; for (let k = 1; k <= n >> 1; k++) { sum += len(k - 1); const off = Math.abs(need - 2 * sum); if (!best || off < best.off) best = { k, off, sum }; if (2 * sum > need + 200) break; }
+  if (!best || best.off > .1 * MI) return null; const pre = E.slice(0, best.k);
+  return r.add_ = { E: [...E, ...pre, ...pre.slice().reverse()], to: made(best.sum), out: best.sum };
+}
+view.addEventListener('click', async e => {
+  if (e.target.closest('button')?.dataset.w !== 'addon') return; const old = R(), a = addOn(old); if (!a) return;
+  tip('Adding to it…', '', null, true);
+  try { const r = await ask('describe', { E: a.E, s: old.s, o: prefs() }); if (!r) return tip('Couldn’t add to this one.');
+    // laps keep the score they were found with: the engine reads a reopened lap route as plain repeats
+    if (old.parts && r.parts && old.laps > 1) { const rep = old.parts.repeat + .03; r.score -= r.parts.repeat - rep; r.parts.repeat = rep; } undo.push(old); routes[sel] = take(r, old); routes[sel].want = old.want; routes[sel].nick = old.nick; render(); draw();
+    const was = tenSay(old), now = tenSay(routes[sel]); tip(`Now ${r.miles.toFixed(1)} mi${was !== now ? `, ${now} (was ${was})` : ''}. ${a.at != null ? `At mile ${(a.at / MI).toFixed(1)}, double back ${mi(a.out)}, then turn and carry on.` : `After the finish, carry on ${mi(a.out)} the way you started and turn back.`}`, 'Undo', () => { tip(''); routes[sel] = undo.pop(); render(); draw(); }, true); } catch { tip('Couldn’t add to this one.'); }
 });

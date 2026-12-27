@@ -12,10 +12,12 @@ function routeName(r) {
   const main = L[0]?.l > T * .22 ? L[0] : null, has = n => n === home || main && (main.n.includes(n) || n.includes(main.n)), clip = n => n.replace(/ State Park| County Park/, ' Park');
   if (!main) { const on = r.top[0], w = A[0]?.n; return r.ob ? `${on || w || 'Route'} out and back` : far !== home ? `${home} to ${far} loop` : on ? `${far} loop by ${on}` : `${far} loop`; }
   if (main.l > T * .7) return `${clip(main.n)} ${r.ob ? 'out and back' : 'loop'}`;
-  const two = L.find(a => a !== main && a.l > T * .18), also = two ? two.n : A.find(a => a.k === 'town' && a.n === far && a.l > T * .08 && !has(a.n))?.n || A.find(a => a.k === 'town' && a.l > T * .15 && !has(a.n))?.n;
+  const two = L.find(a => a !== main && a.l > T * .12), also = two ? two.n : A.find(a => a.k === 'town' && a.n === far && a.l > T * .08 && !has(a.n))?.n || A.find(a => a.k === 'town' && a.l > T * .12 && !has(a.n))?.n;
   // the title has room for one line, so the second place goes first, then the shape
-  const one = clip(main.n), both = also && `${one} and ${clip(also)}`, fits = n => n && n.length <= 36; if (!r.ob) return fits(both) ? both : `${one} loop`;
-  return fits(both && both + ', out and back') ? both + ', out and back' : `${one} out and back`;
+  const one = clip(main.n), both = also && `${one} and ${clip(also)}`, fits = n => n && n.length <= 36;
+  // a name must not claim the whole run for a park or trail that holds little more than half of it
+  const rest = A.reduce((t, a) => t + (a.k === 'town' ? a.l : 0), 0) > T * .3 && `${one} and streets`; if (!r.ob) return fits(both) ? both : rest || `${one} loop`;
+  return fits(both && both + ', out and back') ? both + ', out and back' : both && both.length <= 40 ? both : rest || `${one} out and back`;
 }
 const ownName = r => finLabel(r) || r.lapName || r.trailOf || PICK[r.pick] && PICK[r.pick].n + (PICK[r.pick].kind === 'laps' && r.laps > 1 ? `, ${r.laps} laps` : ''), nameOf = r => ownName(r) || (r.nick ||= routeName(r));
 // Two routes with one name: say which street or trail only this one uses, or else which way it heads.
