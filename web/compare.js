@@ -53,9 +53,14 @@ const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street',
 // ---- the score describes the place and nothing else: the ground underfoot, the cars beside you, and what stops you. It is the same on every
 // screen and every visit. What was asked for, the shape of the run, darkness and mud move the order of the list, not this.
 // Points lost, each with its reason. Paved path and firm gravel lose nothing.
+function foot2(r) {
+  if (typeof footOf !== 'function' || typeof G === 'undefined' || !G || !r.E) return []; let N = []; try { N = pathsOf(r).names; } catch { return []; } if (!N.length) return [];
+  const mid = ll(...r.P[r.P.length >> 1]), sh = Math.min(1, pathsOf(r).share) / N.length; return N.flatMap(n => (footOf(n, ...mid) || []).map(([pts, w]) => [pts * sh, `${w} on ${n}`]));
+}
 function placeParts(r) {
   if (!r?.under || !r.P) return null; const T = (r.cum ||= cumul(r.P)).at(-1) || 1, sh = i => und(r, i) / T, f = xFacts(r), calm = (r.quiet > .8 ? .8 : 1) * (1 + (r.busy || 0) * 1.5), m = l => (l * T / 1609.34).toFixed(1) + ' mi';
   return [[sh(4) * 7 * calm, `${m(sh(4))} in the street`], [sh(5) * 4.5 * calm, `${m(sh(5))} of street with no sidewalk data`], [sh(1) * 3 * calm, `${m(sh(1))} on sidewalk beside traffic`], [sh(3) * 1, `${m(sh(3))} of dirt or rough ground`], [sh(6) * 1, `${m(sh(6))} of path with no surface data`], [(r.loud || 0) * 2, 'noise from a highway'], [(g => g >= 320 ? 6 : g >= 200 ? 4 : g >= 120 ? 2 : 0)(r.climb / r.miles), 'steep climbing, expect to walk parts'],
+    ...foot2(r),
     [Math.min(5, f.lightTimes / r.miles * 1.5), f.lightTimes === 1 ? '1 stop at a traffic light' : `${f.lightTimes} stops at traffic lights`], [Math.min(5, f.busyTimes / r.miles * 3), f.busyTimes === 1 ? '1 busy crossing with no light' : `${f.busyTimes} busy crossings with no light`]].filter(z => z[0] > 0).sort((x, y) => y[0] - x[0]);
 }
 const qual = r => { if (r.placeE === r.E && r.placeQ != null) return r.placeQ; const P = placeParts(r); if (!P) return null; r.placeE = r.E; return r.placeQ = Math.min(9, P.reduce((a, z) => a + z[0], 0)); }, tenOf = q => Math.max(1, Math.min(10, Math.round(10 - q)));
