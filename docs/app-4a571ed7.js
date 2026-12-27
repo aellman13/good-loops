@@ -636,7 +636,7 @@ if (LS.get('style', '')) setTimeout(() => setStyle(LS.get('style', ''), true), 1
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
 const LOTS = [{"trail": "Sunapee-Ragged-Kearsarge Greenway", "n": "Route 114 trailhead", "at": [43.47705, -72.0424], "info": "on the east side of Route 114, per the trail’s guide", "src": "https://www.srkg.org/wp-content/uploads/2025/08/Trail05GuideMap.pdf"}, {"no": 1, "n": "Webster Pass", "at": [43.4755, -72.0392], "info": "The trail group has asked people not to park on this road.", "src": "https://www.srkg.com/trail-closing-notice/"}]; // lots and no-parking roads looked up by hand, from parking.json
-const MV = 8; // raise when new maps hold more than old ones; unused old maps are then made again
+const MV = 9; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -667,11 +667,11 @@ function makeMap(la, lo, name, least = 0, more = false) {
   const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, Math.min(FIN_MAX, finNeed(c)), ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">${more ? 'A run this long reaches past the map on this phone, so the app is collecting a wider area. Usually about a minute.' : 'First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.'}</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
-    const w = new Worker('builder-85b1d561.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
+    const w = new Worker('builder-70c277d5.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
-      const id = 'm' + uid(), e = { id, n: m.r.map.town || name, at: c, half, v: MV, cars: m.r.map.cars, t: Date.now(), d: m.r.map.date }; have[id] = [m.r.graph, m.r.map];
+      const id = 'm' + uid(), e = { id, n: m.r.map.town || name, at: c, half, v: MV, sv: m.r.map.sv, cars: m.r.map.cars, t: Date.now(), d: m.r.map.date }; have[id] = [m.r.graph, m.r.map];
       try { await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(m.r))); maps.push(e); LS.set('maps', maps); navigator.storage?.persist?.(); } catch { e.temp = 1; }
       addReg(e); if (e.temp) tip('This phone is out of space, so the map won’t be kept.');
       const spare = maps.filter(z => z.id !== id && z.id !== S.region && !usedMap(z.id)).sort((a, b) => (a.v || 1) - (b.v || 1) || a.t - b.t); while (spare.length && (maps.length > 8 || spare.some(z => (z.v || 1) < MV))) await dropMap(spare.shift().id);
@@ -680,6 +680,16 @@ function makeMap(la, lo, name, least = 0, more = false) {
     w.postMessage({ center: c, half, known: LOTS });
   });
 }
+// A map made by an older version, or without the official trail surveys, is made again in the background, once each time the app opens. It keeps its id and its corners, so places, blocked areas
+// and avoided stretches still fit; saved routes check their line and trace it again if the streets changed (fitRoute). The new map is used from the next opening: the engine already holds this one.
+const freshened = new Set();
+function freshen(id) {
+  const m = maps.find(z => z.id === id); if (!m || m.temp || freshened.has(id) || !navigator.onLine || ((m.v || 1) >= MV && !m.sv)) return; freshened.add(id);
+  const w = new Worker('builder-70c277d5.js'), end = () => { clearTimeout(t); w.terminate(); }, t = setTimeout(end, 300000); w.onerror = end;
+  w.onmessage = async ({ data: q }) => { if (q.p != null) return; end(); if (q.err || !maps.some(z => z.id === id)) return; try { await lineAll(); await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(q.r))); maps = maps.map(z => z.id === id ? { ...z, v: MV, sv: q.r.map.sv, cars: q.r.map.cars, d: q.r.map.date } : z); LS.set('maps', maps); } catch {} };
+  w.postMessage({ center: m.at, half: m.half, known: LOTS });
+}
+{ const base = load; load = async function (id) { await base(id); if (REG[id]?.dyn) setTimeout(() => freshen(id), 8000); }; }
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
 async function arrive(la, lo, name, auto, more) { // put the start here, fetching a map if there isn't one
@@ -1074,7 +1084,7 @@ function setFin(x, y, n) { const [la, lo] = ll(x, y); S.fspot = { la, lo, n: n |
 async function ridesHere() {
   if (M.stations) return M.stations; if (RIDES[S.region]) return M.stations = RIDES[S.region]; const id = S.region, m = M, kept = LS.get('rides', {}); if (kept[id]) return m.stations = kept[id];
   const g = maps.find(z => z.id === id), [la, lo] = g ? g.at : ll(...S.start), d = (g?.half || 6000) / 111132, e = d / Math.cos(la * Math.PI / 180);
-  const L = await new Promise((ok, no) => { const w = new Worker('builder-85b1d561.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), 45000); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: q }) => end(() => q.err ? no(new Error(q.err)) : ok(q.r)); w.postMessage({ stations: [la - d, lo - e, la + d, lo + e] }); });
+  const L = await new Promise((ok, no) => { const w = new Worker('builder-70c277d5.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), 45000); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: q }) => end(() => q.err ? no(new Error(q.err)) : ok(q.r)); w.postMessage({ stations: [la - d, lo - e, la + d, lo + e] }); });
   for (const k of Object.keys(kept)) if (!REG[k]) delete kept[k]; kept[id] = L; LS.set('rides', kept); return m.stations = L;
 }
 async function finEnds() {
@@ -1335,7 +1345,7 @@ const trailKey = n => (n || '').toLowerCase().replace(/^the /, '').replace(/ \(.
 let far = { key: '', L: null, err: '' };
 function farFind() { // trails past the edge of this map
   const [la, lo] = ll(...S.start), c = [Math.round(la * 20) / 20, Math.round(lo * 20) / 20], key = c + '|' + S.mins; if (far.key === key && !far.err) return;
-  const f = far = { key, L: null, err: '' }, w = new Worker('builder-85b1d561.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
+  const f = far = { key, L: null, err: '' }, w = new Worker('builder-70c277d5.js'), done = () => { w.terminate(); if (far !== f || !(screen === 'far' || screen === 'results' && S.drive)) return; const y = $('#sheet').scrollTop; render(); $('#sheet').scrollTop = y; };
   w.onerror = () => { f.err = 'The search for farther trails broke.'; done(); }; w.onmessage = ({ data: m }) => { if (m.err) f.err = navigator.onLine ? 'The free map server is busy, so farther trails aren’t shown.' : 'Finding farther trails needs a signal.'; else { f.L = m.r; rainGet(f.L.map(t => [t.la, t.lo])).then(ok => ok && done()); if (S.start) crowdGet(...ll(...S.start)).then(ok => ok && done()); } done(); };
   w.postMessage({ center: c, wide: driveKm(S.mins) + 3 });
 }
@@ -1377,7 +1387,7 @@ async function mixLoops() {
 // Lots along the whole of one trail, not only the part on this map. Kept for the "Where to start" list.
 let along = { n: '', from: null, keys: new Set(), lots: [] };
 const findAlong = (t, la, lo) => new Promise(ok => {
-  const km = driveKm(S.mins) + 2, a = km / 111.1, o = a / Math.cos(la * Math.PI / 180), w = new Worker('builder-85b1d561.js'), end = r => { clearTimeout(tm); w.terminate(); ok(r); }, tm = setTimeout(() => end(null), 25000);
+  const km = driveKm(S.mins) + 2, a = km / 111.1, o = a / Math.cos(la * Math.PI / 180), w = new Worker('builder-70c277d5.js'), end = r => { clearTimeout(tm); w.terminate(); ok(r); }, tm = setTimeout(() => end(null), 25000);
   w.onerror = () => end(null); w.onmessage = ({ data: m }) => end(m.err ? null : m.r); w.postMessage({ along: t.n, center: [t.la, t.lo], box: [la - a, lo - o, la + a, lo + o], near: Math.max(1500, S.miles * MI / 2), known: LOTS });
 });
 const minsFrom = ([la, lo], a, b) => driveMin(Math.hypot(a - la, (b - lo) * Math.cos(la * Math.PI / 180)) * 111.1);
@@ -2100,7 +2110,7 @@ function recBox(r) {
 const SITES = [{"k": "poets walk", "at": [41.985, -73.94], "n": "Poets’ Walk Park", "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/poets-walk-park/", "s": ["grass", "packed gravel"], "wet": "muddy after rain", "note": "Small gravel for about the first half mile, then mowed grass. Hilly, and very slippery and muddy after rain. The sign at the park warns of steep, rough and muddy ground. Dogs on a leash. Opens at 8:30 a.m. and closes around sunset."}, {"k": "hudson river brickyard trail", "at": [41.95, -73.97], "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/hudson-river-brickyard-trail"}, {"k": "shaupeneak ridge", "at": [41.83, -74.03], "url": "https://www.scenichudson.org/explore-the-valley/scenic-hudson-parks/shaupeneak-ridge/"}, {"k": "esopus meadows preserve", "at": [41.87, -73.95], "url": "https://scenichudson.org/parks/esopusmeadows"}, {"k": "river to ridge trail", "at": [41.75, -74.11], "url": "https://scenichudson.org/explore-the-valley/outdoor-adventures/adventure/river-to-ridge-trail/"}, {"k": "kingston point rail trail", "at": [41.925, -73.98], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/city-kingston"}, {"k": "hudson valley rail trail", "at": [41.72, -73.99], "url": "https://empiretrail.ny.gov/poughkeepsie-albany/lloyd-new-paltz"}, {"k": "tappan zee bridge path", "at": [41.07, -73.89], "n": "Cuomo Bridge path", "url": "https://mariomcuomobridge.ny.gov/explore-bridge-path"}, {"k": "devils path", "at": [42.121, -74.086], "s": ["dirt"], "hard": 0.52}, {"k": "leonard park to marsh sanctuary trail", "at": [41.181, -73.71], "s": ["dirt"], "hard": 1}, {"k": "leanders way", "at": [41.247, -73.863], "s": ["unpaved"], "hard": 1}, {"k": "richards way", "at": [41.254, -73.852], "s": ["unpaved"], "hard": 1}, {"k": "mosholu pelham greenway", "at": [40.884, -73.887], "s": ["paved"], "hard": 0.13}, {"k": "pugsley creek greenway", "at": [40.812, -73.854], "s": ["paved"], "hard": 0.63}, {"k": "hutchinson river greenway", "at": [40.829, -73.841], "s": ["paved"], "hard": 0.07}, {"k": "prospect park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn", "at": [40.66, -73.97], "lap": 3.35, "lapn": "Park Drive"}, {"k": "central park", "at": [40.78, -73.97], "lap": 6.1, "lapn": "Park Drive"}, {"k": "ashokan rail trail", "rev": "https://www.traillink.com/trail/ashokan-rail-trail", "at": [41.98, -74.15], "whole": 1, "url": "https://www.ulstercountyny.gov/Our-County/Tourism-Recreation/Ashokan-Rail-Trail"}, {"k": "wallkill valley rail trail", "at": [41.83, -74.08], "whole": 1, "rev": "https://www.traillink.com/trail/wallkill-valley-rail-trail"}, {"k": "o&w connector", "at": [41.935, -74.045], "revn": "O&W Rail Trail", "rev": "https://www.traillink.com/trail/ow-rail-trail/"}, {"k": "o&w rail trail", "at": [41.9, -74.1], "rev": "https://www.traillink.com/trail/ow-rail-trail/"}, {"k": "west drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"}, {"k": "east drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"}, {"k": "center drive", "at": [40.66, -73.97], "revn": "Prospect Park", "rev": "https://www.google.com/maps/search/?api=1&query=Prospect+Park+Brooklyn"}, {"k": "rockland lake jogging and bike path", "at": [41.139, -73.922], "s": ["paved"], "url": "https://parks.ny.gov/visit/state-parks/rockland-lake-state-park"}, {"k": "sing sing kill greenway", "at": [41.162, -73.864], "s": ["paved"], "url": "https://www.inossining.com/parks/sing-sing-kill-greenway"}], TMINS = [15, 30, 45], TSORT = [['best', 'Best for running'], ['near', 'Nearest'], ['long', 'Longest'], ['flat', 'Flattest']], TLINE = '#1b7434';
 let tl = { key: '', c: null, km: 0, L: null, err: '', p: '' }, tMins = 30, tSort = 'best', tHikes = false, tIt = null, tPar = null, tShow = 20;
 const onTrails = () => screen === 'trails' || screen === 'trail';
-const trailWork = (m, ms = 60000, say) => new Promise((ok, no) => { const w = new Worker('builder-85b1d561.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), ms); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: d }) => d.p != null && !d.r ? say?.(d.p, d.t) : d.err ? end(() => no(new Error(d.err))) : end(() => ok(d.r)); w.postMessage(m); });
+const trailWork = (m, ms = 60000, say) => new Promise((ok, no) => { const w = new Worker('builder-70c277d5.js'), end = f => { clearTimeout(t); w.terminate(); f(); }, t = setTimeout(() => end(() => no(new Error('slow'))), ms); w.onerror = () => end(() => no(new Error('broke'))); w.onmessage = ({ data: d }) => d.p != null && !d.r ? say?.(d.p, d.t) : d.err ? end(() => no(new Error(d.err))) : end(() => ok(d.r)); w.postMessage(m); });
 const flatPts = l => { const o = []; for (let i = 0; i < l.length; i += 2) o.push([l[i], l[i + 1]]); return o; };
 const kmTo = (la, lo) => { const [a, b] = ll(...S.start); return Math.hypot(la - a, (lo - b) * Math.cos(a * Math.PI / 180)) * 111.1; };
 // ---- the search. The map server sees a rounded centre, never the exact start. What it finds stays on the phone for a month.

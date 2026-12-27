@@ -1,7 +1,7 @@
 // ---- website only: a map for any place, made on the phone the first time and kept for offline use
 const BUILT = { brooklyn: [40.565, -74.045, 40.742, -73.855], kingston: [41.7, -74.32, 42.1, -73.9], tarrytown: [40.99, -73.95, 41.17, -73.78] };
 const LOTS = __LOTS__; // lots and no-parking roads looked up by hand, from parking.json
-const MV = 8; // raise when new maps hold more than old ones; unused old maps are then made again
+const MV = 9; // raise when new maps hold more than old ones; unused old maps are then made again
 let maps = LS.get('maps', []), making = null, opening = true; S.auto ??= false;
 const mapKey = id => new URL('gl-map/' + id + '.json', location.href).href, mapBox = () => caches.open('gl-maps');
 function addReg(m) { REG[m.id] = { n: m.n, at: m.at, sn: m.n, river: '', mph: 26, go: 'I can drive', dyn: 1, half: m.half }; for (const c of ['blocks_' + m.id, 'avoid_' + m.id]) if (!COLS.includes(c)) { COLS.push(c); saved[c] = LS.get(c, {}); } }
@@ -36,7 +36,7 @@ function makeMap(la, lo, name, least = 0, more = false) {
     w.onerror = () => end(() => no(new Error('builder')));
     w.onmessage = async ({ data: m }) => {
       if (m.p != null) return showMaking(m.p, m.t); if (m.err) return end(() => no(new Error(m.err)));
-      const id = 'm' + uid(), e = { id, n: m.r.map.town || name, at: c, half, v: MV, cars: m.r.map.cars, t: Date.now(), d: m.r.map.date }; have[id] = [m.r.graph, m.r.map];
+      const id = 'm' + uid(), e = { id, n: m.r.map.town || name, at: c, half, v: MV, sv: m.r.map.sv, cars: m.r.map.cars, t: Date.now(), d: m.r.map.date }; have[id] = [m.r.graph, m.r.map];
       try { await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(m.r))); maps.push(e); LS.set('maps', maps); navigator.storage?.persist?.(); } catch { e.temp = 1; }
       addReg(e); if (e.temp) tip('This phone is out of space, so the map won’t be kept.');
       const spare = maps.filter(z => z.id !== id && z.id !== S.region && !usedMap(z.id)).sort((a, b) => (a.v || 1) - (b.v || 1) || a.t - b.t); while (spare.length && (maps.length > 8 || spare.some(z => (z.v || 1) < MV))) await dropMap(spare.shift().id);
@@ -45,6 +45,16 @@ function makeMap(la, lo, name, least = 0, more = false) {
     w.postMessage({ center: c, half, known: LOTS });
   });
 }
+// A map made by an older version, or without the official trail surveys, is made again in the background, once each time the app opens. It keeps its id and its corners, so places, blocked areas
+// and avoided stretches still fit; saved routes check their line and trace it again if the streets changed (fitRoute). The new map is used from the next opening: the engine already holds this one.
+const freshened = new Set();
+function freshen(id) {
+  const m = maps.find(z => z.id === id); if (!m || m.temp || freshened.has(id) || !navigator.onLine || ((m.v || 1) >= MV && !m.sv)) return; freshened.add(id);
+  const w = new Worker('builder.js'), end = () => { clearTimeout(t); w.terminate(); }, t = setTimeout(end, 300000); w.onerror = end;
+  w.onmessage = async ({ data: q }) => { if (q.p != null) return; end(); if (q.err || !maps.some(z => z.id === id)) return; try { await lineAll(); await (await mapBox()).put(mapKey(id), new Response(JSON.stringify(q.r))); maps = maps.map(z => z.id === id ? { ...z, v: MV, sv: q.r.map.sv, cars: q.r.map.cars, d: q.r.map.date } : z); LS.set('maps', maps); } catch {} };
+  w.postMessage({ center: m.at, half: m.half, known: LOTS });
+}
+{ const base = load; load = async function (id) { await base(id); if (REG[id]?.dyn) setTimeout(() => freshen(id), 8000); }; }
 const mapErr = e => ({ stopped: '', empty: 'There are no streets or paths to run on here.', hills: 'The hill data didn’t load. Try again in a minute.' })[e.message] ?? (navigator.onLine ? 'The free map server is busy. Try again in a minute.' : 'No signal, and this place isn’t saved on your phone yet.');
 let going = 0;
 async function arrive(la, lo, name, auto, more) { // put the start here, fetching a map if there isn't one
