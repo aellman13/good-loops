@@ -9,7 +9,7 @@ const adjMenu = on => { $('#adjm').hidden = !on; $('#adj').setAttribute('aria-ex
 function railH() { document.body.toggleAttribute('data-open', opening && screen === 'plan'); $('#rail').hidden = !(screen === 'plan' && !opening || screen === 'results' && !R()?.wk); adjMenu(false); keyShut(); }
 $('#adj').onclick = () => { layOpen(false); adjMenu($('#adjm').hidden); }; $('#adjm').addEventListener('click', () => adjMenu(false)); cv.addEventListener('pointerdown', () => adjMenu(false)); mapBtn.addEventListener('click', () => adjMenu(false));
 // ---- darkness. The first and last 20 minutes around the sun still have light. Skipped for a place in another time zone, where "now" isn't when you'd run.
-function darkness(m, at = new Date()) {
+function darkness(m, at = runAt()) {
   if (Math.abs(REG[S.region].at[1] * 4 + at.getTimezoneOffset()) > 150) return null; const { rise, set } = sun(at), end = new Date(+at + m * S.pace * 6e4), T = 12e5;
   if (isNaN(rise) || isNaN(set)) return null; return at < rise - T ? { until: rise, end } : at > +set + T ? { until: sun(new Date(+at + 864e5)).rise, end } : end > +set + T ? { from: set, end } : null;
 }
@@ -17,12 +17,12 @@ function darkness(m, at = new Date()) {
 let litOff = LS.get('litoff', 0), litSaid = ''; // kept on the phone, so switching lit streets off survives closing the app
 const autoLit = () => !S.night && Date.now() - litOff > 216e5 && darkness(S.miles), night = () => S.night || !!autoLit();
 const hm = d => clock(d).replace(/ [AP]M$/, '');
-function litNote() { const d = autoLit(); return d ? `${d.until ? `It’s dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
+function litNote() { const d = autoLit(); return d ? `${d.until ? S.when && S.when.m > 720 ? `It’ll be dark at ${hmOf(S.when.m)}` : `${S.when ? 'It’ll be' : 'It’s'} dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
 const litTag = () => { const d = autoLit(); return d ? `${d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`} · lit streets on` : ''; };
 function litFlip() { if (night()) { S.night = false; litOff = Date.now(); } else { S.night = true; litOff = 0; } LS.set('litoff', litOff); keep(); }
 view.addEventListener('click', e => { if (e.target.closest('[data-w=litoff]')) { litFlip(); plan(); } });
 // When a route is run: at its workout's own time if it has one, or now.
-const darkRun = r => { const w = r.wk?.w?.date, d = w && /T\d\d:/.test(w) && !/T00:00/.test(w) ? new Date(w) : new Date(); return darkness(r.miles, d); };
+const darkRun = r => { const w = r.wk?.w?.date, d = w && /T\d\d:/.test(w) && !/T00:00/.test(w) ? new Date(w) : runAt(); return darkness(r.miles, d); };
 const darkTag = r => { const d = darkRun(r); return d && (d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`); };
 // A trail that is only open in daylight, on a run that would be in the dark.
 const shutDark = r => { const g = r.trail > .3 && guide(r.trailName); return !!(g && /sunrise to sunset|dawn to dusk/.test(g.park) && darkRun(r)); };

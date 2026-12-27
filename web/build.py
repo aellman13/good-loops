@@ -205,7 +205,7 @@ patch('app.js', [
   # any place, not only the three built towns
   ("function setStart(x, y, n) { ", "function setStart(x, y, n) { opening = false; "),
   ("if (!REG[S.region]) S.region = 'brooklyn';", "if (!REG[S.region] && !/^m/.test(S.region)) S.region = 'brooklyn';"),
-  ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "<div class=\"grp\">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${workRow()}</div>"),
+  ("""<div class="seg" role="group" aria-label="Area">${Object.entries(REG).map(([k, r]) => `<button data-rg="${k}" aria-pressed="${k === S.region}">${r.n}</button>`).join('')}</div>""", "<div class=\"grp\">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${whenRow()}${workRow()}</div>"),
   ("if (d.rg) return d.rg !== S.region && load(d.rg);", "if (d.rg) { going++; opening = false; S.auto = false; keep(); return d.rg !== S.region ? load(d.rg) : render(); }"),
   ("have[id] ||= await Promise.all([r.g, r.m]", "have[id] ||= r.dyn ? await getMap(id) : await Promise.all([r.g, r.m]"),
   ("await ask('init', { graph: G, places: M.places, circuits: M.circuits }); }", "await ask('init', { graph: G, places: M.places, circuits: M.circuits }); } if (r.dyn && LS.get('style', null) === null && !styWant) setStyle('streets', true);"),

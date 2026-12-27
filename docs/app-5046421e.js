@@ -247,7 +247,7 @@ function plan() {
   const s = sun(), now = new Date(), nb = Object.keys(saved[rk('blocks')]).length, na = Object.keys(saved[rk('avoid')]).length + badCount(), tl = (M.trails || []).filter(t => t.starts.length && !(t.ft >= 220) && !(t.mi < 1.5)).map(t => ({ ...t, m: Math.min(...t.starts.map(z => mins(z))) })).filter(t => t.m <= S.mins).sort((a, b) => (b.ft < 35) - (a.ft < 35) || a.m - b.m).slice(0, 10);
   const on = (S.hills !== 'rolling') + night() + !!S.water + !!S.toilet + !!S.coffee + !S.trails;
   view.innerHTML = `<div class="row sp"><h1>Plan a run</h1><button class="txt" data-w="where" style="margin-inline-start:auto">${bi('tree')}Trails</button><button class="txt" data-a="saved">${bi('save')}Saved${Object.keys(saved.routes).length ? ' (' + Object.keys(saved.routes).length + ')' : ''}</button></div>
-  <div class="grp">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${workRow()}</div>
+  <div class="grp">${startRow()}${distRow()}${oneWay() ? '' : driveRow()}${finRow()}${whenRow()}${workRow()}</div>
   ${naming ? `<div class="row"><input class="in" id="pn" style="flex:1" placeholder="Name, like Home" aria-label="Name for this start"><button class="alt" data-a="place" style="flex:none">${bi('save')}Save</button></div>` : ''}
   
   
@@ -1149,7 +1149,7 @@ const LINES = [['#5b3fc4', '#a893ff'], ['#d97706', '#ffab40'], ['#c7168c', '#ff7
 const badge = (p, i) => { const on = i === sel, C = COL(); dot(p[0], p[1], on ? 12 : 11, on ? C.ink : C.bg, on ? C.bg : lineCol(i)); cx.fillStyle = on ? C.bg : C.ink; cx.font = '700 12px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(String(i + 1), sx(p[0]), sy(p[1]) + .5); };
 // "out and back" is left off a name unless two routes would then read the same. One you drive to and one on foot are told apart by wayTag.
 function shortName(r, i) { const cut = q => label(q, routes.indexOf(q)).replace(/(?<!\+),? out and back$/, ''), n = cut(r); return (routes.some(q => q !== r && !q.mins === !r.mins && cut(q) === n) ? label(r, i) : n) + wayTag(r); }
-const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${litSaid ? `<p class="top1"><span class="tag1">${litSaid}</span></p>` : ''}${hillSay() ? `<p class="top1 miss">${hillSay()}</p>` : ''}${litNone() ? `<p class="top1 miss">${litNone()}</p>` : ''}`; };
+const topLine = () => { const t = searched.replace(/^(On foot|Driving)\b.*$/, ''); return `${t ? `<p class="dim top1">${esc(t)}</p>` : ''}${S.when && runAt() && S.when || litSaid ? `<p class="top1">${S.when ? `<span class="tag1">For ${whenText().replace(/^T/, 't')}</span> ` : ''}${litSaid ? `<span class="tag1">${litSaid}</span>` : ''}</p>` : ''}${hillSay() ? `<p class="top1 miss">${hillSay()}</p>` : ''}${litNone() ? `<p class="top1 miss">${litNone()}</p>` : ''}`; };
 // One line saying what the bar colors mean, with only the colors that are on screen.
 const barKey = L => `<p class="bkey">${[['Path', 0], ['Sidewalk', 1], ['Street', 3], ['No sidewalk data', 2]].filter(([, i]) => L.some(r => i === 2 ? unk(r) : wayLen(r, i) > 25)).map(([n, i]) => `<span>${sq(i === 2 ? PALE : WAYS[i][1])}${n}</span>`).join('')}</p>`;
 // ---- one score for every place: a word and a number out of 10, from the same parts of the map everywhere.
@@ -2317,7 +2317,7 @@ const adjMenu = on => { $('#adjm').hidden = !on; $('#adj').setAttribute('aria-ex
 function railH() { document.body.toggleAttribute('data-open', opening && screen === 'plan'); $('#rail').hidden = !(screen === 'plan' && !opening || screen === 'results' && !R()?.wk); adjMenu(false); keyShut(); }
 $('#adj').onclick = () => { layOpen(false); adjMenu($('#adjm').hidden); }; $('#adjm').addEventListener('click', () => adjMenu(false)); cv.addEventListener('pointerdown', () => adjMenu(false)); mapBtn.addEventListener('click', () => adjMenu(false));
 // ---- darkness. The first and last 20 minutes around the sun still have light. Skipped for a place in another time zone, where "now" isn't when you'd run.
-function darkness(m, at = new Date()) {
+function darkness(m, at = runAt()) {
   if (Math.abs(REG[S.region].at[1] * 4 + at.getTimezoneOffset()) > 150) return null; const { rise, set } = sun(at), end = new Date(+at + m * S.pace * 6e4), T = 12e5;
   if (isNaN(rise) || isNaN(set)) return null; return at < rise - T ? { until: rise, end } : at > +set + T ? { until: sun(new Date(+at + 864e5)).rise, end } : end > +set + T ? { from: set, end } : null;
 }
@@ -2325,12 +2325,12 @@ function darkness(m, at = new Date()) {
 let litOff = LS.get('litoff', 0), litSaid = ''; // kept on the phone, so switching lit streets off survives closing the app
 const autoLit = () => !S.night && Date.now() - litOff > 216e5 && darkness(S.miles), night = () => S.night || !!autoLit();
 const hm = d => clock(d).replace(/ [AP]M$/, '');
-function litNote() { const d = autoLit(); return d ? `${d.until ? `It’s dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
+function litNote() { const d = autoLit(); return d ? `${d.until ? S.when && S.when.m > 720 ? `It’ll be dark at ${hmOf(S.when.m)}` : `${S.when ? 'It’ll be' : 'It’s'} dark until ${hm(d.until)}` : `Sunset is ${hm(d.from)}`}, so lit streets are on.` : ''; }
 const litTag = () => { const d = autoLit(); return d ? `${d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`} · lit streets on` : ''; };
 function litFlip() { if (night()) { S.night = false; litOff = Date.now(); } else { S.night = true; litOff = 0; } LS.set('litoff', litOff); keep(); }
 view.addEventListener('click', e => { if (e.target.closest('[data-w=litoff]')) { litFlip(); plan(); } });
 // When a route is run: at its workout's own time if it has one, or now.
-const darkRun = r => { const w = r.wk?.w?.date, d = w && /T\d\d:/.test(w) && !/T00:00/.test(w) ? new Date(w) : new Date(); return darkness(r.miles, d); };
+const darkRun = r => { const w = r.wk?.w?.date, d = w && /T\d\d:/.test(w) && !/T00:00/.test(w) ? new Date(w) : runAt(); return darkness(r.miles, d); };
 const darkTag = r => { const d = darkRun(r); return d && (d.until ? `Dark until ${hm(d.until)}` : `Sunset ${hm(d.from)}`); };
 // A trail that is only open in daylight, on a run that would be in the dark.
 const shutDark = r => { const g = r.trail > .3 && guide(r.trailName); return !!(g && /sunrise to sunset|dawn to dusk/.test(g.park) && darkRun(r)); };
@@ -2930,6 +2930,25 @@ function typeDist(num) {
   f.addEventListener('click', e => e.stopPropagation());
 }
 view.addEventListener('click', e => { const n = e.target.closest('.dist .num'); if (n && !e.target.closest('button')) { e.stopPropagation(); typeDist(n); } }, true);
+
+// ---- When the run is. Everything about light (lit streets, dark stretches, trails that close at sunset) follows this time, not the clock. A time that has passed falls back to now.
+const dayIso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function runAt() { const w = S.when; if (!w) return new Date(); const d = new Date(w.d + 'T00:00'); d.setMinutes(w.m); if (isNaN(d) || +d < Date.now() - 18e5) { S.when = null; keep(); return new Date(); } return d; }
+const hmOf = m => new Date(2000, 0, 1, 0, m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const whenText = () => { runAt(); const w = S.when; return w ? `${w.d === dayIso(0) ? 'Today' : 'Tomorrow'}, ${hmOf(w.m)}` : 'Now'; };
+function whenPick(day, m) { // day: -1 now, 0 today, 1 tomorrow
+  if (day < 0) S.when = null; else {
+    const now = new Date(), cur = now.getHours() * 60 + now.getMinutes(); m ??= S.when?.m ?? S.usual ?? 420;
+    if (!day && m <= cur) m = Math.min(1425, Math.ceil((cur + 30) / 30) * 30); S.when = { d: dayIso(day), m };
+  }
+  litOff = 0; LS.set('litoff', 0); keep();
+}
+function whenRow() {
+  runAt(); const w = S.when, open = rowOpen === 'when', day = !w ? -1 : w.d === dayIso(0) ? 0 : 1, t = w ? `${String(Math.floor(w.m / 60)).padStart(2, '0')}:${String(w.m % 60).padStart(2, '0')}` : '';
+  return `<div class="drv whn">${rowBtn('When', open ? '' : whenText(), 'when', `When you’ll run: ${whenText()}`)}${open ? `<div class="seg" role="group" aria-label="Which day">${[[-1, 'Now'], [0, 'Today'], [1, 'Tomorrow']].map(([k, n]) => `<button data-wd="${k}" aria-pressed="${k === day}">${n}</button>`).join('')}</div>${w ? `<label class="wht"><span>Start at</span><input type="time" id="wht" step="300" value="${t}" aria-label="Start time"></label>` : ''}` : ''}</div>`;
+}
+view.addEventListener('click', e => { const b = e.target.closest('[data-wd]'); if (!b) return; whenPick(+b.dataset.wd); if (+b.dataset.wd < 0) rowOpen = ''; msg = ''; plan(); });
+view.addEventListener('change', e => { if (e.target.id !== 'wht' || !S.when) return; const [h, m] = e.target.value.split(':').map(Number); if (isNaN(h) || isNaN(m)) return; S.usual = h * 60 + m; whenPick(S.when.d === dayIso(0) ? 0 : 1, S.usual); plan(); });
 // ---- website only: the few points worth a checkpoint on the watch. COROS reads <wpt> in a route file as checkpoints: it counts down to the next one
 // and buzzes on reaching it, sometimes as "check point 3" without the name, so the list is kept short, in running order, and each kind means "something to do here".
 // One checkpoint a place: a spot passed twice (out and back, laps) is sent once, since nobody has yet seen what the watch does with two on one spot.

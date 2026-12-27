@@ -103,3 +103,22 @@ function typeDist(num) {
   f.addEventListener('click', e => e.stopPropagation());
 }
 view.addEventListener('click', e => { const n = e.target.closest('.dist .num'); if (n && !e.target.closest('button')) { e.stopPropagation(); typeDist(n); } }, true);
+
+// ---- When the run is. Everything about light (lit streets, dark stretches, trails that close at sunset) follows this time, not the clock. A time that has passed falls back to now.
+const dayIso = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function runAt() { const w = S.when; if (!w) return new Date(); const d = new Date(w.d + 'T00:00'); d.setMinutes(w.m); if (isNaN(d) || +d < Date.now() - 18e5) { S.when = null; keep(); return new Date(); } return d; }
+const hmOf = m => new Date(2000, 0, 1, 0, m).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+const whenText = () => { runAt(); const w = S.when; return w ? `${w.d === dayIso(0) ? 'Today' : 'Tomorrow'}, ${hmOf(w.m)}` : 'Now'; };
+function whenPick(day, m) { // day: -1 now, 0 today, 1 tomorrow
+  if (day < 0) S.when = null; else {
+    const now = new Date(), cur = now.getHours() * 60 + now.getMinutes(); m ??= S.when?.m ?? S.usual ?? 420;
+    if (!day && m <= cur) m = Math.min(1425, Math.ceil((cur + 30) / 30) * 30); S.when = { d: dayIso(day), m };
+  }
+  litOff = 0; LS.set('litoff', 0); keep();
+}
+function whenRow() {
+  runAt(); const w = S.when, open = rowOpen === 'when', day = !w ? -1 : w.d === dayIso(0) ? 0 : 1, t = w ? `${String(Math.floor(w.m / 60)).padStart(2, '0')}:${String(w.m % 60).padStart(2, '0')}` : '';
+  return `<div class="drv whn">${rowBtn('When', open ? '' : whenText(), 'when', `When you’ll run: ${whenText()}`)}${open ? `<div class="seg" role="group" aria-label="Which day">${[[-1, 'Now'], [0, 'Today'], [1, 'Tomorrow']].map(([k, n]) => `<button data-wd="${k}" aria-pressed="${k === day}">${n}</button>`).join('')}</div>${w ? `<label class="wht"><span>Start at</span><input type="time" id="wht" step="300" value="${t}" aria-label="Start time"></label>` : ''}` : ''}</div>`;
+}
+view.addEventListener('click', e => { const b = e.target.closest('[data-wd]'); if (!b) return; whenPick(+b.dataset.wd); if (+b.dataset.wd < 0) rowOpen = ''; msg = ''; plan(); });
+view.addEventListener('change', e => { if (e.target.id !== 'wht' || !S.when) return; const [h, m] = e.target.value.split(':').map(Number); if (isNaN(h) || isNaN(m)) return; S.usual = h * 60 + m; whenPick(S.when.d === dayIso(0) ? 0 : 1, S.usual); plan(); });
