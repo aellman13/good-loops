@@ -15,5 +15,6 @@
   {"k": "pugsley creek greenway", "at": [40.812, -73.854], "s": ["paved"], "hard": 0.63},
   {"k": "hutchinson river greenway", "at": [40.829, -73.841], "s": ["paved"], "hard": 0.07},
   { "k": "prospect park", "at": [40.66, -73.97], "lap": 3.35, "lapn": "Park Drive" },
-  { "k": "central park", "at": [40.78, -73.97], "lap": 6.1, "lapn": "Park Drive" }
+  { "k": "central park", "at": [40.78, -73.97], "lap": 6.1, "lapn": "Park Drive" },
+  { "k": "ashokan rail trail", "at": [41.98, -74.15], "whole": 1, "url": "https://www.ulstercountyny.gov/Our-County/Tourism-Recreation/Ashokan-Rail-Trail" }
 ]

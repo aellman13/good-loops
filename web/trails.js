@@ -22,7 +22,7 @@ async function trailsFind() {
   } catch { if (!old) { f.part = false; f.err = f.L ? 'The free map server is busy, so only the closest trails are here.' : navigator.onLine ? 'The free map server is busy, so the trails didn’t load.' : 'Finding trails needs a signal the first time.'; show(); } }
 }
 const siteKey = n => n.toLowerCase().replace(/^the /, '').replace(/ \(.*?\)/g, '').replace(/[-–]/g, ' ').replace(/[’']/g, '');
-function tidyTrail(o) { const q = SITES.find(z => z.k === siteKey(o.n) && Math.hypot(z.at[0] - o.la, z.at[1] - o.lo) < .25), t = { ...o, n: o.n.replace(/^The /, '') }; return q ? { ...t, ...(q.n ? { n: q.n, osm: o.n } : {}), url: q.url, note: q.note, ...(q.s ? { s: q.s } : {}), ...(q.wet ? { wet: q.wet } : {}), ...(q.hard != null ? { hard: q.hard } : {}), ...(q.lap ? { lap: q.lap, lapn: q.lapn } : {}) } : t; }
+function tidyTrail(o) { const q = SITES.find(z => z.k === siteKey(o.n) && Math.hypot(z.at[0] - o.la, z.at[1] - o.lo) < .25), t = { ...o, n: o.n.replace(/^The /, '') }; return q ? { ...t, ...(q.n ? { n: q.n, osm: o.n } : {}), url: q.url, note: q.note, ...(q.s ? { s: q.s } : {}), ...(q.wet ? { wet: q.wet } : {}), ...(q.hard != null ? { hard: q.hard } : {}), ...(q.lap ? { lap: q.lap, lapn: q.lapn } : {}), ...(q.whole ? { whole: 1 } : {}) } : t; }
 // How far a trail is: from the start to the closest point anywhere on it, not to one of its ends, so a long trail that passes your door counts as near.
 const trailKm = t => { const k = S.start[0] + ',' + S.start[1]; if (t.dkK !== k) { let m = kmTo(t.la, t.lo); for (const l of t.g) for (let i = 0; i < l.length; i += 2) { const d = kmTo(l[i], l[i + 1]); if (d < m) m = d; } t.dkK = k; t.dk = m; } return t.dk; };
 const trailMin = t => { const k = trailKm(t); return k < 1.2 ? 0 : driveMin(k); };
@@ -39,7 +39,7 @@ const RATES = [null, ['Poor', '#b5532a'], ['OK', '#e8a317'], ['Good', '#7ab648']
 // How far you can run on it without a break, in miles. Pieces whose ends are within 150 m count as joined: a road crossing or a break in the mapping
 // doesn't stop a run. A park whose running loop is a road (lap in trail-sites.json) can be lapped, so it counts as long as you like.
 function unbroken(t) {
-  if (t.un != null) return t.un; if (t.lap) return t.un = 99; const E = [], kx = Math.cos(t.g[0][0] * Math.PI / 180), par = [], len = [], find = a => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+  if (t.un != null) return t.un; if (t.lap) return t.un = 99; if (t.whole) return t.un = t.mi; /* `whole` in trail-sites.json: its keeper says it is one unbroken trail */ const E = [], kx = Math.cos(t.g[0][0] * Math.PI / 180), par = [], len = [], find = a => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
   t.g.forEach((l, i) => { par.push(i); len.push(geoCum(flatPts(l)).at(-1)); E.push([l[0], l[1], i], [l.at(-2), l.at(-1), i]); });
   for (let i = 0; i < E.length; i++) for (let j = i + 1; j < E.length; j++) { if (E[i][2] === E[j][2] || Math.hypot(E[i][0] - E[j][0], (E[i][1] - E[j][1]) * kx) * 111132 > 150) continue; const a = find(E[i][2]), b = find(E[j][2]); if (a !== b) { par[b] = a; len[a] += len[b]; } }
   return t.un = Math.round(Math.max(...t.g.map((_, i) => len[find(i)])) / 160.9344) / 10;
