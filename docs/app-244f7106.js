@@ -1217,6 +1217,14 @@ view.addEventListener('click', e => {
 // ---- "Compare side by side": the few rows runners compare routes on. The rest is on each route's own page.
 const SURF1 = ['Paved path', 'Sidewalk', 'Gravel', 'Dirt', 'Road', 'Street', 'Path'];
 const cmpRows = () => [['Score', r => tenSay(r) || '–'], ...(byTime() ? [['Run time', r => dur(r.miles * S.pace)]] : []), ['Miles', r => r.miles.toFixed(1) + (missOf(r) ? `<br><small class="miss">${missOf(r)}</small>` : '')], ['Climb', r => Math.round(r.climb) + ' ft'], ['Car-free path', r => miSay(wayLen(r, 0))], ['Mostly on', r => { const [i, l] = surfaces(r)[0] || [6, 0]; return `${SURF1[i]}, ${pc(l / r.cum.at(-1))}`; }], ['Traffic lights', lightCell], ['Busy crossings', busyCell], ...(routes.some(r => r.mins) ? [['Drive', r => r.mins ? r.mins + ' min' : 'On foot']] : [])];
+
+// ---- the list follows the score it shows: a route the runners moved a point is ranked as if the map had said so.
+function conOrder() {
+  if (screen !== 'results' || routes.length < 2 || routes.some(r => r.wk)) return; let moved2 = false;
+  for (const r of routes) { const d = conOf(r)?.d || 0, was = r.conAp || 0; if (d !== was && r.sc != null) { r.sc += (was - d) / 4.5; r.conAp = d; moved2 = true; } }
+  if (!moved2) return; const cur = routes[sel]; routes = routes.map((r, i) => [r, i]).sort((a, b) => (a[0].sc ?? 9) - (b[0].sc ?? 9) || a[1] - b[1]).map(z => z[0]); sel = Math.max(0, routes.indexOf(cur));
+}
+{ const base = render; render = function () { try { conOrder(); } catch {} return base.apply(this, arguments); }; }
 // ---- website only: names that say where a route goes and what shape it is, and never the same name twice in one list.
 // What the route runs through, longest first: parks, then named trails outside them, then neighborhoods.
 function areasOf(r) {
