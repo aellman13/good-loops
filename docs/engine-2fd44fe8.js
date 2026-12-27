@@ -125,18 +125,18 @@ class Engine {
       if (c.calm) for (const v of this.nodesOf(E, g)) this.calm.add(v); return { n: c.n, short: c.short, g, E, L: this.L(E) }; }).filter(Boolean);
     this.setPrefs(base); return this._cs;
   }
-  // Best there-and-back turnaround points at a given one-way distance, one per direction.
+  // Best there-and-back turnaround points at a given one-way distance, one per direction, and the best on each named trail.
   turnarounds(s, half, tol) {
-    const T = ++this.tick, { x, y, dist, pe, st, done, off, adj, a, b, w, len, sig } = this, pl = new Map([[s, 0]]), H = [[0, s]], best = new Array(16);
+    const T = ++this.tick, { x, y, dist, pe, st, done, off, adj, a, b, w, len, sig } = this, pl = new Map([[s, 0]]), H = [[0, s]], best = new Array(16), byTrail = {};
     const push = z => { let i = H.push(z) - 1; while (i) { const p = i - 1 >> 1; if (H[p][0] <= z[0]) break; H[i] = H[p]; i = p; } H[i] = z; };
     const pop = () => { const r = H[0], z = H.pop(); if (H.length) { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= H.length) break; if (c + 1 < H.length && H[c + 1][0] < H[c][0]) c++; if (H[c][0] >= z[0]) break; H[i] = H[c]; i = c; } H[i] = z; } return r; };
     dist[s] = 0; st[s] = T; pe[s] = -1;
     while (H.length) {
       const [d, u] = pop(); if (done[u] === T) continue; done[u] = T; const l = pl.get(u); if (l > half + tol) continue;
-      if (Math.abs(l - half) <= tol) { const k = Math.floor((Math.atan2(y[u] - y[s], x[u] - x[s]) / 2 / Math.PI + 1) * 16) % 16, q = d / l + Math.max(0, 2 * Math.abs(l - half) / MI - .05) * .9; if (!best[k] || q < best[k].q) best[k] = { q, u }; }
+      if (Math.abs(l - half) <= tol) { const k = Math.floor((Math.atan2(y[u] - y[s], x[u] - x[s]) / 2 / Math.PI + 1) * 16) % 16, q = d / l + Math.max(0, 2 * Math.abs(l - half) / MI - .05) * .9; if (!best[k] || q < best[k].q) best[k] = { q, u }; const e = pe[u], n = e >= 0 && this.f[e] >> 12 & 1 && this.names[this.nm[e]]; if (n && (!byTrail[n] || q < byTrail[n].q)) byTrail[n] = { q, u }; }
       for (let j = off[u]; j < off[u + 1]; j++) { const e = adj[j], v = a[e] === u ? b[e] : a[e]; if (done[v] === T) continue; const nd = d + w[e] * len[e] + (pe[u] >= 0 ? sig[u] * 14 : 0); if (nd < 1e9 && (st[v] !== T || nd < dist[v])) { dist[v] = nd; st[v] = T; pe[v] = e; pl.set(v, l + len[e]); push([nd, v]); } }
     }
-    return best.filter(Boolean).sort((p, q) => p.q - q.q).slice(0, 8).map(({ u }) => { const o = []; let v = u; while (pe[v] >= 0) { const e = pe[v]; o.push(e); v = a[e] === v ? b[e] : a[e]; } return o.reverse(); });
+    const top = best.filter(Boolean).sort((p, q) => p.q - q.q).slice(0, 8), more = Object.values(byTrail).filter(z => !top.some(t => t.u === z.u)).sort((p, q) => p.q - q.q).slice(0, 5); return [...top, ...more].map(({ u }) => { const o = []; let v = u; while (pe[v] >= 0) { const e = pe[v]; o.push(e); v = a[e] === v ? b[e] : a[e]; } return o.reverse(); });
   }
   trim(E, s, hold) { // drop there-and-back spurs unless they reach a place the runner asked for
     const o = []; let v = s; const at = [s];
@@ -210,6 +210,9 @@ class Engine {
     const good = this.spare(C.filter(c => c.R.fast < 100 && c.R.nosw < Math.max(700, c.L * .1) && c.score < C[0].score + .9)), risky = !good.length, bad = risky ? [] : C.filter(c => !good.includes(c) && !c.E.some(e => this.avoidSet.has(e))); if (!risky) C.splice(0, C.length, ...good); else C.length = Math.min(C.length, 1);
     const ov = (c, p) => { const s = new Set(c.E); let m = 0; for (const x of new Set(p.E)) if (s.has(x)) m += this.len[x]; return m / Math.min(c.L, p.L); };
     const pick = []; for (const lim of [.45, .6, .75, .9]) for (const c of C) { if (pick.length === 3) break; if (pick.includes(c) || (c.laps > 1 && !o.area && pick.filter(p => p.laps > 1).length > (c.cir ? 1 : 0)) || (c.ob && (pick.filter(p => p.ob).length > 1 || pick.some(p => p.ob && ov(c, p) > .3)))) continue; const s = new Set(c.E); if (pick.every(p => { let m = 0; for (const e of new Set(p.E)) if (s.has(e)) m += this.len[e]; return m / Math.min(c.L, p.L) < lim; })) pick.push(c); }
+    // The limits above allow two out-and-backs. One on a trail nobody has shown yet joins too when it scores at least as well as the last pick, so a rail trail across town isn't lost to a weaker street loop. Its distance miss doesn't count here: an out-and-back can only turn at a junction, and those can be half a mile apart.
+    const onTrail = c => c.R.trail >= .35 && c.R.trailName, floor = pick.length < 3 ? pick[0]?.score + .5 : Math.max(...pick.map(p => p.score)); if (!o.end && !o.area) for (const c of C) { if (pick.length > 4) break; if (c.ob && c.score - c.R.parts.dist <= floor && onTrail(c) && !pick.includes(c) && pick.every(p => onTrail(p) !== onTrail(c) && ov(c, p) < .5)) pick.push(c); }
+    pick.sort((p, q) => p.score - q.score);
     // what almost made it, and why it didn't
     const over = (c, p) => { const s = new Set(c.E); let m = 0; for (const e of new Set(p.E)) if (s.has(e)) m += this.len[e]; return m / Math.min(c.L, p.L); }, lost = [];
     if (pick.length) { const W = pick[0].R, per = z => (z.lights * 1.5 + z.crossings * .5) / z.miles, pc = v => Math.round(v * 100) + '%', say = (c, why) => ({ miles: c.R.miles, top: c.R.trail > .4 && c.R.trailName ? [c.R.trailName] : c.R.top, ob: c.R.ob, score: c.score, why, c, r: Object.assign(c.R, { laps: c.laps, score: c.score, lapName: c.lapName, want: o.miles }) });
