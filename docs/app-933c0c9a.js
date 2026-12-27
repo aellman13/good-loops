@@ -97,7 +97,7 @@ function line(P, w, c, a = 1, dash) { cx.globalAlpha = a; cx.strokeStyle = c; cx
 function dot(x, y, r, f, s, t) { cx.beginPath(); cx.arc(sx(x), sy(y), r, 0, 7); cx.fillStyle = f; cx.fill(); cx.lineWidth = 2.5; cx.strokeStyle = s; cx.stroke(); if (t) { cx.fillStyle = s; cx.font = '700 12px Barlow,sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(t, sx(x), sy(y) + .5); } }
 function paint() {
   raf = 0; if (!G) return; const C = COL(), T = () => cx.setTransform(scale * dpr, 0, 0, -scale * dpr, (vw / 2 - off[0] * scale) * dpr, (vh / 2 + off[1] * scale) * dpr), U = () => cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  const own = !web, photo = web === 'photo'; U(); if (own) { cx.fillStyle = C.water; cx.fillRect(0, 0, vw, vh); } else { cx.clearRect(0, 0, vw, vh); syncWeb(); } T(); cx.lineCap = cx.lineJoin = 'round';
+  const own = !web, photo = web === 'photo'; U(); if (own) { cx.fillStyle = REG[S.region].dyn ? C.closed : C.water; cx.fillRect(0, 0, vw, vh); } else { cx.clearRect(0, 0, vw, vh); syncWeb(); } T(); cx.lineCap = cx.lineJoin = 'round';
   const FR = M.nz ? 'nonzero' : 'evenodd'; if (own) { cx.fillStyle = C.land; cx.fill(base.land, FR); cx.fillStyle = C.closed; cx.fill(base.closed, FR); cx.fillStyle = C.park; cx.fill(base.parks, FR); }
   if (shade && own) { U(); cx.globalCompositeOperation = 'multiply'; cx.globalAlpha = dark() ? .55 : .8; cx.imageSmoothingQuality = 'high'; cx.drawImage(shade, sx(M.shade.x), sy(M.shade.y + M.shade.h), M.shade.w * scale, M.shade.h * scale); cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = 1; T(); }
   if (own) { cx.fillStyle = C.water; cx.fill(base.lakes, FR); cx.strokeStyle = C.stream; cx.lineWidth = Math.max(1, Math.min(5, scale * 30)) / scale; cx.stroke(base.streams); }
@@ -400,11 +400,11 @@ view.addEventListener('click', e => { if (e.target.closest('[data-dr]')) rowOpen
 // ---- website only: current location, following a route, map styles, photos
 const metres = m => m * 3.281 < 1000 ? Math.round(m * 3.281 / 10) * 10 + ' ft' : (m / MI).toFixed(1) + ' mi';
 const toXY = (la, lo) => [(lo - M.origin[0]) * M.origin[2], (la - M.origin[1]) * M.origin[3]];
-let me = null, meWatch = null, meFirst = false, lastD = null, offAt = 0, awake = null, track = false;
+let navR = null, me = null, meWatch = null, meFirst = false, lastD = null, offAt = 0, awake = null, track = false;
 const navEl = $('#nav'), navTx = $('#navt'), meBtn = $('#me'), mapBtn = $('#mapsel');
 async function keepAwake(on) { try { if (on && !awake && document.visibilityState === 'visible') { awake = await navigator.wakeLock?.request('screen') || null; awake?.addEventListener('release', () => { awake = null; }); } else if (!on) { await awake?.release(); awake = null; } } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meWatch != null) keepAwake(true); });
-function stopMe() { if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; me = null; lastD = null; navEl.hidden = true; meBtn.setAttribute('aria-pressed', false); keepAwake(false); draw(); }
+function stopMe() { navR = null; if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; me = null; lastD = null; navEl.hidden = true; meBtn.setAttribute('aria-pressed', false); keepAwake(false); draw(); }
 function startMe() {
   if (!navigator.geolocation) return tip('This browser can’t share your location.');
   meFirst = track = true; lastD = null; meBtn.setAttribute('aria-pressed', true); tip('Finding you…', '', null, true); keepAwake(true);
@@ -435,7 +435,8 @@ function progress(r, x, y) {
   return { h: best[0], d: best[1] };
 }
 function follow() {
-  const r = screen === 'detail' && !edit && R(); if (!me || meWatch == null || !r) { navEl.hidden = true; lastD = null; return; }
+  if (navR && (screen !== 'detail' || R() !== navR)) return stopMe(); // following ends when you leave the route it was started on
+  const r = screen === 'detail' && !edit && navR; if (!me || meWatch == null || !r) { navEl.hidden = true; lastD = null; return; }
   const [x, y] = toXY(me.la, me.lo), { h, d } = progress(r, x, y), T = r.cum.at(-1), slack = Math.max(40, Math.min(80, me.acc || 0));
   navEl.hidden = false;
   if (h > slack) { navTx.innerHTML = `<b class="w">${metres(h)} off the route</b><span>Head back to the colored line</span>`; if (Date.now() - offAt > 60000 && lastD != null) { offAt = Date.now(); navigator.vibrate?.([200, 100, 200]); } return; }
@@ -450,6 +451,7 @@ function drawMe() {
   if (me.h != null) { cx.save(); cx.translate(X, Y); cx.rotate(me.h * Math.PI / 180); cx.beginPath(); cx.moveTo(0, -19); cx.lineTo(7, -9); cx.lineTo(-7, -9); cx.closePath(); cx.fillStyle = blue; cx.fill(); cx.restore(); }
   cx.beginPath(); cx.arc(X, Y, 8, 0, 7); cx.fillStyle = blue; cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#fff'; cx.stroke();
 }
+$('#navx').onclick = stopMe; view.addEventListener('click', () => { if (navR) setTimeout(() => navR && follow(), 80); });
 meBtn.onclick = () => { if (!G) return; meWatch == null ? startMe() : me && Math.hypot(...toXY(me.la, me.lo).map((v, i) => v - off[i])) * scale > 60 ? (track = true, off = toXY(me.la, me.lo), draw()) : stopMe(); };
 // ---- map styles: the app's own map, live streets, or aerial photos. The app's own map also works offline.
 const STY = {
@@ -647,19 +649,22 @@ const reach = () => S.way === 'one' ? Math.min(7000, S.miles * MI * .85) : S.mil
 // Recommended routes near a start need the map to hold all of them: up to 6.5 km each way on foot, 9 km when driving.
 const roundAt = (la, lo) => [Math.round(la * 200) / 200, Math.round(lo * 200) / 200], span = (p, c) => { const k = 111132, kx = k * Math.cos(c[0] * Math.PI / 180); return Math.max(...p.pts.map(q => Math.max(Math.abs(q[0] - c[0]) * k, Math.abs(q[1] - c[1]) * kx))) + 300; };
 const picksBy = (la, lo) => { const c = roundAt(la, lo), max = S.drive ? 9000 : 6500; return PICKS.filter(p => Math.hypot((p.at[0] - la) * 111132, (p.at[1] - lo) * 111132 * Math.cos(la * Math.PI / 180)) < (S.drive ? 9000 : 5000) && span(p, c) <= max); };
-const fits = (m, la, lo) => { const k = 111132, x = Math.abs(lo - m.at[1]) * k * Math.cos(la * Math.PI / 180), y = Math.abs(la - m.at[0]) * k; return Math.max(x, y) + reach() * .8 <= m.half && picksBy(la, lo).every(p => span(p, m.at) <= m.half); };
+// A finish the runner picked has to be on the map too, however short the run asked for.
+const finNeed = c => S.way === 'one' && S.fk === 'spot' && S.fspot ? span({ pts: [[S.fspot.la, S.fspot.lo]] }, c) + 300 : 0, FIN_MAX = 9000;
+const fits = (m, la, lo) => { const k = 111132, x = Math.abs(lo - m.at[1]) * k * Math.cos(la * Math.PI / 180), y = Math.abs(la - m.at[0]) * k; return Math.max(x, y) + reach() * .8 <= m.half && finNeed(m.at) <= m.half && picksBy(la, lo).every(p => span(p, m.at) <= m.half); };
+function finOn(g = G, m = M) { const [LO, LA, KX, KY] = m.origin, x = (S.fspot.lo - LO) * KX, y = (S.fspot.la - LA) * KY, X = g.nodes.x, Y = g.nodes.y; for (let i = 0; i < X.length; i++) if (Math.hypot(X[i] / 2 - x, Y[i] / 2 - y) < 350) return true; return false; } // is the picked finish beside a street on this map
 function covers(g, m, la, lo) { // a hand-built town counts if its streets surround this spot, not just touch it
   const [LO, LA, KX, KY] = m.origin, x = (lo - LO) * KX, y = (la - LA) * KY, X = g.nodes.x, Y = g.nodes.y, pts = [[x, y, 250], ...Array.from({ length: 8 }, (_, i) => [x + 2200 * Math.cos(i * Math.PI / 4), y + 2200 * Math.sin(i * Math.PI / 4), 700])], hit = pts.map(() => 0);
   for (let i = 0; i < X.length; i++) for (let j = 0; j < pts.length; j++) if (!hit[j] && Math.hypot(X[i] / 2 - pts[j][0], Y[i] / 2 - pts[j][1]) < pts[j][2]) hit[j] = 1; return hit[0] && hit.reduce((a, b) => a + b) >= 6;
 }
 async function mapAt(la, lo) {
-  for (const [id, b] of Object.entries(BUILT)) if (la > b[0] && la < b[2] && lo > b[1] && lo < b[3]) try { const r = REG[id]; have[id] ||= await Promise.all([r.g, r.m].map(f => fetch(f).then(q => { if (!q.ok) throw 0; return q.json(); }))); if (covers(...have[id], la, lo)) return id; if (id !== S.region) delete have[id]; } catch {}
+  for (const [id, b] of Object.entries(BUILT)) if (la > b[0] && la < b[2] && lo > b[1] && lo < b[3]) try { const r = REG[id]; have[id] ||= await Promise.all([r.g, r.m].map(f => fetch(f).then(q => { if (!q.ok) throw 0; return q.json(); }))); if (covers(...have[id], la, lo) && (!finNeed([la, lo]) || finOn(...have[id]))) return id; if (id !== S.region) delete have[id]; } catch {}
   return maps.filter(m => fits(m, la, lo) && ((m.v || 1) >= MV || !navigator.onLine || usedMap(m.id))).sort((a, b) => b.t - a.t)[0]?.id;
 }
 const showMaking = (p, t) => { if (!making) return; const el = $('#mk'); if (el) { el.querySelector('.num').textContent = Math.round(p * 100) + '%'; el.querySelector('i b').style.width = p * 100 + '%'; el.querySelector('span').textContent = t; } };
 function makeMap(la, lo, name, least = 0, more = false) {
   // The map server only sees this area's rounded centre, never the exact spot.
-  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
+  const c = roundAt(la, lo), half = Math.ceil(Math.max(halfFor(), least, Math.min(FIN_MAX, finNeed(c)), ...picksBy(la, lo).map(p => span(p, c)))); $('#sheet').classList.remove('min'); tip('');
   view.innerHTML = `<h1>Mapping ${esc(name)}</h1><p class="dim">${more ? 'A run this long reaches past the map on this phone, so the app is collecting a wider area. Usually about a minute.' : 'First time here, so the app is collecting streets, sidewalks, trails and hills. Usually under a minute, longer for big cities. Then it’s saved on this phone.'}</p><div id="mk"><div class="mkbar"><i><b style="width:0"></b></i></div><p><b class="num">0%</b> <span>Downloading streets</span></p></div><button class="alt" data-w="stopmap" style="width:100%">Cancel</button>`; $('#sheet').scrollTop = 0;
   return new Promise((ok, no) => {
     const w = new Worker('builder-fc91d596.js'), end = f => { w.terminate(); making = null; f(); }; making?.stop(); making = { stop: () => end(() => no(new Error('stopped'))) }; placeSync();
@@ -721,13 +726,15 @@ function openView() {
 async function toSpot(id) { const p = saved.places[id]; going++; opening = false; S.auto = false; if (!REG[p.region]) { if (await arrive(p.la, p.lo, p.n)) store.put('places', id, { ...p, x: S.start[0], y: S.start[1], region: S.region }); return; } if (p.region !== S.region) await load(p.region); off = [p.x, p.y]; setStart(p.x, p.y, p.n); }
 // Growing the map when the run gets longer than the area fetched so far.
 async function enough() { const ok = await enoughMap(); if (ok && S.start) await Promise.all([rainSoon([ll(...S.start)]), crowdSoon(...ll(...S.start))]); return ok; } // the map, and whether the ground there is wet
+let widening = false; // the same start on a wider map: nothing about the run changes
 async function enoughMap() {
-  const m = maps.find(z => z.id === S.region); if (!REG[S.region].dyn) return true; const [la, lo] = ll(...S.start); if (m && fits(m, la, lo)) return true;
+  const m = maps.find(z => z.id === S.region), [la, lo] = ll(...S.start), built = !REG[S.region].dyn; if (finNeed(roundAt(la, lo)) > FIN_MAX) { tip(`That finish is ${(finNeed([la, lo]) / MI).toFixed(1)} mi from your start in a straight line, more than one map holds. Pick one within 5 miles.`, 'OK', () => tip(''), true); return false; }
+  if (built) { if (!finNeed([la, lo]) || finOn()) return true; } else if (m && fits(m, la, lo)) return true;
   const n = S.startName, au = S.auto, old = S.region, oldO = M.origin, keepInc = S.include.map(p => [...ll(p.x, p.y), p.n]), area = S.area?.map(p => ll(...p)), bl = Object.values(saved['blocks_' + old] || {}).map(r => r.map(p => ll(...p))), av = Object.values(saved['avoid_' + old] || {}).map(a => ({ ...a, pts: a.pts.map(p => ll(...p)) }));
-  if (!await arrive(la, lo, n, au, true) || S.region === old) return false;
+  widening = true; let went; try { went = await arrive(la, lo, n, au, true); } finally { widening = false; } if (!went || S.region === old) return false;
   S.include = keepInc.map(([a, b, t]) => { const [x, y] = toXY(a, b); return { x, y, n: t }; }); S.area = area ? area.map(p => toXY(...p)) : null; if (!BUILT[S.region]) { for (const r of bl) store.put('blocks', uid(), r.map(p => toXY(...p))); for (const a of av) store.put('avoid', uid(), { ...a, pts: a.pts.map(p => toXY(...p)) }); }
-  for (const [id, p] of Object.entries(saved.places)) if (p.region === old) { const k = oldO; if (k) { const q = toXY(p.y / k[3] + k[1], p.x / k[2] + k[0]); store.put('places', id, { ...p, x: q[0], y: q[1], region: S.region }); } }
-  keep(); if (!usedMap(old)) dropMap(old); return true;
+  if (!built) for (const [id, p] of Object.entries(saved.places)) if (p.region === old) { const k = oldO; if (k) { const q = toXY(p.y / k[3] + k[1], p.x / k[2] + k[0]); store.put('places', id, { ...p, x: q[0], y: q[1], region: S.region }); } }
+  keep(); if (!built && !usedMap(old)) dropMap(old); return true;
 }
 // Saved places and maps share one menu, so a long list never pushes the screen down. Near me always stays beside it.
 const placeTown = p => p.town || (p.region === S.region && M ? townIn(M, p.x, p.y, REG[p.region].n) : REG[p.region]?.n || '');
@@ -868,8 +875,8 @@ function detail() {
 const relief = r => Math.max(.4, Math.min(1, (Math.max(...r.prof) - Math.min(...r.prof)) / 250)).toFixed(2);
 function chart(r) {
   const el = $('#prof'); if (!el) return; const T = r.cum.at(-1), w = el.clientWidth || 340, H = el.clientHeight || 90, base = H - 20, lw = Math.min(...r.prof), top = Math.max(...r.prof), hi = lw + 250 * Math.max(relief(r), (top - lw) / 250), n = r.prof.length - 1, X = i => i / n * w, Y = z => base - 3 - (z - lw) / (hi - lw) * (base - 12);
-  const area = (a, b) => { const i0 = Math.floor(a / T * n), i1 = Math.min(n, Math.ceil(b / T * n)), xs = []; for (let i = i0; i <= i1; i++) xs.push(X(i).toFixed(1) + ',' + Y(r.prof[i]).toFixed(1)); return `M${X(i0).toFixed(1)},${base}L${xs.join('L')}L${X(i1).toFixed(1)},${base}Z`; }, text = (x, a, t) => `<text x="${x}" y="${H - 4}" text-anchor="${a}" font-size="13" fill="var(--dim)">${t}</text>`;
-  el.innerHTML = r.under.map(z => `<path d="${area(z[1], z[2])}" fill="${UNDER[z[0]][1]}"/>`).join('') + `<polyline points="${r.prof.map((z, i) => X(i).toFixed(1) + ',' + Y(z).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + r.xings.map(z => `<circle cx="${(z.d / T * w).toFixed(1)}" cy="${base - 8}" r="5" fill="#fff" stroke="${XC[z.risk]}" stroke-width="2.5"/>`).join('') + crowds(r).map(([a, b]) => `<rect x="${(a / T * w).toFixed(1)}" y="${base}" width="${((b - a) / T * w).toFixed(1)}" height="4" fill="${CROWD}"/>`).join('') + text(0, 'start', 'Start') + text(w / 2, 'middle', 'Mile ' + (r.miles / 2).toFixed(1)) + text(w, 'end', `${lw} to ${top} ft`);
+  const area = (a, b) => { const i0 = Math.floor(a / T * n), i1 = Math.min(n, Math.ceil(b / T * n)), xs = []; for (let i = i0; i <= i1; i++) xs.push(X(i).toFixed(1) + ',' + Y(r.prof[i]).toFixed(1)); return `M${X(i0).toFixed(1)},${base}L${xs.join('L')}L${X(i1).toFixed(1)},${base}Z`; }, ax = (y, v) => `<text x="4" y="${Math.max(11, y).toFixed(1)}" font-size="12" font-weight="700" fill="var(--ink)" stroke="var(--bg)" stroke-width="3" paint-order="stroke">${v} ft</text>`, text = (x, a, t) => `<text x="${x}" y="${H - 4}" text-anchor="${a}" font-size="13" fill="var(--dim)">${t}</text>`;
+  el.innerHTML = r.under.map(z => `<path d="${area(z[1], z[2])}" fill="${UNDER[z[0]][1]}"/>`).join('') + `<polyline points="${r.prof.map((z, i) => X(i).toFixed(1) + ',' + Y(z).toFixed(1)).join(' ')}" fill="none" stroke="var(--ink)" stroke-width="2"/>` + r.xings.map(z => `<circle cx="${(z.d / T * w).toFixed(1)}" cy="${base - 8}" r="5" fill="#fff" stroke="${XC[z.risk]}" stroke-width="2.5"/>`).join('') + crowds(r).map(([a, b]) => `<rect x="${(a / T * w).toFixed(1)}" y="${base}" width="${((b - a) / T * w).toFixed(1)}" height="4" fill="${CROWD}"/>`).join('') + `<line x1="0" x2="${w}" y1="${Y(top).toFixed(1)}" y2="${Y(top).toFixed(1)}" stroke="var(--dim)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>` + ax(Y(top) - 4, top) + ax(base - 5, lw) + text(0, 'start', 'Start') + text(w / 2, 'middle', 'Mile ' + (r.miles / 2).toFixed(1)) + text(w, 'end', 'Mile ' + r.miles.toFixed(1));
   runShow();
 }
 view.addEventListener('click', e => {
@@ -879,13 +886,13 @@ view.addEventListener('click', e => {
 
 // ---- the main button fits how you follow a run: on a watch or on this phone. Asked once; the other way stays beside it as a small button.
 BI.phone = 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM11 18h2';
-const howRun = () => LS.get('how', ''), following = () => meWatch != null;
+const howRun = () => LS.get('how', ''), following = () => meWatch != null && !!navR && navR === R();
 const howAsk = () => howRun() ? '' : `<div class="howq"><b>How will you follow your runs?</b><div class="seg"><button data-how="watch">${bi('watch')}On my watch</button><button data-how="phone">${bi('phone')}On this phone</button></div><p class="dim">Asked once. The other way stays as a small button beside it.</p></div>`;
 const mainBtns = () => { const ph = howRun() === 'phone', big = (a, ic, t) => `<button class="go" data-a="${a}">${t}</button>`, small = (a, ic, t, w) => undo.length ? '' : `<button class="alt ico" data-a="${a}" aria-label="${t}" title="${t}">${bi(ic)}${w}</button>`, pt = following() ? 'Stop following' : 'Follow on phone';
   return ph ? big('phone', 'phone', pt) + small('gpx', 'watch', 'Send to watch', 'Watch') : big('gpx', 'watch', 'Send to watch') + small('phone', 'phone', following() ? 'Stop following on this phone' : 'Follow on this phone', following() ? 'Stop' : 'Phone'); };
 view.addEventListener('click', e => {
   const h = e.target.closest('[data-how]'), b = e.target.closest('[data-a="phone"]'); if (!h && !b) return;
-  if (h) LS.set('how', h.dataset.how); else if (following()) stopMe(); else { startMe(); $('#sheet').classList.add('min'); }
+  if (h) LS.set('how', h.dataset.how); else if (following()) stopMe(); else { if (meWatch == null) startMe(); navR = R(); $('#sheet').classList.add('min'); follow(); }
   const y = sheetEl.scrollTop; render(); sheetEl.scrollTop = y;
 });
 
@@ -1389,7 +1396,7 @@ function tripView() {
   <label for="tq">Where you’re staying</label><div class="row"><input class="in" id="tq" style="flex:1" value="${esc(trip.at ? trip.at.n : trip.q)}" placeholder="Hotel, address or town"><button class="alt" data-w="tfind" style="flex:none">${bi('find')}Search</button></div>
   ${trip.hits ? `<ul class="list">${trip.hits.map((x, i) => `<li><button class="txt" data-w="tpick" data-i="${i}">${esc(x.full)}</button></li>`).join('') || '<li class="dim">Nothing found. Try adding the town.</li>'}</ul>` : ''}
   <label for="tn">Trip name</label><input class="in" id="tn" value="${esc(trip.n)}" placeholder="Like Chicago in May">
-  <label>Distances</label><div class="chips">${[3, 5, 8, 10, 13].map(m => `<button data-w="tmi" data-m="${m}" aria-pressed="${trip.mi.includes(m)}">${m} mi</button>`).join('')}</div>
+  <label>Distances to save routes for (pick any)</label><div class="chips">${[3, 5, 8, 10, 13].map(m => `<button data-w="tmi" data-m="${m}" aria-pressed="${trip.mi.includes(m)}">${m} mi</button>`).join('')}</div>
   <button class="go" data-w="tgo" ${trip.at && trip.mi.length ? '' : 'disabled'} style="margin-top:14px">Save this trip</button>`}`;
 }
 const tripKeep = () => { if ($('#tn')) trip.n = $('#tn').value.trim(); if ($('#tq') && !trip.at) trip.q = $('#tq').value.trim(); };
@@ -1926,7 +1933,7 @@ view.addEventListener('click', e => { const b = e.target.closest('[data-lk]'); i
   // Arriving somewhere picked from the list.
   function land(la, lo, n, sub) {
     hide(); q.value = ''; q.blur();
-    if (mode === 'place') { const [X, Y] = toXY(la, lo); if (Math.hypot(X - S.start[0], Y - S.start[1]) > reach() * 1.6) return tip('That’s too far for this run.'); return addPlace(X, Y, n); }
+    if (mode === 'place') { const [X, Y] = toXY(la, lo); const far = Math.hypot(X - S.start[0], Y - S.start[1]); if (finPick ? far > FIN_MAX - 800 : far > reach() * 1.6) return tip(finPick ? `That’s ${(far / MI).toFixed(1)} mi away in a straight line. Pick a finish within 5 miles.` : 'That’s too far for this run.'); return addPlace(X, Y, n); }
     keepRecent({ n, sub: sub || '', la, lo }); if (screen !== 'plan') go('plan'); arrive(la, lo, n);
   }
   const onMap = (n, x, y) => ({ k: 'pin', n, sub: townIn(M, x, y, REG[S.region].n), d: gap(...ll(x, y)), run() { const [la, lo] = ll(x, y); hide(); q.value = ''; q.blur(); if (mode === 'place') return addPlace(x, y, n); keepRecent({ n, sub: this.sub, la, lo }); going++; opening = false; S.auto = false; off = [x, y]; scale = Math.max(scale, .15); if (screen !== 'plan') go('plan'); setStart(x, y, n); } });
@@ -2187,7 +2194,7 @@ function trailChart(m) {
 }
 const host = u => { try { return new URL(u).hostname.replace(/^www\d?\./, ''); } catch { return ''; } }, webUrl = u => /^https?:\/\//i.test(u || '') ? u : u && /^[\w.-]+\.\w{2,}(\/|$)/.test(u) ? 'https://' + u : '';
 function trailView() {
-  const t = tIt; if (!t) { screen = 'trails'; trailsFind(); return trailsView(); } const m = trailMore(t), lot = trailLot(t), min = trailDrive(t), at = lot || [0, t.la, t.lo], g = guide(t.n), url = webUrl(t.url) || g?.u || '', run = m.run && m.run.run / MI, whole = run && run <= 20 && run >= 1 && !(t.park && t.mi > 10);
+  const t = tIt; if (!t) { screen = 'trails'; trailsFind(); return trailsView(); } const m = trailMore(t), lot = trailLot(t), min = trailDrive(t), at = lot || [0, t.la, t.lo], g = guide(t.n), url = [webUrl(t.url), g?.u || ''].find(u => u && !/^(google\.[a-z.]+|maps\.google\.[a-z.]+|goo\.gl|maps\.app\.goo\.gl|g\.co|g\.page)$/.test(host(u))) || '', run = m.run && m.run.run / MI, whole = run && run <= 20 && run >= 1 && !(t.park && t.mi > 10);
   const rules = [t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'Lit' : t.lit < .2 ? 'No lights' : 'Partly lit' : '', t.hard > .1 ? `${Math.round(t.hard * 100)}% rocky footing` : '', t.fee === 'yes' ? 'Fee' : t.fee === 'no' ? 'Free' : '', { yes: 'Dogs allowed', leashed: 'Dogs on leash', no: 'No dogs' }[t.dog], t.hours ? 'Hours: ' + t.hours : ''].filter(Boolean);
   const short1 = whole && S.miles > run * 1.3, times = short1 ? Math.round(S.miles / run) : 1, plan1 = !short1 ? `<button class="go" data-w="tplan">Plan ${S.miles} mi here</button>` : times > 1 && times < 5 ? `<button class="alt" data-w="twhole" data-n="${times}">${times === 2 ? 'Twice' : times + ' times'}, ${(run * times).toFixed(1)} mi</button>` : '', all = whole ? `<button class="${short1 ? 'go' : 'alt'}" data-w="twhole">Run it all, ${run.toFixed(1)} mi</button>` : ''; // a trail much shorter than the run you set leads with the whole trail, once or repeated to about your distance
   view.innerHTML = `<div class="rt"><div class="row sp"><h1${t.n.length > 20 ? ' class="long"' : ''}>${esc(t.n)}</h1><button class="alt rate1" data-w="tavoid" aria-pressed="${tAvoided(t)}">${tAvoided(t) ? 'Avoiding' : 'Avoid this'}</button><button class="bk" data-w="tback" aria-label="Back">${bi('back')}</button></div>
@@ -2513,7 +2520,7 @@ const kmApart = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] 
 { const base = setStart; setStart = function (x, y, n) {
     const lot = lotNext, back = !lot && S.driveBack; lotNext = false; if (back) { S.drive = true; S.mins = back; S.driveBack = null; }
     // a finish picked for one place can't be the finish of a run somewhere else
-    const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && kmApart(ll(x, y), [f.la, f.lo]) > S.miles * 1.609 * 1.1; if (far) S.way = 'loop';
+    const f = S.way === 'one' && S.fk === 'spot' && S.fspot, far = f && !widening && kmApart(ll(x, y), [f.la, f.lo]) > Math.max(S.miles * 1.609 * 1.1, (FIN_MAX - 800) / 1000); if (far) S.way = 'loop';
     base(x, y, n);
     const say = [lot && S.driveBack ? `No drive from here. “Drive up to ${S.driveBack} min” returns when you change the start.` : '', back ? `“Drive up to ${back} min” is back on.` : '', far ? `${f.n} is too far to finish at, so this run ends back at the start.` : ''].filter(Boolean).join(' ');
     if (say) setTimeout(() => tip(say, far ? 'Keep that finish' : '', far ? () => { S.way = 'one'; keep(); tip(''); render(); draw(); } : null, true), 0);
@@ -3155,7 +3162,7 @@ view.addEventListener('click', e => { const k = e.target.closest('button')?.data
 // ---- website only: keeping what's saved. It all lives in this browser's storage for the site, which Safari may clear when the site goes unused,
 // and which goes with the Home Screen icon if that is deleted. Two defences: ask the browser to protect the storage as soon as there is something
 // to lose (Safari tends to agree for a Home Screen app), and remind about a copy when there are new things no copy holds. Nothing leaves the phone.
-const keepN = () => COLS.reduce((n, c) => n + Object.keys(saved[c] || {}).length, 0), KEEP_NEW = 3, KEEP_GAP = 7 * 864e5;
+const keepN = () => ['routes', 'places'].reduce((n, c) => n + Object.keys(saved[c] || {}).length, 0), KEEP_NEW = 3, KEEP_GAP = 7 * 864e5;
 let kept = null; // true once the browser has agreed not to clear the storage
 async function keepAsk() { try { if (!keepN() || !navigator.storage?.persist) return; kept = await navigator.storage.persisted() || await navigator.storage.persist(); } catch {} }
 const keepDue = () => { const b = LS.get('bak', {}), n = keepN() - (b.n || 0); return n >= KEEP_NEW && Date.now() - (b.ask || 0) > KEEP_GAP ? n : 0; };
@@ -3166,10 +3173,11 @@ function keepSay() {
   const copy = !n ? '' : b.t ? ` Last copy: ${keepAgo(b.t)}${fresh ? `, ${fresh} new since` : ''}.` : ' No copy made yet.';
   return `Everything is saved on this phone only.${kept ? ` ${keepWho()} has agreed not to clear it.` : n ? ` ${keepWho()} can clear it if the app goes unused for weeks.` : ''}${n ? ' Deleting the app’s icon erases it.' : ''}${copy}`;
 }
-function keepNudge() { const n = keepDue(); if (!n) return; LS.set('bak', { ...LS.get('bak', {}), ask: Date.now() }); tip(`${n} saved thing${n > 1 ? 's' : ''} exist only on this phone.`, 'Save a copy', () => { tip(''); keepDone(); backup(); }, true); }
+function keepNudge() { const n = keepDue(); if (!n) return; LS.set('bak', { ...LS.get('bak', {}), ask: Date.now() }); const c = k => Object.keys(saved[k] || {}).length, w = (k, t) => c(k) ? [`${c(k)} ${t}${c(k) > 1 ? 's' : ''}`] : [], L = [...w('routes', 'route'), ...w('places', 'place')]; if (!L.length) return; keepUp = true; tip(`${L.join(' and ')} ${L.length > 1 || c('routes') + c('places') > 1 ? 'are' : 'is'} saved on this phone only${(LS.get('bak', {}).n || 0) ? `, ${n} since your last copy` : ''}.`, 'Save a copy', () => { keepUp = false; tip(''); keepDone(); backup(); }, true); }
+let keepUp = false; // the reminder belongs to the Saved screen: it goes when you leave
 const keepDone = () => LS.set('bak', { t: Date.now(), n: keepN(), ask: Date.now() }), keepWho = () => iPhone ? 'Safari' : 'The browser';
 { const put = store.put.bind(store); store.put = (c, id, v) => { const first = !keepN(); put(c, id, v); if (first || kept === null) keepAsk(); }; }
-view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'backup') keepDone(); if (d.a === 'saved' || d.w === 'settings' || d.w === 'backup') setTimeout(() => { if (d.a === 'saved') keepNudge(); const el = document.getElementById('keepsay'); if (el) el.textContent = keepSay(); }, 60); });
+view.addEventListener('click', e => { const d = e.target.closest('button')?.dataset; if (!d) return; if (keepUp && d.a !== 'saved') { keepUp = false; tip(''); } if (d.w === 'backup') keepDone(); if (d.a === 'saved' || d.w === 'settings' || d.w === 'backup') setTimeout(() => { if (d.a === 'saved') keepNudge(); const el = document.getElementById('keepsay'); if (el) el.textContent = keepSay(); }, 60); });
 keepAsk().then(() => { const el = document.getElementById('keepsay'); if (el) el.textContent = keepSay(); });
 // ---- start
 (async () => {

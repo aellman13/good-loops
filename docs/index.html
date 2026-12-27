@@ -66,7 +66,7 @@ html,body,button,a,label,summary,input,select{touch-action:manipulation}input[ty
 <div class="top"><div class="bar"><input id="q" type="search" placeholder="Start: any address or park" autocomplete="off" aria-label="Search for a start or a place"><button id="mapsel" aria-pressed="false" aria-label="Map layers and style"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5zM2 12.5l10 5 10-5M2 17l10 5 10-5"/></svg></button><button id="me" aria-pressed="false" aria-label="Show where I am"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 1v4M12 19v4M1 12h4M19 12h4"/></svg></button></div><ul id="hits" hidden></ul></div>
 <button id="keyb" hidden></button><div class="rail" id="rail" hidden><button id="adj" aria-expanded="false" aria-controls="adjm"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h8M17.5 8H20M4 16h2.5M12 16h8"/><circle cx="14.7" cy="8" r="2.7"/><circle cx="9.2" cy="16" r="2.7"/></svg>Avoid or include</button><div id="adjm" hidden><button data-mode="place" aria-pressed="false">Go through a place</button><button data-mode="area" aria-pressed="false">Stay inside an area</button><button data-mode="block" aria-pressed="false">Block an area</button></div></div>
 <div id="key" hidden></div>
-<div id="nav" hidden><div id="navt" role="status"></div></div>
+<div id="nav" hidden><div id="navt" role="status"></div><button id="navx">Stop</button></div>
 <div id="lay" role="dialog" aria-label="Map layers" hidden></div>
 <div id="xc" hidden></div>
 <div id="tip" role="status"><span>Loading streets and trails…</span><button hidden></button></div>
@@ -107,6 +107,7 @@ details{border-top:1px solid var(--line);padding:2px 0}summary{min-height:46px;d
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:start;padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:600;white-space:normal;min-width:6.5em;vertical-align:bottom}td.name{position:sticky;inset-inline-start:0;background:var(--bg);font-weight:600;white-space:normal;min-width:7em}
 @media(min-width:860px){#app{flex-direction:row-reverse}#sheet,#sheet.min{width:400px;max-height:none;height:100dvh;overflow-y:auto;padding-top:16px;box-shadow:2px 0 12px #0003}.grab{display:none}}
 /* ---- one look for every control: buttons, inputs, sliders, back arrows. Loaded last, so it wins. Change the look here, not next to each button. */
+#nav{display:flex;align-items:flex-start;gap:10px}#nav[hidden]{display:none}#navt{flex:1;min-width:0}#navx{flex:none;height:40px;padding:0 14px;border:0;border-radius:12px;background:var(--ink);color:var(--bg);font:700 15px/1 inherit;font-family:inherit}
 .tops{display:flex;gap:6px}
 /* the opening screen has one search box: the bar on the map shows once Where to? is tapped */
 [data-open] #q:not(:focus):placeholder-shown{opacity:0;pointer-events:none}
@@ -261,4 +262,4 @@ body.editing .top,body.editing #rail,body.editing #tip{display:none!important}
 .tyb .seg{margin:0 -14px;background:none;border-top:1px solid var(--rail);border-radius:0;padding:6px}
 </style>
 <div id="sv" role="dialog" aria-label="Street View" hidden></div><main id="sheet"><button class="grab" id="grab" aria-label="Expand or shrink panel"></button><div id="view"></div></main></div>
-<script src="shim-65543e66.js"></script><script src="app-dc114d36.js"></script></body></html>
+<script src="shim-65543e66.js"></script><script src="app-933c0c9a.js"></script></body></html>
