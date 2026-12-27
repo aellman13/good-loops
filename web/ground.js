@@ -53,7 +53,7 @@ const allOf = z => ({ ...(z.was || {}), ...(z.say || {}) }), whyOf = z => [...ne
 function whySay(z) { const a = Object.entries(z.say || {}).flatMap(([k, v]) => [v].flat().map(q => ROWSAY[k]?.[q] || q)), all = allOf(z); if (z.up < 0 && all.wet === 'muddy' && !z.say?.wet) a.unshift('muddy'); const w = [...a, ...(z.why || []).map(k => WHYNAME[k]?.toLowerCase())].filter(Boolean).join(', '); return w && cap(w); }
 const tKey = n => siteKey(n || '').trim(), tNear = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
 let saidV = '', saidL = [], tfbV = 0;
-function said() { // newest first: { up, why, t, ks: names it holds for, at: [lat, lon] }
+function said() { if (!FEEDBACK) return []; // newest first: { up, why, t, ks: names it holds for, at: [lat, lon] }
   const v = runsV + '|' + tfbV; if (saidV !== v) { saidV = v; saidL = [...runsAll().filter(([, q]) => q.ks?.length && q.pts?.length).map(([, q]) => ({ ...q, at: q.pts[0] })), ...Object.values(saved.tfb || {})].sort((a, b) => b.t - a.t); } return saidL;
 }
 // A name like "Blue Trail" is used in many parks, so it only counts close by.
@@ -101,7 +101,7 @@ const snowOf = r => { wetOf(r); return snowAt(...routeMid(r)); }, snowDeep = r =
 const snowSay = r => { const t = snowOf(r); return !t ? '' : snowDeep(r) ? `${t}${r.trail > .15 ? '. Paths and trails are probably not cleared' : ''}` : t; }, snowCost = r => snowDeep(r) ? .1 + .5 * (r.trail || 0) : snowOf(r) ? .12 : 0;
 const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetOf(r)}`; };
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
-function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid) + snowCost(r); }
+function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid) + snowCost(r) + (routeAvoided(r) ? .8 : 0); }
 
 // ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
 const guessWet = (w, soft, p) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : rain[rainCell(...p)] ? 'dry' : '';
@@ -170,4 +170,13 @@ view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(trailRec(tIt), null, trailGuess(tIt)); if (d.w === 'rran' && R()) return fbRoute(R());
   if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; shareIt(q, 1); render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; shareIt(q); render(); tip(''); }); }
 });
-const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
+const tfbList = () => { const L = Object.entries(FEEDBACK && saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
+
+// ---- "Avoid this" on a trail. The one piece of the runner's own word that is kept: a trail marked here goes to the end of the Trails list
+// and routes that use it rank lower and say so. Kept on this phone. A stretch of a route is avoided from the map (tap the line, Avoid this).
+let tAvoid = LS.get('tavoid', {});
+const tAvoidKey = t => tKey(t.osm || t.n || ''), tAvoided = t => !!tAvoid[tAvoidKey(t)], routeAvoided = r => typeof G !== 'undefined' && G && r?.E ? routeNames(r).find(n => tAvoid[tKey(n)]) || '' : '';
+view.addEventListener('click', e => {
+  if (e.target.closest('button')?.dataset.w !== 'tavoid' || !tIt) return; const k = tAvoidKey(tIt), on = !tAvoid[k]; if (on) tAvoid[k] = Date.now(); else delete tAvoid[k]; LS.set('tavoid', tAvoid); render();
+  tip(on ? 'Avoiding this trail. It goes last in Trails, and routes on it rank lower.' : 'No longer avoiding this trail.', 'Undo', () => { if (on) delete tAvoid[k]; else tAvoid[k] = Date.now(); LS.set('tavoid', tAvoid); tip(''); render(); });
+});

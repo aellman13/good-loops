@@ -102,7 +102,7 @@ async function workFind(w, track) {
   } catch { if (tok !== hintTok) return; busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
 }
 // Places rated after a workout of the same sort, newest first.
-const ratedPlaces = w => runsAll().filter(([, q]) => q.wkp?.length && (q.wk?.w?.kind === 'hill') === (w.kind === 'hill')).map(([, q]) => ({ up: q.up, P: q.wkp.map(p => toXY(...p)) })).slice(0, 40);
+const ratedPlaces = w => (FEEDBACK ? runsAll() : []).filter(([, q]) => q.wkp?.length && (q.wk?.w?.kind === 'hill') === (w.kind === 'hill')).map(([, q]) => ({ up: q.up, P: q.wkp.map(p => toXY(...p)) })).slice(0, 40);
 // The part of a run where the fast running was, as a few points to rate it by.
 const workPlace = r => { const k = r.wk; if (!k) return {}; const T = (r.cum ||= cumul(r.P)).at(-1), s = new Set(); for (let d = k.d0; d <= Math.min(k.d1, T); d += 45) s.add(ll(...at(r, d)).map(v => (Math.round(v * 2500) / 2500).toFixed(4)).join()); return { wkp: [...s].slice(0, 400).map(z => z.split(',').map(Number)), ...workSave(r) }; };
 const pcts = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1), evenly = k => { if (k.kind === 'track') return 'Even'; if (!k.gr?.length || k.w.n < 2) return '–'; const a = Math.min(...k.gr), b = Math.max(...k.gr); return b - a <= .3 ? 'Even' : `${pcts(a)} to ${pcts(b)}%`; };

@@ -850,7 +850,7 @@ function detail() {
   else if (inner) view.innerHTML = `<div class="row sp"><h1>${pop ? 'This stretch' : SECS[sec][0]}</h1><button class="bk" data-sec="" aria-label="Back">${bi('back')}</button></div>${pop ? popup() : SECS[sec][1](r, la, lo)}`;
   else {
     const k = r.wk, tg = tags(r);
-    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel) + wayTag(r)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel) + wayTag(r))}</h1><button class="alt rate1" data-w="rran">${ranOf(r) || routeSaid(r) && !routeSaid(r).crowd ? 'Rated' : 'Rate it'}</button><button class="bk" data-a="${placeFrom(r)}" aria-label="Back">${bi('back')}</button></div>
+    view.innerHTML = `<div class="rt"><div class="row sp"><h1${(r.name || label(r, sel) + wayTag(r)).length > 20 ? ' class="long"' : ''}>${esc(r.name || label(r, sel) + wayTag(r))}</h1><button class="bk" data-a="${placeFrom(r)}" aria-label="Back">${bi('back')}</button></div>
   <p class="dim sub">${r.miles.toFixed(1)} mi${missOf(r) ? ` <b class="miss">(${missOf(r)})</b>` : ''}${addOn(r) ? ` <button class="txt addon" data-w="addon">Make it ${addOn(r).to}</button>` : ''} ${shapeOf(r)}, ${byTime() ? `${dur(r.miles * S.pace)}, ` : ''}${Math.round(r.climb)} ft climb${tenSay(r) ? ` · <b class="ten1">${tenSay(r)}</b>` : ''}${recRow(r)}</p>${litSay(r) ? `<p class="litl">${litSay(r)}</p>` : ''}
   ${k ? `<div class="wks"><button data-sec="work"><b>${esc(k.w.name)}</b>${wbar(k.w, r)}</button><button class="alt" data-w="wmap">${bi('map')}On the map</button></div>` : ''}
   ${facts(r)}
@@ -1134,7 +1134,7 @@ const NOTES = [
 const middle = L => { const a = [...L].sort((x, y) => x - y), k = a.length >> 1; return a.length % 2 ? a[k] : (a[k - 1] + a[k]) / 2; };
 function watchFor(r) {
   const rv = ranTag(r), road = und(r, 4), X = busySay(r), w = crowdLen(r), known = r.trail > .3 && short(r.trailName)?.[3];
-  if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (snowOf(r)) return snowDeep(r) ? snowOf(r) : 'Icy patches likely'; if (mudSay(r)) return routeMud(r) > .5 * r.cum.at(-1) ? 'Likely muddy' : 'Muddy in places'; if (saidCost(routeSaid(r), wetOf(r)) > .1) return 'You didn’t like it'; if (road > 25) return mi(road) + ' in the street'; if (X) return cap(X);
+  if (routeAvoided(r)) return 'You avoid ' + routeAvoided(r); if (rv?.[2] === 'bad') return 'You didn’t like it'; if (shutDark(r)) return 'Closes at sunset'; if (snowOf(r)) return snowDeep(r) ? snowOf(r) : 'Icy patches likely'; if (mudSay(r)) return routeMud(r) > .5 * r.cum.at(-1) ? 'Likely muddy' : 'Muddy in places'; if (saidCost(routeSaid(r), wetOf(r)) > .1) return 'You didn’t like it'; if (road > 25) return mi(road) + ' in the street'; if (X) return cap(X);
   const low = lowWhy(r).replace('beside', 'by'); if (low) return low; if (w > 250) return `Crowds for ${mi(w)}`; if (known && known !== 'Crowds unknown') return BRIEF[known] || known;
   const far = NOTES.map(f => [(f.v(r) - middle(routes.map(f.v))) / f.t, f]).sort((a, b) => b[0] - a[0])[0]; return far[0] >= 1 ? far[1].say(r) : stopsPer(r) >= 4 ? `${Math.round(stopsPer(r))} stops a mile` : '';
 }
@@ -1523,7 +1523,7 @@ async function workFind(w, track) {
   } catch { if (tok !== hintTok) return; busy = false; icu.msg = 'Something broke while looking. Try again.'; go('work'); }
 }
 // Places rated after a workout of the same sort, newest first.
-const ratedPlaces = w => runsAll().filter(([, q]) => q.wkp?.length && (q.wk?.w?.kind === 'hill') === (w.kind === 'hill')).map(([, q]) => ({ up: q.up, P: q.wkp.map(p => toXY(...p)) })).slice(0, 40);
+const ratedPlaces = w => (FEEDBACK ? runsAll() : []).filter(([, q]) => q.wkp?.length && (q.wk?.w?.kind === 'hill') === (w.kind === 'hill')).map(([, q]) => ({ up: q.up, P: q.wkp.map(p => toXY(...p)) })).slice(0, 40);
 // The part of a run where the fast running was, as a few points to rate it by.
 const workPlace = r => { const k = r.wk; if (!k) return {}; const T = (r.cum ||= cumul(r.P)).at(-1), s = new Set(); for (let d = k.d0; d <= Math.min(k.d1, T); d += 45) s.add(ll(...at(r, d)).map(v => (Math.round(v * 2500) / 2500).toFixed(4)).join()); return { wkp: [...s].slice(0, 400).map(z => z.split(',').map(Number)), ...workSave(r) }; };
 const pcts = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n).toFixed(1), evenly = k => { if (k.kind === 'track') return 'Even'; if (!k.gr?.length || k.w.n < 2) return '–'; const a = Math.min(...k.gr), b = Math.max(...k.gr); return b - a <= .3 ? 'Even' : `${pcts(a)} to ${pcts(b)}%`; };
@@ -2073,7 +2073,7 @@ const trailScore = t => 25 * rateOf(t) + 40 * Math.sqrt(Math.min(1, t.mi / 5)) -
 const hilly = t => t.ft == null ? '' : t.ft < 25 ? 'flat' : t.ft < 60 ? 'rolling' : t.ft < 175 ? 'hilly' : 'steep';
 const groundOf = t => t.s?.length ? t.s.map(s => ({ 'packed gravel': 'gravel', unpaved: t.s.length > 1 ? 'unpaved' : 'unpaved, type unknown' }[s] || s)).join(' and ') : '';
 function trailLists() {
-  const by = { best: (a, b) => trailScore(b) - trailScore(a), near: (a, b) => trailKm(a) - trailKm(b), long: (a, b) => b.mi - a.mi, flat: (a, b) => (a.ft ?? 999) - (b.ft ?? 999) }[tSort], L = (tl.L || []).filter(t => trailMin(t) <= tMins).sort(by); return [L.filter(t => !isHike(t)), L.filter(isHike)];
+  const by = { best: (a, b) => trailScore(b) - trailScore(a), near: (a, b) => trailKm(a) - trailKm(b), long: (a, b) => b.mi - a.mi, flat: (a, b) => (a.ft ?? 999) - (b.ft ?? 999) }[tSort], L0 = (tl.L || []).filter(t => trailMin(t) <= tMins).sort(by), L = [...L0.filter(t => !tAvoided(t)), ...L0.filter(tAvoided)]; return [L.filter(t => !isHike(t)), L.filter(isHike)]; // trails you avoid go last
 }
 // ---- pictures: an aerial photo with the trail drawn on it, or a plain green card where there is no aerial photo (outside the US, or no signal)
 const AIR = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/', inUS = (la, lo) => la > 24.4 && la < 49.4 && lo > -124.9 && lo < -66.9 || la > 51 && la < 71.5 && lo < -129.9 || la > 18.8 && la < 22.3 && lo > -160.4 && lo < -154.7;
@@ -2107,7 +2107,7 @@ function cardProf(t) {
     const id = CSS.escape(trailId(t)), a = view.querySelector(`[data-tp="${id}"]`), b = view.querySelector(`[data-tc="${id}"]`); if (a) a.innerHTML = cardChart(h); if (b) b.textContent = cardClimb(t); const c = view.querySelector(`[data-tl="${id}"]`); if (c) c.innerHTML = cardLong(h); }, () => { h.ask = 0; });
 }
 const cardWhy = t => { const w = [...rateScore(t).why.slice(0, 2), shortNote(t)].filter(Boolean); return `${rateFor(t)[0].toUpperCase() + rateFor(t).slice(1)}${w.length ? `<em>${esc(w.join(', '))}</em>` : ''}`; };
-const cardRate = (t, n = rateOf(t)) => `<span class="rs" style="--c:${RATES[n][1]}" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span><b>${RATES[n][0]} ${rateTen(t)}/10</b>`;
+const cardRate = (t, n = rateOf(t)) => `<span class="rs" style="--c:${RATES[n][1]}" aria-hidden="true">${[1, 2, 3, 4].map(i => `<i${i <= n ? ' class="on"' : ''}></i>`).join('')}</span><b>${tAvoided(t) ? 'You avoid this' : `${RATES[n][0]} ${rateTen(t)}/10`}</b>`;
 const trailCardBig = (t, told) => { const m = trailMin(t), h = cardHills(t), id = esc(trailId(t)), n = rateOf(t), q = seen(t), g = groundOf(q), cell = (a, v, x = '') => `<span><i>${a}</i><b${x}>${v}</b></span>`, why = q.wet || '';
   return `<li><button class="tcard tc2" data-tt="${id}"><span class="tn"><b>${esc(t.n)}</b><span class="rate" data-tr="${id}">${cardRate(t)}</span></span><span class="tf" data-tw="${id}">${cardWhy(t)}</span>${h.T ? `<span class="tpc" data-tp="${id}">${h.prof ? cardChart(h) : ''}</span>${h.sub ? `<span class="tf tcap" data-tl="${id}">${cardLong(h)}</span>` : ''}` : ''}<span class="tfx">${cell(h.kind === 'park' ? (t.subs?.length > 1 ? t.subs.length + ' trails' : 'All trails') : h.kind === 'one' ? 'End to end' : h.kind === 'loop' ? 'Loop' : 'Length', `${t.mi}${t.plus ? '+' : ''} mi`)}${cell('Surface', esc(g ? g[0].toUpperCase() + g.slice(1) : 'Not recorded'))}${cell(h.T && !h.sub ? h.kind === 'one' ? 'Climb one way' : 'Climb' : 'Hills', cardClimb(t), ` data-tc="${id}"`)}${cell('Drive', trailDrive(t) ? trailDrive(t) + ' min' : 'Near you', ` data-td="${id}"`)}</span>${why ? `<span class="tf">${esc(why[0].toUpperCase() + why.slice(1))}</span>` : ''}${t.park && t.mi >= 3 && joined(t) < t.mi * .95 ? `<span class="tf tcap">${joined(t)} mi is the biggest connected set of trails</span>` : ''}${m ? `<span class="tf tcap" data-tk="${id}"${h.T ? '' : ` data-tp="${id}"`}>${cardLot(t)}</span>` : ''}${told ? '' : mudChip(t)}${saidShort(trailSaid(t))}</button></li>`; };
 function trailsView() {
@@ -2172,7 +2172,7 @@ function trailView() {
   const t = tIt; if (!t) { screen = 'trails'; trailsFind(); return trailsView(); } const m = trailMore(t), lot = trailLot(t), min = trailDrive(t), at = lot || [0, t.la, t.lo], g = guide(t.n), url = webUrl(t.url) || g?.u || '', run = m.run && m.run.run / MI, whole = run && run <= 20 && run >= 1 && !(t.park && t.mi > 10);
   const rules = [t.w ? `${t.w[0] === t.w[1] ? t.w[0] : t.w.join(' to ')} ft wide` : '', t.lit != null ? t.lit > .8 ? 'Lit' : t.lit < .2 ? 'No lights' : 'Partly lit' : '', t.hard > .1 ? `${Math.round(t.hard * 100)}% rocky footing` : '', t.fee === 'yes' ? 'Fee' : t.fee === 'no' ? 'Free' : '', { yes: 'Dogs allowed', leashed: 'Dogs on leash', no: 'No dogs' }[t.dog], t.hours ? 'Hours: ' + t.hours : ''].filter(Boolean);
   const short1 = whole && S.miles > run * 1.3, times = short1 ? Math.round(S.miles / run) : 1, plan1 = !short1 ? `<button class="go" data-w="tplan">Plan ${S.miles} mi here</button>` : times > 1 && times < 5 ? `<button class="alt" data-w="twhole" data-n="${times}">${times === 2 ? 'Twice' : times + ' times'}, ${(run * times).toFixed(1)} mi</button>` : '', all = whole ? `<button class="${short1 ? 'go' : 'alt'}" data-w="twhole">Run it all, ${run.toFixed(1)} mi</button>` : ''; // a trail much shorter than the run you set leads with the whole trail, once or repeated to about your distance
-  view.innerHTML = `<div class="rt"><div class="row sp"><h1${t.n.length > 20 ? ' class="long"' : ''}>${esc(t.n)}</h1><button class="alt rate1" data-w="tran">${saved.tfb?.[trailRec(t).id] ? 'Rated' : 'Rate it'}</button><button class="bk" data-w="tback" aria-label="Back">${bi('back')}</button></div>
+  view.innerHTML = `<div class="rt"><div class="row sp"><h1${t.n.length > 20 ? ' class="long"' : ''}>${esc(t.n)}</h1><button class="alt rate1" data-w="tavoid" aria-pressed="${tAvoided(t)}">${tAvoided(t) ? 'Avoiding' : 'Avoid this'}</button><button class="bk" data-w="tback" aria-label="Back">${bi('back')}</button></div>
   <p class="dim sub">${[t.park ? `${t.plus ? 'At least ' : ''}${t.mi} mi of trails` : t.plus ? `At least ${t.mi} mi, still looking farther out` : `Whole trail, ${t.mi} mi`, t.within ? 'in ' + esc(t.within) : ''].filter(Boolean).join(', ')}</p>${rateBar(t)}${scoreNote(t) ? `<p class="dim sub">${scoreNote(t)}</p>` : ''}${mudChip(t)}${saidLine(trailSaid(t))}${crowdLine([t.n, t.osm, t.within], [t.la, t.lo])}
   <div class="fx3"><a href="https://www.google.com/maps/dir/?api=1&destination=${at[1]},${at[2]}" target="_blank" rel="noopener"><span>${min ? `${min} min drive` : 'Near your start'}</span><b>Directions</b></a>${lot ? `<a href="https://www.google.com/maps/search/?api=1&query=${lot[1]},${lot[2]}" target="_blank" rel="noopener"><span>${lot[3] ? 'Parking likely' : 'Parking'}</span><b>${esc(lot[0])}</b></a>` : `<button data-w="tnolot"><span>Parking</span><b>${m.lots ? m.lotErr ? 'Didn’t load' : 'None on the map' : 'Looking…'}</b></button>`}<a href="${esc(url || trailMaps(t))}" target="_blank" rel="noopener"><span>${url ? 'Website' : 'Reviews, photos'}</span><b>${url ? esc(host(url)).replace(/\./g, '<wbr>.') : 'Google Maps'}</b></a></div>
   <div id="tpics" class="thumbs">${trailThumbs(t)}</div>
@@ -2521,6 +2521,7 @@ view.addEventListener('click', e => { if (stMoved && e.target.closest('.go')) mo
 { const base = render; render = function () { if (stMoved && (screen !== 'plan' || !S.start || S.start[0] !== stMoved.at[0] || S.start[1] !== stMoved.at[1])) movedOff(); return base.apply(this, arguments); }; }
 // ---- website only: "Ran it". A thumbs up or down, a note, and the parts to avoid. Kept on this phone like saved routes, never sent anywhere.
 // saved.runs: id -> { t, up: 1 or -1, note, name, miles, region, map, E, s, laps, fin, line, id, bad: [{ n, d, p: [[lat, lon], ...] }] }. Places are kept as lat and lon so they hold on any map.
+const FEEDBACK = false; // ratings are off (A, 2026-12-27): nothing asks for them or reads them; what was stored is left alone, and avoided stretches still count
 const LIKED = 'You liked this', NOPE = 'You didn’t like this', thumb = (up, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"${up > 0 ? '' : ' style="transform:scale(1,-1)"'}><path d="M7 11v9H3v-9zM7 11l4-8c1.7 0 2.7 1.2 2.4 2.8L12.8 9H19c1.3 0 2.2 1.2 1.9 2.4l-1.7 7c-.2 1-1 1.6-2 1.6H7"/></svg>`;
 const runDay = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 const thin5 = r => { const T = (r.cum ||= cumul(r.P)).at(-1), n = Math.max(2, Math.round(T / 40)); return Array.from({ length: n + 1 }, (_, i) => ll(...at(r, T * i / n)).map(v => Math.round(v * 1e5) / 1e5)); };
@@ -2533,6 +2534,7 @@ function shapes() {
   const L = runsAll().map(([id, q]) => { const P = (q.pts || []).map(p => toXY(...p)); if (!P.length || !G) return null; const c = cellsOf(P); return { id, q, c, near: spread(c), at: P[0] }; }).filter(Boolean); runShapes = { v: runsV, M, L }; return L;
 }
 function ranOf(r) {
+  if (!FEEDBACK) return null;
   if (r.ranV === runsV && r.ranE === r.E) return r.ran; r.ranV = runsV; r.ranE = r.E; r.ran = null; if (!runsAll().length) return null;
   const T = (r.cum ||= cumul(r.P)).at(-1), c = cellsOf(Array.from({ length: Math.ceil(T / 25) }, (_, i) => at(r, i * 25))), near = spread(c), part = (a, b) => a.filter(z => b.has(z)).length / Math.max(1, a.length);
   for (const z of shapes()) if (Math.abs(z.q.miles - r.miles) < Math.max(1, r.miles * .25) && part(c, z.near) > .85 && part(z.c, near) > .85) return r.ran = { id: z.id, ...z.q, close: !(Math.abs(z.q.miles - r.miles) < .15 && part(c, z.near) > .97 && part(z.c, near) > .97) }; return null; // the newest verdict wins
@@ -2571,6 +2573,7 @@ function ranMarks() { // avoided parts of the route on screen, in black with whi
 }
 // ---- liked routes come back when the start and distance fit. Drives count too when a drive is allowed.
 async function likedBack(o, lim) {
+  if (!FEEDBACK) return [];
   if (o.include?.length || o.area) return []; const dup = [], out = [];
   for (const z of shapes()) {
     const q = z.q; if (dup.some(s => z.c.filter(c => s.has(c)).length > z.c.length * .8)) continue; dup.push(z.near); if (q.up <= 0 || q.fin || q.wkp || Math.abs(q.miles - o.miles) > 1) continue; // an older thumbs up doesn't outvote a newer thumbs down
@@ -2588,7 +2591,7 @@ function mixRan(L) {
   for (const r of routes) { const q = ranOf(r); if (q && !r.ranked) { r.ranked = 1; r.sc += q.up > 0 ? -.09 : q.up && !mudOnly(q) ? .25 : 0; } if (!r.grounded) { r.grounded = 1; const c = groundCost(r); if (c) { r.sc += q && c > 0 && q.up < 0 ? Math.max(0, c - (r.ranked ? .25 : 0)) : c; r.ranked = 1; } } } if (routes.some(r => r.ranked)) routes.sort((a, b) => a.sc - b.sc); if (routes.length > 6) routes = routes.filter((r, i) => i < 6 || r.liked);
 }
 // ---- the Saved screen lists what was rated
-const ranList = () => { const L = runsAll(); return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
+const ranList = () => { const L = FEEDBACK ? runsAll() : []; return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
 async function openRun(q, id, then = '') {
   const was = R(); await openRoute({ ...q, note: '' }); const r = R(); if (!r || r === was || screen !== 'detail') return;
   Object.assign(r, { mins: q.mins, spot: q.spot, lapName: q.lapName, trailOf: q.trailOf }); if (saved.routes[q.id]) { r.id = q.id; r.note = saved.routes[q.id].note; } rating = { id, r }; if (then) sec = then; render(); draw();
@@ -2597,14 +2600,14 @@ async function openRun(q, id, then = '') {
 const askEl = document.createElement('div'); askEl.id = 'ranq'; askEl.hidden = true; askEl.setAttribute('role', 'dialog'); askEl.setAttribute('aria-label', 'How was your run?'); $('#app').append(askEl);
 const askRoute = r => ({ sent: Date.now(), name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, ks: runNames(r), tat: runSpot(r), mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), was: routeGuess(r), id: r.id });
 // Sending a route to the watch says you'll run it. Opening directions, in Google Maps or to a trail, only says you may, so it never replaces a route you sent.
-function askLater(q) { const had = LS.get('asked', null); if (q.weak && had && !had.weak && Date.now() - had.sent < 864e5) return; LS.set('asked', q); }
+function askLater(q) { if (!FEEDBACK) return; const had = LS.get('asked', null); if (q.weak && had && !had.weak && Date.now() - had.sent < 864e5) return; LS.set('asked', q); }
 view.addEventListener('click', e => {
   const r = screen === 'detail' && R(); if (r && e.target.closest('button')?.dataset.a === 'gpx') return askLater(askRoute(r)); if (!e.target.closest('a[href*="google.com/maps/dir"]')) return;
   if (r) askLater({ ...askRoute(r), weak: 1 }); else if (screen === 'trail' && tIt) { const { run, ...q } = trailRec(tIt); askLater({ sent: Date.now(), weak: 1, name: tIt.n, miles: Math.min(S.miles, run), drive: trailMin(tIt), tr: q, was: trailGuess(tIt), ks: q.ks }); }
 }, true);
 const askDue = () => { const q = LS.get('asked', null), age = q ? Date.now() - q.sent : 0; return q && age > (q.miles * S.pace * .8 + (q.drive || 0)) * 6e4 && age < 10 * 864e5 ? q : null; }; // not before the run could be over, and not for ever
 function askShow() {
-  if (fb) return; const q = askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[-1, 'Bad'], [0, 'OK'], [1, 'Great']].map(([u, t]) => `<button class="alt" data-rq="${u}">${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
+  if (fb) return; const q = FEEDBACK && askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[-1, 'Bad'], [0, 'OK'], [1, 'Great']].map(([u, t]) => `<button class="alt" data-rq="${u}">${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
 }
 askEl.onclick = async e => {
   const b = e.target.closest('button')?.dataset; if (b && (b.why || b.fu || b.fk)) return fbTap(b); const u = b?.rq, q = LS.get('asked', null); if (!u || !q) return; LS.set('asked', null); if (u === 'x') return askShow();
@@ -2676,7 +2679,7 @@ const allOf = z => ({ ...(z.was || {}), ...(z.say || {}) }), whyOf = z => [...ne
 function whySay(z) { const a = Object.entries(z.say || {}).flatMap(([k, v]) => [v].flat().map(q => ROWSAY[k]?.[q] || q)), all = allOf(z); if (z.up < 0 && all.wet === 'muddy' && !z.say?.wet) a.unshift('muddy'); const w = [...a, ...(z.why || []).map(k => WHYNAME[k]?.toLowerCase())].filter(Boolean).join(', '); return w && cap(w); }
 const tKey = n => siteKey(n || '').trim(), tNear = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * Math.cos(a[0] * Math.PI / 180)) * 111.1;
 let saidV = '', saidL = [], tfbV = 0;
-function said() { // newest first: { up, why, t, ks: names it holds for, at: [lat, lon] }
+function said() { if (!FEEDBACK) return []; // newest first: { up, why, t, ks: names it holds for, at: [lat, lon] }
   const v = runsV + '|' + tfbV; if (saidV !== v) { saidV = v; saidL = [...runsAll().filter(([, q]) => q.ks?.length && q.pts?.length).map(([, q]) => ({ ...q, at: q.pts[0] })), ...Object.values(saved.tfb || {})].sort((a, b) => b.t - a.t); } return saidL;
 }
 // A name like "Blue Trail" is used in many parks, so it only counts close by.
@@ -2724,7 +2727,7 @@ const snowOf = r => { wetOf(r); return snowAt(...routeMid(r)); }, snowDeep = r =
 const snowSay = r => { const t = snowOf(r); return !t ? '' : snowDeep(r) ? `${t}${r.trail > .15 ? '. Paths and trails are probably not cleared' : ''}` : t; }, snowCost = r => snowDeep(r) ? .1 + .5 * (r.trail || 0) : snowOf(r) ? .12 : 0;
 const mudSay = r => { const T = r.cum.at(-1), l = routeMud(r); return l < Math.max(150, .08 * T) ? '' : `Likely muddy${l / T > .7 ? '' : ` for ${mi(l)}`}, ${wetOf(r)}`; };
 // The engine already steers off soft ground in the wet. This adds what only the app knows: your word on a trail, and trails that count as firm but aren't.
-function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid) + snowCost(r); }
+function groundCost(r) { const z = routeSaid(r), w = wetOf(r), c = saidCost(z, w), hid = w && OFTENWET.test(r.trailName || '') && saidMud(z) !== 0 ? .35 * r.trail : 0; return (c > 0 ? c * Math.min(1, pathsOf(r).share * 1.3) : c) + (c > .4 ? 0 : hid) + snowCost(r) + (routeAvoided(r) ? .8 : 0); }
 
 // ---- what the app thinks a trail or route is like, to fill the sheet in before the runner sees it. Rows it can't judge stay empty.
 const guessWet = (w, soft, p) => w ? soft > .5 ? 'muddy' : soft ? 'damp' : 'dry' : rain[rainCell(...p)] ? 'dry' : '';
@@ -2793,7 +2796,16 @@ view.addEventListener('click', e => {
   const d = e.target.closest('button')?.dataset; if (!d) return; if (d.w === 'tran' && tIt) return fbTrail(trailRec(tIt), null, trailGuess(tIt)); if (d.w === 'rran' && R()) return fbRoute(R());
   if (d.tfx) { const q = saved.tfb[d.tfx]; store.del('tfb', d.tfx); tfbV++; shareIt(q, 1); render(); tip('Deleted.', 'Undo', () => { store.put('tfb', d.tfx, q); tfbV++; shareIt(q); render(); tip(''); }); }
 });
-const tfbList = () => { const L = Object.entries(saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
+const tfbList = () => { const L = Object.entries(FEEDBACK && saved.tfb || {}).sort((a, b) => b[1].t - a[1].t); return L.length ? det('tfb', `Trails you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.n)}</b>, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}<br><button class="txt" data-tfx="${esc(id)}">${bi('bin')}Delete</button></li>`).join('')}</ul>`) : ''; };
+
+// ---- "Avoid this" on a trail. The one piece of the runner's own word that is kept: a trail marked here goes to the end of the Trails list
+// and routes that use it rank lower and say so. Kept on this phone. A stretch of a route is avoided from the map (tap the line, Avoid this).
+let tAvoid = LS.get('tavoid', {});
+const tAvoidKey = t => tKey(t.osm || t.n || ''), tAvoided = t => !!tAvoid[tAvoidKey(t)], routeAvoided = r => typeof G !== 'undefined' && G && r?.E ? routeNames(r).find(n => tAvoid[tKey(n)]) || '' : '';
+view.addEventListener('click', e => {
+  if (e.target.closest('button')?.dataset.w !== 'tavoid' || !tIt) return; const k = tAvoidKey(tIt), on = !tAvoid[k]; if (on) tAvoid[k] = Date.now(); else delete tAvoid[k]; LS.set('tavoid', tAvoid); render();
+  tip(on ? 'Avoiding this trail. It goes last in Trails, and routes on it rank lower.' : 'No longer avoiding this trail.', 'Undo', () => { if (on) delete tAvoid[k]; else tAvoid[k] = Date.now(); LS.set('tavoid', tAvoid); tip(''); render(); });
+});
 // ---- trail feedback shared with everyone who uses the app. What leaves the phone: the trail's name, its place to about half a mile, and the words tapped.
 // Never the run, where it started, the note, or a name. Ratings of streets have no trail name, so they stay on the phone.
 const SHARE = '', crowdOf = LS.get('crowd', {}); let crowdV = 0, crowdN = 0; // { "41,-74": { t, L: [{ at, day, ks, up, say, was, why, off }] } }

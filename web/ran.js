@@ -1,5 +1,6 @@
 // ---- website only: "Ran it". A thumbs up or down, a note, and the parts to avoid. Kept on this phone like saved routes, never sent anywhere.
 // saved.runs: id -> { t, up: 1 or -1, note, name, miles, region, map, E, s, laps, fin, line, id, bad: [{ n, d, p: [[lat, lon], ...] }] }. Places are kept as lat and lon so they hold on any map.
+const FEEDBACK = false; // ratings are off (A, 2026-12-27): nothing asks for them or reads them; what was stored is left alone, and avoided stretches still count
 const LIKED = 'You liked this', NOPE = 'You didn’t like this', thumb = (up, w = 22) => `<svg viewBox="0 0 24 24" width="${w}" height="${w}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"${up > 0 ? '' : ' style="transform:scale(1,-1)"'}><path d="M7 11v9H3v-9zM7 11l4-8c1.7 0 2.7 1.2 2.4 2.8L12.8 9H19c1.3 0 2.2 1.2 1.9 2.4l-1.7 7c-.2 1-1 1.6-2 1.6H7"/></svg>`;
 const runDay = t => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(new Date(t).getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) });
 const thin5 = r => { const T = (r.cum ||= cumul(r.P)).at(-1), n = Math.max(2, Math.round(T / 40)); return Array.from({ length: n + 1 }, (_, i) => ll(...at(r, T * i / n)).map(v => Math.round(v * 1e5) / 1e5)); };
@@ -12,6 +13,7 @@ function shapes() {
   const L = runsAll().map(([id, q]) => { const P = (q.pts || []).map(p => toXY(...p)); if (!P.length || !G) return null; const c = cellsOf(P); return { id, q, c, near: spread(c), at: P[0] }; }).filter(Boolean); runShapes = { v: runsV, M, L }; return L;
 }
 function ranOf(r) {
+  if (!FEEDBACK) return null;
   if (r.ranV === runsV && r.ranE === r.E) return r.ran; r.ranV = runsV; r.ranE = r.E; r.ran = null; if (!runsAll().length) return null;
   const T = (r.cum ||= cumul(r.P)).at(-1), c = cellsOf(Array.from({ length: Math.ceil(T / 25) }, (_, i) => at(r, i * 25))), near = spread(c), part = (a, b) => a.filter(z => b.has(z)).length / Math.max(1, a.length);
   for (const z of shapes()) if (Math.abs(z.q.miles - r.miles) < Math.max(1, r.miles * .25) && part(c, z.near) > .85 && part(z.c, near) > .85) return r.ran = { id: z.id, ...z.q, close: !(Math.abs(z.q.miles - r.miles) < .15 && part(c, z.near) > .97 && part(z.c, near) > .97) }; return null; // the newest verdict wins
@@ -50,6 +52,7 @@ function ranMarks() { // avoided parts of the route on screen, in black with whi
 }
 // ---- liked routes come back when the start and distance fit. Drives count too when a drive is allowed.
 async function likedBack(o, lim) {
+  if (!FEEDBACK) return [];
   if (o.include?.length || o.area) return []; const dup = [], out = [];
   for (const z of shapes()) {
     const q = z.q; if (dup.some(s => z.c.filter(c => s.has(c)).length > z.c.length * .8)) continue; dup.push(z.near); if (q.up <= 0 || q.fin || q.wkp || Math.abs(q.miles - o.miles) > 1) continue; // an older thumbs up doesn't outvote a newer thumbs down
@@ -67,7 +70,7 @@ function mixRan(L) {
   for (const r of routes) { const q = ranOf(r); if (q && !r.ranked) { r.ranked = 1; r.sc += q.up > 0 ? -.09 : q.up && !mudOnly(q) ? .25 : 0; } if (!r.grounded) { r.grounded = 1; const c = groundCost(r); if (c) { r.sc += q && c > 0 && q.up < 0 ? Math.max(0, c - (r.ranked ? .25 : 0)) : c; r.ranked = 1; } } } if (routes.some(r => r.ranked)) routes.sort((a, b) => a.sc - b.sc); if (routes.length > 6) routes = routes.filter((r, i) => i < 6 || r.liked);
 }
 // ---- the Saved screen lists what was rated
-const ranList = () => { const L = runsAll(); return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
+const ranList = () => { const L = FEEDBACK ? runsAll() : []; return L.length ? det('ran', `Runs you rated (${L.length})`, `<ul class="list">${L.map(([id, q]) => `<li><span class="${LIKED2(q.up)[1]}">${q.up ? thumb(q.up, 18) : ''}</span> <b>${esc(q.name)}</b>, ${q.miles.toFixed(1)} mi, ${runDay(q.t)}${whySay(q) ? '<br>' + whySay(q) : ''}${q.note ? '<br>' + esc(q.note) : ''}${q.bad?.length ? `<br><span class="dim">Avoiding ${q.bad.map(b => esc(b.n || 'a path')).join(', ')}</span>` : ''}<br><button class="txt" data-ro2="${esc(id)}">Open</button><button class="txt" data-rx="${esc(id)}">Delete</button></li>`).join('')}</ul>`) : ''; };
 async function openRun(q, id, then = '') {
   const was = R(); await openRoute({ ...q, note: '' }); const r = R(); if (!r || r === was || screen !== 'detail') return;
   Object.assign(r, { mins: q.mins, spot: q.spot, lapName: q.lapName, trailOf: q.trailOf }); if (saved.routes[q.id]) { r.id = q.id; r.note = saved.routes[q.id].note; } rating = { id, r }; if (then) sec = then; render(); draw();
@@ -76,14 +79,14 @@ async function openRun(q, id, then = '') {
 const askEl = document.createElement('div'); askEl.id = 'ranq'; askEl.hidden = true; askEl.setAttribute('role', 'dialog'); askEl.setAttribute('aria-label', 'How was your run?'); $('#app').append(askEl);
 const askRoute = r => ({ sent: Date.now(), name: r.name || label(r, sel), miles: r.miles, region: S.region, map: M.date, E: JSON.stringify(r.E), s: r.s, laps: r.laps || 1, lapName: r.lapName, fin: r.fin, spot: r.spot, trailOf: r.trailOf, ks: runNames(r), tat: runSpot(r), mins: r.mins, pts: thin5(r), line: lineOf(r), ...workPlace(r), was: routeGuess(r), id: r.id });
 // Sending a route to the watch says you'll run it. Opening directions, in Google Maps or to a trail, only says you may, so it never replaces a route you sent.
-function askLater(q) { const had = LS.get('asked', null); if (q.weak && had && !had.weak && Date.now() - had.sent < 864e5) return; LS.set('asked', q); }
+function askLater(q) { if (!FEEDBACK) return; const had = LS.get('asked', null); if (q.weak && had && !had.weak && Date.now() - had.sent < 864e5) return; LS.set('asked', q); }
 view.addEventListener('click', e => {
   const r = screen === 'detail' && R(); if (r && e.target.closest('button')?.dataset.a === 'gpx') return askLater(askRoute(r)); if (!e.target.closest('a[href*="google.com/maps/dir"]')) return;
   if (r) askLater({ ...askRoute(r), weak: 1 }); else if (screen === 'trail' && tIt) { const { run, ...q } = trailRec(tIt); askLater({ sent: Date.now(), weak: 1, name: tIt.n, miles: Math.min(S.miles, run), drive: trailMin(tIt), tr: q, was: trailGuess(tIt), ks: q.ks }); }
 }, true);
 const askDue = () => { const q = LS.get('asked', null), age = q ? Date.now() - q.sent : 0; return q && age > (q.miles * S.pace * .8 + (q.drive || 0)) * 6e4 && age < 10 * 864e5 ? q : null; }; // not before the run could be over, and not for ever
 function askShow() {
-  if (fb) return; const q = askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[-1, 'Bad'], [0, 'OK'], [1, 'Great']].map(([u, t]) => `<button class="alt" data-rq="${u}">${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
+  if (fb) return; const q = FEEDBACK && askDue(); askEl.hidden = !q; if (!q) return; askEl.innerHTML = `<b>How was ${esc(q.name)}${q.wkp ? q.wk?.w?.kind === 'hill' ? ' for repeats' : ' for running fast' : ''}?</b><div class="row two">${[[-1, 'Bad'], [0, 'OK'], [1, 'Great']].map(([u, t]) => `<button class="alt" data-rq="${u}">${t}</button>`).join('')}</div><button class="txt" data-rq="x">Didn’t run it</button>`;
 }
 askEl.onclick = async e => {
   const b = e.target.closest('button')?.dataset; if (b && (b.why || b.fu || b.fk)) return fbTap(b); const u = b?.rq, q = LS.get('asked', null); if (!u || !q) return; LS.set('asked', null); if (u === 'x') return askShow();
